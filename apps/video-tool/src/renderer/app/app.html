@@ -1,0 +1,15 @@
+<app-icon-sprite />
+<app-nav-rail />
+<div class="view">
+  @switch (navigation.view()) {
+    @case ('treatments') {
+      <app-treatments-tool />
+    }
+    @case ('download') {
+      <app-download-tool />
+    }
+    @case ('settings') {
+      <app-settings-page />
+    }
+  }
+</div>

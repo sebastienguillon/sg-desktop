@@ -1,0 +1,12 @@
+:host {
+  display: flex;
+  height: 100%;
+}
+
+/* One cell, which the view fills whatever its own layout. */
+.view {
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+}

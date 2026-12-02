@@ -1,0 +1,185 @@
+<header class="toolbar">
+  <app-search-bar class="search" (leave)="focusGrid()" />
+  <div class="controls">
+    <label class="sort">
+      <span class="visually-hidden">Sort by</span>
+      <select [value]="sort().field" (change)="setSortField($event)">
+        <option value="modified">Date modified</option>
+        <option value="name">Name</option>
+        <option value="size">Size</option>
+      </select>
+    </label>
+    <button
+      type="button"
+      class="icon-button"
+      [attr.aria-label]="sort().direction === 'asc' ? 'Ascending' : 'Descending'"
+      [title]="sort().direction === 'asc' ? 'Ascending' : 'Descending'"
+      (click)="toggleSortDirection()"
+    >
+      <app-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
+    </button>
+    <label class="tile-size" title="Thumbnail size">
+      <app-icon class="small" name="image" />
+      <input
+        type="range"
+        aria-label="Thumbnail size"
+        [min]="tileRange.min"
+        [max]="tileRange.max"
+        [step]="tileRange.step"
+        [value]="tileSize()"
+        (input)="setTileSize($event)"
+      />
+      <app-icon name="image" />
+    </label>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Favorites only"
+      title="Favorites: show only the files you starred"
+      [attr.aria-pressed]="favoritesOnly()"
+      [class.active]="favoritesOnly()"
+      (click)="toggleFavorites()"
+    >
+      <app-icon [name]="favoritesOnly() ? 'star-filled' : 'star'" />
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Untagged files only"
+      title="Untagged files: show only files without any tag"
+      [attr.aria-pressed]="untaggedOnly()"
+      [class.active]="untaggedOnly()"
+      (click)="toggleUntagged()"
+    >
+      <app-icon name="tag" />
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Find duplicates"
+      title="Find duplicates: files with exactly the same content"
+      [disabled]="findingDuplicates()"
+      (click)="findDuplicates()"
+    >
+      <app-icon
+        [class.spin]="findingDuplicates()"
+        [name]="findingDuplicates() ? 'loader' : 'copy'"
+      />
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Toggle details panel"
+      title="Details panel"
+      [class.active]="sidebarOpen()"
+      (click)="toggleSidebar()"
+    >
+      <app-icon name="panel" />
+    </button>
+    <a class="icon-button" routerLink="/tags" aria-label="Tags" title="Tags">
+      <app-icon name="tag" />
+    </a>
+    <a class="icon-button" routerLink="/settings" aria-label="Settings" title="Settings">
+      <app-icon name="settings" />
+    </a>
+  </div>
+</header>
+
+<div class="body">
+  <main class="content">
+    @switch (emptyState()) {
+      @case (null) {
+        <app-file-grid class="grid" (tagRequested)="focusTagInput()" />
+      }
+      @case ('loading') {
+        <div class="empty"></div>
+      }
+      @case ('no-folders') {
+        <div class="empty">
+          <app-icon class="empty-icon" name="folder-plus" />
+          <h2>Add the folders that hold your photos and videos</h2>
+          <p>Every image and video below them is indexed and kept up to date.</p>
+          <p>
+            Restoring a backup or moving from another computer?
+            <a routerLink="/settings">Import your tags</a> in Settings.
+          </p>
+          <button type="button" class="button primary" (click)="addFolder()">
+            <app-icon name="plus" /> Add folder…
+          </button>
+          @if (addError(); as error) {
+            <p class="error">{{ error }}</p>
+          }
+        </div>
+      }
+      @case ('indexing') {
+        <div class="empty">
+          <app-icon class="empty-icon spin" name="loader" />
+          <h2>Indexing your folders…</h2>
+          <p>Files appear here as soon as they are found.</p>
+        </div>
+      }
+      @case ('no-files') {
+        <div class="empty">
+          <app-icon class="empty-icon" name="image" />
+          <h2>No images or videos found</h2>
+          <p><a routerLink="/settings">Check your library folders</a></p>
+        </div>
+      }
+      @case ('no-match') {
+        <div class="empty">
+          @if (query().trim() === duplicatesQuery) {
+            <app-icon class="empty-icon" name="copy" />
+            <h2>No identical files found so far</h2>
+            <p>Files with exactly the same content as another one are listed here, side by side.</p>
+            <button
+              type="button"
+              class="button primary"
+              [disabled]="findingDuplicates()"
+              (click)="findDuplicates()"
+            >
+              <app-icon name="copy" /> Find duplicates
+            </button>
+          } @else if (query().trim().toLowerCase() === untaggedTerm) {
+            <app-icon class="empty-icon" name="tag" />
+            <h2>Every file has a tag</h2>
+            <p>Files without any tag are listed here.</p>
+          } @else if (query().trim().toLowerCase() === favoriteTerm) {
+            <app-icon class="empty-icon" name="star" />
+            <h2>No favorites yet</h2>
+            <p>
+              Click the star on a thumbnail, or select files and press <kbd>F</kbd>, to list them
+              here.
+            </p>
+          } @else {
+            <app-icon class="empty-icon" name="search" />
+            <h2>No files match “{{ query() }}”</h2>
+            <p>Press <kbd>?</kbd> in the search field for the syntax.</p>
+          }
+        </div>
+      }
+    }
+  </main>
+  @if (sidebarOpen()) {
+    <app-resize-handle
+      aria-label="Resize details panel"
+      aria-controls="details-sidebar"
+      [panel]="sidebar"
+      [min]="sidebarRange.min"
+      [max]="sidebarRange.max"
+      [step]="sidebarRange.step"
+      [defaultSize]="defaultSidebarWidth"
+      [(size)]="sidebarWidth"
+    />
+    <aside
+      #sidebar
+      id="details-sidebar"
+      class="sidebar"
+      aria-label="Details"
+      [style.width.px]="sidebarWidth()"
+    >
+      <app-details-panel />
+    </aside>
+  }
+</div>
+
+<app-status-bar />

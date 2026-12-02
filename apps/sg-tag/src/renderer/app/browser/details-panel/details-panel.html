@@ -1,0 +1,318 @@
+@if (count() === 0) {
+  <div class="empty">
+    <app-icon class="empty-icon" name="tag" />
+    <p>Select files to see their details and tag them.</p>
+    <p class="hint">
+      Click to select, ⇧-click for a range, ⌘/Ctrl-click to add.<br />
+      Press <kbd>T</kbd> to tag the selection, <kbd>F</kbd> to add it to your favorites.
+    </p>
+  </div>
+} @else {
+  @if (count() === 1) {
+    @if (file(); as file) {
+      @if (thumbnailUrl(); as url) {
+        <div class="preview-frame">
+          @if (file.kind === 'video') {
+            <app-video-preview
+              class="preview"
+              [file]="file"
+              [poster]="url"
+              [startSeconds]="firstTranscriptStart()"
+            />
+          } @else {
+            <div class="preview">
+              <img alt="" [src]="url" />
+            </div>
+          }
+          @if (!fileTrashed()) {
+            <button
+              type="button"
+              class="favorite"
+              aria-label="Favorite"
+              [attr.aria-pressed]="favorite()"
+              [class.on]="favorite()"
+              [title]="favorite() ? 'Remove from favorites (F)' : 'Add to favorites (F)'"
+              (click)="toggleFavorite(file.id)"
+            >
+              <app-icon [name]="favorite() ? 'star-filled' : 'star'" />
+            </button>
+          }
+        </div>
+      }
+      <h2 class="title" [title]="file.name">{{ file.name }}</h2>
+      @if (fileTrashed()) {
+        <p class="notice"><app-icon name="trash" /> Moved to {{ trashName }}.</p>
+      } @else {
+        <div class="actions">
+          <button type="button" class="button" (click)="open(file.id)">
+            <app-icon name="external-link" /> Open
+          </button>
+          <button type="button" class="button" (click)="reveal(file.id)">
+            <app-icon name="folder-open" /> {{ revealLabel }}
+          </button>
+        </div>
+        @if (file.missing) {
+          <p class="notice">
+            <app-icon name="alert" /> This file is no longer on disk. It is kept because it is
+            {{ keptBecause() }}, and will be matched again if it reappears.
+          </p>
+        } @else if (file.offline) {
+          <p class="notice">
+            <app-icon name="hard-drive" /> On a drive or share that is not connected.
+          </p>
+        }
+      }
+      @if (matches().length > 0) {
+        <section class="search-matches" aria-label="Search matches">
+          <h3>Search matches</h3>
+          @for (match of matches(); track $index) {
+            <p>
+              @if (match.kind === 'transcript') {
+                <strong>Transcript</strong>
+                @if (!fileTrashed() && preview()?.canPlay()) {
+                  <button
+                    type="button"
+                    class="link"
+                    [attr.aria-label]="`Play at ${timestamp(match.startSeconds)}`"
+                    (click)="preview()?.playAt(match.startSeconds)"
+                  >
+                    {{ timestamp(match.startSeconds) }}
+                  </button>
+                } @else {
+                  {{ timestamp(match.startSeconds) }}
+                }
+              } @else {
+                <strong>Description</strong>
+              }
+              {{ match.text }}
+            </p>
+          }
+        </section>
+      }
+    }
+  } @else {
+    <h2 class="title">{{ count() }} files selected</h2>
+  }
+
+  <section class="tags" aria-label="Tags">
+    <h3>Tags</h3>
+    <ul class="chips">
+      @for (tag of tags(); track tag.id) {
+        <li class="chip" [class.partial]="tag.fileCount < count()">
+          <button
+            type="button"
+            class="chip-label"
+            [title]="`Search ${tagSearch(tag)}`"
+            (click)="searchTag(tag)"
+          >
+            {{ tag.name }}
+            @if (tag.fileCount < count()) {
+              <span class="chip-count">{{ tag.fileCount }}/{{ count() }}</span>
+            }
+          </button>
+          @if (!fileTrashed()) {
+            <button
+              #editButton
+              type="button"
+              class="chip-edit"
+              [attr.aria-label]="`Edit tag ${tag.name}`"
+              [title]="`Edit tag ${tag.name}`"
+              (click)="openEditor(tag.id, editButton)"
+            >
+              <app-icon name="pencil" />
+            </button>
+            <button
+              type="button"
+              class="chip-remove"
+              [attr.aria-label]="`Remove tag ${tag.name}`"
+              (click)="removeTag(tag)"
+            >
+              <app-icon name="x" />
+            </button>
+          }
+        </li>
+      } @empty {
+        <li class="no-tags">No tags yet</li>
+      }
+    </ul>
+    @if (foundUnder().length > 0) {
+      <p class="found-under">
+        @for (part of foundUnder(); track $index) {
+          @if (part.tag; as tag) {
+            <button
+              type="button"
+              class="link"
+              [title]="`Search ${tagSearch(tag)}`"
+              (click)="searchTag(tag)"
+            >
+              {{ tag.name }}
+            </button>
+          } @else {
+            <span>{{ part.text }}</span>
+          }
+        }
+      </p>
+    }
+    @if (!fileTrashed()) {
+      <app-tag-input
+        [added]="completeTags()"
+        (add)="addTag($event)"
+        (edit)="openEditor($event, null)"
+      />
+      @if (tagRefusal(); as refusal) {
+        <p class="error" role="alert">{{ refusal }}</p>
+      }
+    }
+    @if (changeError(); as error) {
+      <p class="error" role="alert">{{ error }}</p>
+    }
+    @if (editing(); as id) {
+      <app-tag-editor
+        class="editor"
+        [tagId]="id"
+        (tagIdChange)="setEditing($event)"
+        (closed)="closeEditor()"
+        (deleted)="closeEditor(true)"
+        (searchRequested)="setQuery($event)"
+      />
+    }
+  </section>
+
+  @if (count() === 1 && !fileTrashed()) {
+    @if (file(); as file) {
+      <app-classification [fileId]="file.id" />
+    }
+  }
+
+  @if (count() === 1) {
+    @if (file(); as file) {
+      @if (copies().length > 0 && !file.missing) {
+        <section class="copies" aria-label="Identical copies">
+          <h3>Identical {{ copies().length === 1 ? 'copy' : 'copies' }}</h3>
+          <ul class="copy-list">
+            @for (copy of copies(); track copy.id) {
+              <li class="copy">
+                <div class="copy-text">
+                  <span class="copy-name">{{ copy.name }}</span>
+                  <span class="copy-path">{{ copy.path }}</span>
+                  <span class="copy-tags">
+                    @if (copy.offline) {
+                      Offline ·
+                    }
+                    {{ copy.tags.length === 0 ? 'No tags' : tagList(copy.tags) }}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  class="icon-button"
+                  [title]="revealLabel"
+                  [attr.aria-label]="`${revealLabel}: ${copy.path}`"
+                  [disabled]="copy.offline"
+                  (click)="reveal(copy.id)"
+                >
+                  <app-icon name="folder-open" />
+                </button>
+                @if (!fileTrashed()) {
+                  <button
+                    #copyTrash
+                    type="button"
+                    class="icon-button"
+                    [title]="staying(copy.id) === 0 ? othersOfflineTitle() : `Move to ${trashName}`"
+                    [attr.aria-label]="`Move ${copy.path} to ${trashName}`"
+                    [disabled]="copy.offline || staying(copy.id) === 0 || trashing()"
+                    (click)="confirmTrash(copy.id, copyTrash)"
+                  >
+                    <app-icon name="trash" />
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+          @if (!fileTrashed()) {
+            <div class="actions">
+              @if (copiesDiffer()) {
+                <button type="button" class="button" (click)="shareTags(file.id)">
+                  <app-icon name="tag" /> Give all copies the same tags
+                </button>
+              }
+              <button
+                #fileTrash
+                type="button"
+                class="button"
+                [attr.title]="staying(file.id) === 0 ? othersOfflineTitle() : null"
+                [disabled]="file.offline || staying(file.id) === 0 || trashing()"
+                (click)="confirmTrash(file.id, fileTrash)"
+              >
+                <app-icon name="trash" /> Move this one to {{ trashName }}
+              </button>
+            </div>
+          }
+          @if (trashTarget(); as target) {
+            <div
+              class="confirm"
+              role="alertdialog"
+              aria-label="Confirm"
+              [attr.aria-describedby]="trashQuestionId"
+              (keydown.escape)="onConfirmEscape($event)"
+            >
+              <p [id]="trashQuestionId">
+                Move “{{ target.name }}” to {{ trashName }}? Its tags are first given to
+                {{ trashHeirs() }}.
+              </p>
+              <div class="actions">
+                <button
+                  #cancel
+                  type="button"
+                  class="button"
+                  [disabled]="trashing()"
+                  (click)="cancelTrash()"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  class="button danger"
+                  [disabled]="trashing()"
+                  (click)="trash(target.id)"
+                >
+                  Move to {{ trashName }}
+                </button>
+              </div>
+            </div>
+          }
+          @if (trashError(); as error) {
+            <p class="error" role="alert">{{ error }}</p>
+          }
+        </section>
+      }
+      <dl class="meta">
+        <dt>Type</dt>
+        <dd>{{ file.kind === 'video' ? 'Video' : 'Image' }} · {{ file.format }}</dd>
+        @if (file.width !== null && file.height !== null) {
+          <dt>Dimensions</dt>
+          <dd>{{ file.width }} × {{ file.height }}</dd>
+        }
+        @if (file.durationMs !== null) {
+          <dt>Duration</dt>
+          <dd>{{ file.durationMs | duration }}</dd>
+        }
+        @if (file.codec !== null) {
+          <dt>Codec</dt>
+          <dd>{{ file.codec }}</dd>
+        }
+        <dt>Size</dt>
+        <dd>{{ file.size | fileSize }}</dd>
+        <dt>Modified</dt>
+        <dd>{{ file.mtimeMs | date: 'medium' }}</dd>
+        @if (file.birthtimeMs !== null) {
+          <dt>Created</dt>
+          <dd>{{ file.birthtimeMs | date: 'medium' }}</dd>
+        }
+        <dt>Folder</dt>
+        <dd>{{ file.folder === '' ? '(library root)' : file.folder }}</dd>
+        <dt>Location</dt>
+        <dd class="path">{{ file.path }}</dd>
+      </dl>
+    }
+  }
+}

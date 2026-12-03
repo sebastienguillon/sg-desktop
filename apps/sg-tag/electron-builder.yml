@@ -1,0 +1,39 @@
+# https://www.electron.build/configuration
+appId: com.sebastienguillon.sgtag
+productName: SG Tag
+copyright: Copyright © 2026 Sébastien Guillon
+
+directories:
+  output: release
+  buildResources: build
+
+# No spaces in file names: GitHub rewrites them in release assets.
+artifactName: ${name}-${version}-${os}-${arch}.${ext}
+
+files:
+  - dist/**/*
+  - package.json
+
+# libvips ships as shared libraries next to sharp's addon; they cannot be loaded from the asar.
+asarUnpack:
+  - '**/node_modules/sharp/**/*'
+  - '**/node_modules/@img/**/*'
+
+# Optional ffmpeg/ffprobe binaries, per platform: resources/bin/<mac|win|linux>/
+extraResources:
+  - from: resources/bin/${os}
+    to: bin
+    filter: ['**/*']
+
+mac:
+  category: public.app-category.photography
+  target: [dmg]
+win:
+  target: [nsis]
+nsis:
+  artifactName: ${name}-${version}-${os}-${arch}-setup.${ext}
+linux:
+  category: Graphics
+  target: [AppImage, deb]
+  # Required by .deb packages. GitHub's no-reply address keeps a personal address out of them.
+  maintainer: Sébastien Guillon <1942471+sebastienguillon@users.noreply.github.com>

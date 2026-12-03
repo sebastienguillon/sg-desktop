@@ -1,0 +1,50 @@
+@let status = store.status.hasValue() ? store.status.value() : null;
+
+<p class="lead">
+  Choose <code>published/current/media_catalogue.csv</code> in your media-understanding output
+  folder to search descriptions and review suggested tags. Keep the companion transcripts and
+  manifest beside the CSV to search spoken words and play matching passages.
+</p>
+
+@if (status) {
+  <dl>
+    <dt>Catalog</dt>
+    <dd>
+      <code>{{ status.path }}</code>
+    </dd>
+  </dl>
+  @if (status.error; as error) {
+    <p class="warning" role="status">{{ error }}</p>
+  } @else {
+    <p class="counts">
+      {{ status.rows | number }} file{{ status.rows === 1 ? '' : 's' }} classified
+      @if (status.invalid > 0) {
+        · {{ status.invalid | number }} row{{ status.invalid === 1 ? '' : 's' }} could not be read
+      }
+    </p>
+    @if (status.problems.length > 0) {
+      <ul class="problems">
+        @for (problem of status.problems; track $index) {
+          <li>{{ problem }}</li>
+        }
+      </ul>
+    }
+  }
+}
+
+<div class="actions">
+  <button
+    type="button"
+    class="button"
+    [attr.aria-disabled]="store.choosing() ? 'true' : null"
+    (click)="choose()"
+  >
+    {{ status ? 'Choose another…' : 'Choose catalog…' }}
+  </button>
+  @if (status) {
+    <button type="button" class="button" (click)="forget()">Stop using it</button>
+  }
+</div>
+@if (store.error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}

@@ -1,0 +1,76 @@
+{
+  "name": "sg-tag",
+  "productName": "SG Tag",
+  "version": "2026.12.0-alpha.1",
+  "description": "Tag and retrieve local images and videos, fast.",
+  "author": "Sébastien Guillon",
+  "license": "MIT",
+  "homepage": "https://github.com/sebastienguillon/sg-tag",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sebastienguillon/sg-tag.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sebastienguillon/sg-tag/issues"
+  },
+  "private": true,
+  "type": "module",
+  "main": "dist/electron/main.js",
+  "engines": {
+    "node": ">=24.11",
+    "pnpm": ">=12"
+  },
+  "packageManager": "pnpm@12.10.1",
+  "scripts": {
+    "postinstall": "electron-builder install-app-deps",
+    "ng": "ng",
+    "dev": "node scripts/dev.ts",
+    "build": "ng build && node scripts/build-electron.ts",
+    "start": "pnpm build && electron .",
+    "package": "pnpm build && electron-builder --publish never",
+    "package:dir": "pnpm build && electron-builder --dir",
+    "icons": "node scripts/build-icons.ts",
+    "lint": "eslint --max-warnings 0 .",
+    "lint:fix": "eslint --fix .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
+    "test": "pnpm test:renderer && pnpm test:electron",
+    "test:renderer": "ng test --watch=false",
+    "test:electron": "node scripts/electron-node.ts node_modules/vitest/vitest.mjs run"
+  },
+  "dependencies": {
+    "@parcel/watcher": "^2.6.0",
+    "better-sqlite3": "^13.0.3",
+    "fdir": "^6.5.0",
+    "sharp": "catalog:"
+  },
+  "devDependencies": {
+    "@angular/build": "catalog:",
+    "@angular/cdk": "catalog:",
+    "@angular/cli": "catalog:",
+    "@angular/common": "catalog:",
+    "@angular/compiler": "catalog:",
+    "@angular/compiler-cli": "catalog:",
+    "@angular/core": "catalog:",
+    "@angular/forms": "catalog:",
+    "@angular/platform-browser": "catalog:",
+    "@angular/router": "catalog:",
+    "@eslint/js": "catalog:",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "catalog:",
+    "angular-eslint": "catalog:",
+    "electron": "catalog:",
+    "electron-builder": "catalog:",
+    "esbuild": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "jsdom": "catalog:",
+    "prettier": "catalog:",
+    "rxjs": "catalog:",
+    "tslib": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  }
+}

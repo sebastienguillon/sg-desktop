@@ -1,0 +1,66 @@
+{
+  "name": "video-tool",
+  "productName": "Video Tool",
+  "version": "2026.11.0",
+  "description": "Remove, swap and trim: quick treatments for a batch of videos.",
+  "author": "Sébastien Guillon",
+  "license": "MIT",
+  "homepage": "https://github.com/sebastienguillon/video-tool",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sebastienguillon/video-tool.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sebastienguillon/video-tool/issues"
+  },
+  "private": true,
+  "type": "module",
+  "main": "dist/electron/main.js",
+  "engines": {
+    "node": ">=24.11",
+    "pnpm": ">=12"
+  },
+  "packageManager": "pnpm@12.10.1",
+  "scripts": {
+    "ng": "ng",
+    "dev": "node scripts/dev.ts",
+    "build": "ng build && node scripts/build-electron.ts",
+    "start": "pnpm build && electron .",
+    "package": "pnpm build && electron-builder --publish never",
+    "package:dir": "pnpm build && electron-builder --dir",
+    "icons": "node scripts/build-icons.ts",
+    "lint": "eslint --max-warnings 0 .",
+    "lint:fix": "eslint --fix .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
+    "test": "pnpm test:renderer && pnpm test:electron",
+    "test:renderer": "ng test --watch=false",
+    "test:electron": "vitest run"
+  },
+  "devDependencies": {
+    "@angular/build": "catalog:",
+    "@angular/cli": "catalog:",
+    "@angular/common": "catalog:",
+    "@angular/compiler": "catalog:",
+    "@angular/compiler-cli": "catalog:",
+    "@angular/core": "catalog:",
+    "@angular/platform-browser": "catalog:",
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "angular-eslint": "catalog:",
+    "electron": "catalog:",
+    "electron-builder": "catalog:",
+    "esbuild": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "jsdom": "catalog:",
+    "prettier": "catalog:",
+    "rxjs": "catalog:",
+    "sharp": "catalog:",
+    "tslib": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  }
+}

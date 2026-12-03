@@ -1,0 +1,6 @@
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 6px;
+}

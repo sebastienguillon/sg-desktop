@@ -1,0 +1,7 @@
+# Each app formats its own files: `pnpm format:check` in apps/<name>.
+apps/
+dist/
+release/
+coverage/
+.angular/
+pnpm-lock.yaml

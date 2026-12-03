@@ -1,0 +1,569 @@
+@let file = source();
+@let plan = preview();
+@let defs = plan.definitions;
+@let studio = tagStudio();
+@let cat = catalog();
+
+@if (studio) {
+  <h3 [id]="headingId">Import tags from the TagStudio library “{{ file.name }}”?</h3>
+} @else if (cat) {
+  <h3 [id]="headingId">Import tags from the classification catalog “{{ file.name }}”?</h3>
+} @else {
+  <h3 [id]="headingId">Import tags from “{{ file.name }}”?</h3>
+}
+<p class="about">
+  @if (studio || cat) {
+    <!-- When its database, or the catalog, was last saved. -->
+    @if (exportedAt(); as at) {
+      Last changed on {{ at | date: 'longDate' }} ·
+    }
+  } @else if (exportedAt(); as at) {
+    Exported on {{ at | date: 'longDate' }}
+    @if (exportedFrom(); as computer) {
+      from {{ computer }}
+    }
+    ·
+  } @else if (exportedFrom(); as computer) {
+    Exported from {{ computer }} ·
+  }
+  @if (file.files > 0) {
+    {{ file.files | number }} {{ cat ? 'classified' : 'tagged' }} file{{
+      file.files === 1 ? '' : 's'
+    }}
+    ·
+  }
+  {{ file.tags | number }} tag{{ file.tags === 1 ? '' : 's' }}
+</p>
+@if (file.files > 0) {
+  <p>
+    Tags are added to files already in your library folders. No file is copied, moved or changed,
+    and no tag is removed.
+  </p>
+} @else if (cat) {
+  <p>The filters below leave out every row of this catalog: there is nothing to import.</p>
+} @else {
+  <!-- Nothing about files to say: the files paragraphs below have nothing to count. -->
+  <p>
+    This {{ studio ? 'TagStudio library has no tagged file' : 'tags export lists no file' }}, only
+    tags with their aliases and parent tags. No tag is removed or renamed.
+  </p>
+}
+@if (file.invalid > 0) {
+  <p>
+    {{ file.invalid | number }}
+    @if (studio) {
+      file{{ file.invalid === 1 ? '' : 's' }} of the TagStudio library
+    } @else if (cat) {
+      row{{ file.invalid === 1 ? '' : 's' }} of the catalog
+    } @else {
+      line{{ file.invalid === 1 ? '' : 's' }} of the tags export
+    }
+    could not be read in full: what could not be read is left out.
+  </p>
+  <details>
+    <summary>Why</summary>
+    <ul
+      class="paths"
+      tabindex="0"
+      [attr.aria-label]="
+        studio ? 'Files not read in full' : cat ? 'Rows not read' : 'Lines not read in full'
+      "
+    >
+      @for (problem of file.problems; track $index) {
+        <li>{{ problem }}</li>
+      }
+    </ul>
+  </details>
+}
+
+@if (cat && filterChoices().length > 0) {
+  <fieldset class="filters">
+    <legend>
+      @if (cat.leftOut > 0) {
+        {{ cat.leftOut | number }} of the {{ cat.rows | number }} rows are left out:
+      } @else {
+        Rows included:
+      }
+    </legend>
+    @for (choice of filterChoices(); track choice.key) {
+      <label>
+        <input
+          #filter
+          type="checkbox"
+          [checked]="cat.filters[choice.key]"
+          [attr.aria-disabled]="locked() ? 'true' : null"
+          (click)="guardChanged($event)"
+          (change)="setFilter(choice.key, filter.checked)"
+        />
+        {{ choice.label }}
+      </label>
+    }
+  </fieldset>
+}
+
+@if (found() > 0) {
+  <p>
+    {{ found() | number }} of {{ file.files | number }} file{{ file.files === 1 ? '' : 's' }}
+    found.
+  </p>
+  <ul class="counts">
+    @if (plan.found.samePlace > 0) {
+      <li>{{ plan.found.samePlace | number }} at the same place</li>
+    }
+    @if (plan.found.moved > 0) {
+      <li>
+        @if (studio) {
+          {{ plan.found.moved | number }} moved since TagStudio last saw
+          {{ plan.found.moved === 1 ? 'it' : 'them' }}, recognized by
+          {{ plan.found.moved === 1 ? 'its' : 'their' }} name
+        } @else if (cat) {
+          {{ plan.found.moved | number }} moved since
+          {{ plan.found.moved === 1 ? 'it was' : 'they were' }} classified, recognized by
+          {{ plan.found.moved === 1 ? 'its' : 'their' }} name, size and date
+        } @else {
+          {{ plan.found.moved | number }} renamed or moved since the export, recognized by
+          {{ plan.found.moved === 1 ? 'its' : 'their' }} content
+        }
+        <details>
+          <summary>Show<span class="visually-hidden"> the files renamed or moved</span></summary>
+          <ul class="paths" tabindex="0" aria-label="Files renamed or moved">
+            @for (item of plan.movedItems; track $index) {
+              <li>
+                {{ item.exported }} <span class="current">→ {{ item.current }}</span>
+              </li>
+            }
+            @if (plan.found.moved > plan.movedItems.length) {
+              <li class="more">
+                … and {{ plan.found.moved - plan.movedItems.length | number }} more
+              </li>
+            }
+          </ul>
+        </details>
+      </li>
+    }
+    @if (plan.found.shared > 0) {
+      <li>
+        @if (studio) {
+          {{ plan.found.shared | number }} files of the TagStudio library, whose names this computer
+          takes as one, were found as one file here, which gets the tags of each
+        } @else if (cat) {
+          {{ plan.found.shared | number }} rows of the catalog were found as the same file here,
+          which gets the tags of each
+        } @else {
+          {{ plan.found.shared | number }} identical
+          {{ plan.found.shared === 1 ? 'copy' : 'copies' }} in the export
+          {{ plan.found.shared === 1 ? 'was' : 'were' }} found as one file here, which gets the tags
+          of each
+        }
+      </li>
+    }
+  </ul>
+}
+@if (plan.changed > 0) {
+  <div class="changed">
+    <label>
+      <input
+        #changed
+        type="checkbox"
+        [checked]="includeChanged()"
+        [attr.aria-disabled]="locked() ? 'true' : null"
+        (click)="guardChanged($event)"
+        (change)="includeChanged.set(changed.checked)"
+      />
+      Also tag the {{ plan.changed | number }} file{{ plan.changed === 1 ? '' : 's' }} at the same
+      place that changed since
+      @if (cat) {
+        {{ plan.changed === 1 ? 'it was' : 'they were' }} classified
+      } @else {
+        the export, or could not be compared
+      }
+    </label>
+    <details>
+      <summary>Show<span class="visually-hidden"> the files that changed</span></summary>
+      <ul class="paths" tabindex="0" aria-label="Files that changed">
+        @for (item of plan.changedItems; track $index) {
+          <li>{{ item.exported }}</li>
+        }
+        @if (plan.changed > plan.changedItems.length) {
+          <li class="more">… and {{ plan.changed - plan.changedItems.length | number }} more</li>
+        }
+      </ul>
+    </details>
+  </div>
+}
+
+@if (notFound() > 0) {
+  <p>
+    {{ notFound() | number }} file{{ notFound() === 1 ? '' : 's' }} not found:
+    {{ notFound() === 1 ? 'its' : 'their' }} tags are not imported.
+  </p>
+  <ul class="counts">
+    @if (plan.notFound.missing > 0) {
+      <li>
+        {{ plan.notFound.missing | number }} {{ plan.notFound.missing === 1 ? 'was' : 'were' }}
+        already missing from disk when the tags export was made
+      </li>
+    }
+    @if (plan.notFound.uncompared > 0) {
+      <li>
+        {{ plan.notFound.uncompared | number }} may be on a drive that is not connected: connect it,
+        then check again
+      </li>
+    }
+    @if (plan.notFound.folder > 0) {
+      <li>
+        @if (studio || cat) {
+          {{ plan.notFound.folder | number }} {{ plan.notFound.folder === 1 ? 'is' : 'are' }}
+          outside your library folders
+        } @else {
+          {{ plan.notFound.folder | number }} {{ plan.notFound.folder === 1 ? 'was' : 'were' }} in a
+          library folder that is not in this library
+        }
+      </li>
+    }
+    @if (plan.notFound.ambiguous > 0) {
+      <li>
+        {{ plan.notFound.ambiguous | number }}
+        {{ plan.notFound.ambiguous === 1 ? 'is no longer at its' : 'are no longer at their' }}
+        place, and several files have {{ plan.notFound.ambiguous === 1 ? 'its' : 'their' }} name
+      </li>
+    }
+    @if (plan.notFound.notMedia > 0) {
+      <li>
+        {{ plan.notFound.notMedia | number }}
+        {{
+          plan.notFound.notMedia === 1 ? 'is not an image or a video' : 'are not images or videos'
+        }}, which SG Tag does not index
+      </li>
+    }
+    @if (plan.notFound.notFound > 0) {
+      <li>
+        {{ plan.notFound.notFound | number }}
+        {{ plan.notFound.notFound === 1 ? 'was' : 'were' }} not found
+      </li>
+    }
+  </ul>
+  <details>
+    <summary>Show the files not found</summary>
+    <ul class="paths" tabindex="0" aria-label="Files not found">
+      @for (item of plan.missedItems; track $index) {
+        <li>
+          {{ item.exported }} <span class="reason">{{ reasonLabels()[item.reason] }}</span>
+        </li>
+      }
+      @if (notFound() > plan.missedItems.length) {
+        <li class="more">… and {{ notFound() - plan.missedItems.length | number }} more</li>
+      }
+    </ul>
+  </details>
+}
+
+@if (showFolders()) {
+  <h4>{{ foldersHeading() }}</h4>
+  <ul class="folders">
+    @for (folder of plan.folders; track $index) {
+      <li class="folder">
+        <div class="path">{{ folder.exported }}</div>
+        <div>
+          @if (folder.foundIn.length > 0) {
+            found in <span class="path">{{ folder.foundIn.join(', ') }}</span>
+          } @else if (folder.inLibrary) {
+            none found here
+            @if (offlineFolders().has(folder.exported)) {
+              · offline
+            }
+          } @else {
+            not in this library
+          }
+        </div>
+        <div class="tally">{{ folder.found | number }} of {{ folder.files | number }}</div>
+        @if (folder.addable) {
+          <p class="note">
+            This folder exists on this computer.
+            <button
+              type="button"
+              class="button"
+              [attr.aria-disabled]="locked() ? 'true' : null"
+              (click)="addFolder(folder.exported)"
+            >
+              {{ adding() === folder.exported ? 'Adding…' : 'Add as library folder' }}
+            </button>
+          </p>
+          @if (addError(); as error) {
+            @if (error.folder === folder.exported) {
+              <p class="note error" role="alert">{{ error.message }}</p>
+            }
+          }
+        }
+        @if (folder.suspicious) {
+          <p class="note warning">
+            <app-icon name="alert" /> Most files at their place here have other content: another
+            drive or card may be mounted at this place, so they were not tagged.
+          </p>
+        }
+      </li>
+    }
+  </ul>
+}
+
+@if (showDefinitions()) {
+  <h4>Aliases and parent tags</h4>
+  <ul class="counts">
+    @if (defs.created > 0) {
+      <li>
+        {{ defs.created | number }} tag{{ defs.created === 1 ? '' : 's' }} created
+        <details>
+          <summary>Show<span class="visually-hidden"> the tags created</span></summary>
+          <ul class="paths names" tabindex="0" aria-label="Tags created">
+            @for (name of defs.createdItems; track $index) {
+              <li>{{ name }}</li>
+            }
+            @if (defs.created > defs.createdItems.length) {
+              <li class="more">
+                … and {{ defs.created - defs.createdItems.length | number }} more
+              </li>
+            }
+          </ul>
+        </details>
+      </li>
+    }
+    @if (defs.aliases > 0) {
+      <li>
+        {{ defs.aliases | number }} alias{{ defs.aliases === 1 ? '' : 'es' }} added
+        <details>
+          <summary>Show<span class="visually-hidden"> the aliases added</span></summary>
+          <ul class="paths names" tabindex="0" aria-label="Aliases added">
+            @for (item of defs.aliasItems; track $index) {
+              <li>{{ item.alias }} → {{ item.tag }}</li>
+            }
+            @if (defs.aliases > defs.aliasItems.length) {
+              <li class="more">… and {{ defs.aliases - defs.aliasItems.length | number }} more</li>
+            }
+          </ul>
+        </details>
+      </li>
+    }
+    @if (defs.links > 0) {
+      <li>
+        {{ defs.links | number }} parent tag{{ defs.links === 1 ? '' : 's' }} added
+        <details>
+          <summary>Show<span class="visually-hidden"> the parent tags added</span></summary>
+          <ul class="paths names" tabindex="0" aria-label="Parent tags added">
+            @for (link of defs.linkItems; track $index) {
+              <li>
+                {{ link.tag }} under {{ link.parent }}
+                <!-- Only when files are newly found: a tag the import makes has none (`null`). -->
+                @if (link.newlyFound; as newlyFound) {
+                  <span class="reason">
+                    · a search for {{ link.parent }} finds {{ newlyFound | number }} more file{{
+                      newlyFound === 1 ? '' : 's'
+                    }}
+                  </span>
+                }
+              </li>
+            }
+            @if (defs.links > defs.linkItems.length) {
+              <li class="more">… and {{ defs.links - defs.linkItems.length | number }} more</li>
+            }
+          </ul>
+        </details>
+      </li>
+    }
+    @if (defs.knownAs > 0) {
+      <li>
+        {{ defs.knownAs | number }} tag{{ defs.knownAs === 1 ? '' : 's' }} known here under another
+        name
+        <details>
+          <summary>
+            Show<span class="visually-hidden"> the tags known here under another name</span>
+          </summary>
+          <ul class="paths names" tabindex="0" aria-label="Tags known here under another name">
+            @for (item of defs.knownAsItems; track $index) {
+              <li>
+                {{ item.exported }} is known here as {{ item.tag }}: {{ item.exported }} becomes one
+                of its aliases
+              </li>
+            }
+            @if (defs.knownAs > defs.knownAsItems.length) {
+              <li class="more">
+                … and {{ defs.knownAs - defs.knownAsItems.length | number }} more
+              </li>
+            }
+          </ul>
+        </details>
+      </li>
+    }
+    @if (defs.skipped > 0) {
+      <li>
+        {{ defs.skipped | number }} left out
+        <details>
+          <summary>
+            Show<span class="visually-hidden"> the aliases and parent tags left out</span>
+          </summary>
+          <ul class="paths names" tabindex="0" aria-label="Aliases and parent tags left out">
+            @for (item of skipped(); track $index) {
+              <li>
+                {{ item.what }} <span class="reason">· {{ item.why }}</span>
+              </li>
+            }
+            @if (defs.skipped > defs.skippedItems.length) {
+              <li class="more">
+                … and {{ defs.skipped - defs.skippedItems.length | number }} more
+              </li>
+            }
+          </ul>
+        </details>
+      </li>
+    }
+  </ul>
+}
+
+@if (studio && (studio.renamed > 0 || leftOut().length > 0)) {
+  <h4>From TagStudio</h4>
+  <ul class="counts">
+    @if (studio.renamed > 0) {
+      <li>
+        {{ studio.renamed | number }} name{{ studio.renamed === 1 ? '' : 's' }} of tags or aliases
+        written otherwise, or left out
+        <details>
+          <summary>Show<span class="visually-hidden"> the names written otherwise</span></summary>
+          <ul class="paths names" tabindex="0" aria-label="Names written otherwise">
+            @for (item of studio.renamedItems; track $index) {
+              <li>
+                @if (item.to === null) {
+                  {{ item.from }}
+                  <span class="reason">· left out: no name can be made of it</span>
+                } @else {
+                  {{ item.from }} → {{ item.to }}
+                  <span class="reason">
+                    ·
+                    {{
+                      item.why === 'sameName'
+                        ? 'another tag has this name, with other parent tags'
+                        : 'a comma, a double quote, a leading = or a control character'
+                    }}
+                  </span>
+                }
+              </li>
+            }
+            @if (studio.renamed > studio.renamedItems.length) {
+              <li class="more">
+                … and {{ studio.renamed - studio.renamedItems.length | number }} more
+              </li>
+            }
+          </ul>
+        </details>
+      </li>
+    }
+    @if (leftOut().length > 0) {
+      <li>
+        Not carried over, as SG Tag has no place for them:
+        <ul class="paths names" aria-label="Not carried over">
+          @for (line of leftOut(); track $index) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+      </li>
+    }
+  </ul>
+}
+
+<p class="summary" [id]="summaryId">
+  @if (file.files > 0 && nothingFound()) {
+    None of these files were found in your library folders. Add the folders that hold them, here or
+    in Library folders, then check again.
+    @if (canImport()) {
+      Importing now only {{ adds() }}.
+    }
+  } @else if (canImport()) {
+    @if (file.files > 0 && !tagsFiles()) {
+      The files found already have all these tags.
+    }
+    Importing {{ adds() }}.
+  } @else if (file.files > 0) {
+    Nothing to add: the files found already have all these tags.
+  } @else if (defs.skipped > 0) {
+    Nothing to add: the aliases and parent tags not here yet are left out.
+  } @else {
+    Nothing to add: these tags are already here, with their aliases and parent tags.
+  }
+</p>
+
+<div class="actions">
+  <button
+    type="button"
+    class="button"
+    [attr.aria-disabled]="locked() ? 'true' : null"
+    (click)="check()"
+  >
+    Check again
+  </button>
+  <span class="spacer"></span>
+  @if (canImport()) {
+    <button
+      type="button"
+      class="button"
+      [attr.aria-disabled]="applying() ? 'true' : null"
+      (click)="cancel()"
+    >
+      Cancel
+    </button>
+    <button
+      #primary
+      type="button"
+      class="button primary"
+      [attr.aria-disabled]="locked() ? 'true' : null"
+      [attr.aria-describedby]="summaryId"
+      (click)="apply()"
+    >
+      Import tags
+    </button>
+  } @else {
+    <button
+      #primary
+      type="button"
+      class="button primary"
+      [attr.aria-describedby]="summaryId"
+      (click)="cancel()"
+    >
+      Close
+    </button>
+  }
+</div>
+
+@if (cat && (cat.renamed > 0 || cat.formatsWithoutTag > 0)) {
+  <h4>From the catalog</h4>
+  <ul class="counts">
+    @if (cat.formatsWithoutTag > 0) {
+      <li>
+        {{ cat.formatsWithoutTag | number }} format tag{{ cat.formatsWithoutTag === 1 ? '' : 's' }},
+        on {{ cat.filesWithoutFormat | number }} file{{ cat.filesWithoutFormat === 1 ? '' : 's' }},
+        {{ cat.formatsWithoutTag === 1 ? 'is' : 'are' }} left out: no tag has
+        {{ cat.formatsWithoutTag === 1 ? 'its' : 'their' }} name. Make a tag of one, or an alias of
+        a tag, and import again to add it.
+        <details>
+          <summary>Show the most frequent</summary>
+          <ul class="paths names" tabindex="0" aria-label="Format tags left out">
+            @for (item of cat.formatItems; track item.name) {
+              <li>
+                {{ item.name }}
+                <span class="reason">· {{ fileCount(item.files) }}</span>
+              </li>
+            }
+            @if (cat.formatsWithoutTag > cat.formatItems.length) {
+              <li class="more">
+                … and {{ cat.formatsWithoutTag - cat.formatItems.length | number }} more
+              </li>
+            }
+          </ul>
+        </details>
+      </li>
+    }
+    @if (cat.renamed > 0) {
+      <li>
+        {{ cat.renamed | number }} label{{ cat.renamed === 1 ? '' : 's' }} written otherwise, to be
+        a tag name: a comma, a double quote, a leading = or a control character
+      </li>
+    }
+  </ul>
+}

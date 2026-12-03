@@ -1,0 +1,195 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  # Also the first stage of the release workflow, for the app it releases.
+  workflow_call:
+    inputs:
+      app:
+        description: The app to check, `sg-tag` or `video-tool`
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ inputs.app }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scope:
+    name: Apps to check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apps: ${{ steps.scope.outputs.apps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # An app is checked when a change touches its folder, or anything outside apps/: the root,
+      # packages/ and the workflows concern every app. A release names its app.
+      - id: scope
+        env:
+          APP: ${{ inputs.app }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "${APP}" ]; then
+            case "${APP}" in
+              sg-tag | video-tool) ;;
+              *)
+                echo "::error::Unknown app ${APP}"
+                exit 1
+                ;;
+            esac
+            jq -cnr --arg app "${APP}" '"apps=" + ([$app] | tostring)' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "${BASE}" ] && git cat-file -e "${BASE}^{commit}" 2> /dev/null; then
+            changed="$(git diff --name-only "${BASE}" HEAD)"
+          else
+            # No commit to compare with (a forced push): check every app.
+            changed='(unknown)'
+          fi
+          sg_tag=false
+          video_tool=false
+          while IFS= read -r file; do
+            case "${file}" in
+              apps/sg-tag/*) sg_tag=true ;;
+              apps/video-tool/*) video_tool=true ;;
+              *)
+                sg_tag=true
+                video_tool=true
+                ;;
+            esac
+          done <<< "${changed}"
+          jq -cnr --argjson sg_tag "${sg_tag}" --argjson video_tool "${video_tool}" \
+            '"apps=" + ([if $sg_tag then "sg-tag" else empty end,
+              if $video_tool then "video-tool" else empty end] | tostring)' >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+  repo:
+    name: Workflows, repository files, dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Lints these workflows; the image bundles shellcheck for `run:` scripts.
+      - uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
+        with:
+          args: -color
+      # pnpm from `packageManager`, Node.js from `.nvmrc`.
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
+          install: false
+      # Fails when the lockfile does not match every package.json. No build scripts: nothing here
+      # runs an app.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm peers check
+      # Root files and packages/; each app checks its own below.
+      - run: pnpm format:check
+      - run: pnpm test
+
+  checks:
+    name: Format, lint, types (${{ matrix.app }})
+    needs: scope
+    if: needs.scope.outputs.apps != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.scope.outputs.apps) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
+          install: false
+      # This app and what it depends on only: SG Tag's native rebuild stays out of Video Tool's jobs.
+      - run: pnpm install --frozen-lockfile --filter "${APP}..."
+        env:
+          APP: ${{ matrix.app }}
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  test:
+    # Native addons, paths, file watching and ffmpeg builds differ per OS: test on all three.
+    name: Test and build (${{ matrix.app }}, ${{ matrix.os }})
+    needs: scope
+    if: needs.scope.outputs.apps != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.scope.outputs.apps) }}
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    # Installing ffmpeg with Homebrew alone can take several minutes.
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
+          install: false
+      # In bash on every OS: PowerShell, Windows' default, reads `${APP}` as its own variable.
+      - run: pnpm install --frozen-lockfile --filter "${APP}..."
+        shell: bash
+        env:
+          APP: ${{ matrix.app }}
+      # Video Tool's ffmpeg integration tests encode real clips with the ffmpeg and ffprobe on the
+      # PATH.
+      - name: Install ffmpeg (Linux)
+        if: matrix.app == 'video-tool' && runner.os == 'Linux'
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install ffmpeg (macOS)
+        if: matrix.app == 'video-tool' && runner.os == 'macOS'
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: brew install ffmpeg
+      # Chocolatey puts shims on the PATH, which start the real binaries through a path relative to
+      # themselves: a copy or a link of one, as the tests make, cannot run. The folder of the real
+      # binaries goes first on the PATH for the later steps.
+      - name: Install ffmpeg (Windows)
+        if: matrix.app == 'video-tool' && runner.os == 'Windows'
+        shell: bash
+        run: |
+          choco install ffmpeg -y --no-progress
+          shopt -s globstar nullglob
+          binaries=(/c/ProgramData/chocolatey/lib/ffmpeg/**/bin/ffprobe.exe)
+          if [ "${#binaries[@]}" -eq 0 ]; then
+            echo "::error::ffprobe.exe not found in the Chocolatey ffmpeg package"
+            exit 1
+          fi
+          cygpath --windows "$(dirname "${binaries[0]}")" >> "$GITHUB_PATH"
+      # Fails here, rather than in the middle of the tests, if a later step would not find them.
+      - name: Check ffmpeg
+        if: matrix.app == 'video-tool'
+        shell: bash
+        run: |
+          command -v ffmpeg
+          command -v ffprobe
+          ffmpeg -version
+          ffprobe -version
+      - run: pnpm test
+        env:
+          # Without ffmpeg, Video Tool's integration tests fail instead of being skipped.
+          VIDEO_TOOL_REQUIRE_FFMPEG: ${{ matrix.app == 'video-tool' && '1' || '' }}
+      - run: pnpm build

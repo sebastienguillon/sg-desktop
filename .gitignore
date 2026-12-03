@@ -1,0 +1,26 @@
+# The apps keep their own .gitignore for patterns anchored to their folder (/resources/bin/*/).
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+release/
+*.tsbuildinfo
+
+# Development profiles (see SG_TAG_USER_DATA and VIDEO_TOOL_USER_DATA)
+.dev-data/
+
+# Angular & test caches
+.angular/
+coverage/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+.env*
+
+# Impeccable design skill: session scratch files; only its shared config belongs in the repo
+/.impeccable/*
+!/.impeccable/config.json

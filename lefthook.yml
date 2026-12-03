@@ -1,0 +1,62 @@
+# Git hooks — https://lefthook.dev
+# Installed automatically by `pnpm install` at the root (lefthook's postinstall).
+# An app's files are linted and formatted from the app's folder, with its own settings.
+glob_matcher: doublestar
+# This repository does not use Git LFS: don't run its hooks even when git-lfs is installed.
+skip_lfs: true
+
+pre-commit:
+  piped: true
+  jobs:
+    - name: sg-tag eslint
+      root: apps/sg-tag/
+      glob: '**/*.{ts,js,html}'
+      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
+      stage_fixed: true
+    - name: sg-tag prettier
+      root: apps/sg-tag/
+      glob: '**/*.{ts,js,html,css,json,md,yml,yaml}'
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: video-tool eslint
+      root: apps/video-tool/
+      glob: '**/*.{ts,js,html}'
+      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
+      stage_fixed: true
+    - name: video-tool prettier
+      root: apps/video-tool/
+      glob: '**/*.{ts,js,html,css,json,md,yml,yaml}'
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: prettier
+      glob: '**/*.{ts,js,html,css,json,md,yml,yaml}'
+      exclude:
+        - 'apps/**'
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm exec commitlint --edit {1}
+
+# Checks the apps that the pushed commits touch; both when they touch anything outside apps/.
+# One after the other: the two apps' Electron-side suites must not run at the same time.
+pre-push:
+  jobs:
+    - name: sg-tag typecheck
+      exclude:
+        - 'apps/video-tool/**'
+      run: pnpm --dir apps/sg-tag typecheck
+    - name: sg-tag test
+      exclude:
+        - 'apps/video-tool/**'
+      run: pnpm --dir apps/sg-tag test
+    - name: video-tool typecheck
+      exclude:
+        - 'apps/sg-tag/**'
+      run: pnpm --dir apps/video-tool typecheck
+    - name: video-tool test
+      exclude:
+        - 'apps/sg-tag/**'
+      run: pnpm --dir apps/video-tool test

@@ -146,7 +146,9 @@ jobs:
           cache: true
           require-lockfile: true
           install: false
+      # In bash on every OS: PowerShell, Windows' default, reads `${APP}` as its own variable.
       - run: pnpm install --frozen-lockfile --filter "${APP}..."
+        shell: bash
         env:
           APP: ${{ matrix.app }}
       # Video Tool's ffmpeg integration tests encode real clips with the ffmpeg and ffprobe on the

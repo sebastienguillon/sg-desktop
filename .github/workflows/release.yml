@@ -89,8 +89,10 @@ jobs:
           cache: true
           require-lockfile: true
           install: false
-      # This app and what it depends on only.
+      # This app and what it depends on only. In bash on every OS: PowerShell, Windows' default,
+      # reads `${APP}` as its own variable.
       - run: pnpm install --frozen-lockfile --filter "${APP}..."
+        shell: bash
       # ffmpeg is not bundled (resources/bin/ stays empty): users install it, as the notes say.
       - run: pnpm package
         env:

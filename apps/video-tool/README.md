@@ -295,7 +295,7 @@ Tool.
 
 ## Requirements
 
-- Node.js 24 (see `.nvmrc`) and pnpm 12, for development. The exact pnpm version is pinned in
+- Node.js 24 (see the repository's `.nvmrc`) and pnpm 12, for development. The exact pnpm version is pinned in
   `package.json` (`packageManager`); pnpm switches to it by itself.
 - `ffmpeg` and `ffprobe`, version 4.4 or later: Video Tool cannot process anything without them,
   and says so when it cannot find them or when they are too old. It looks for them, in order:
@@ -342,10 +342,10 @@ asks more.
 
 ## Development
 
-With Node.js 24, pnpm 12 and ffmpeg installed (see [Requirements](#requirements)), from a clone:
+With Node.js 24, pnpm 12 and ffmpeg installed (see [Requirements](#requirements)), from a clone, in `apps/video-tool`:
 
 ```sh
-pnpm install   # dependencies, and the git hooks
+pnpm install   # dependencies of every app, and the git hooks
 pnpm dev       # the app, with live reload
 ```
 
@@ -484,25 +484,31 @@ data folder is `%APPDATA%\Video Tool` on Windows,
 Versions follow calendar versioning, `YYYY.M.PATCH` (no zero-padding, PATCH restarts at 0 each
 month), with `-alpha.N` / `-beta.N` suffixes before a stable release.
 
-1. Set `version` in `package.json`, commit it as `chore(release): <version>`.
-2. Tag that commit `v<version>` (annotated) and push the branch and the tag.
-3. The **Release** workflow checks the tag against `package.json`, runs CI, builds the installers
-   on macOS, Windows and Linux, and attaches them to a **draft** GitHub release (marked as a
-   pre-release for `-alpha`/`-beta` versions).
-4. Review the draft and its notes on GitHub, then publish it.
+1. Set `version` in `package.json`, commit it as `chore(release): video-tool <version>`.
+2. Tag that commit `video-tool-v<version>` (annotated) and push the branch and the tag.
+3. The **Release** workflow checks the tag against `package.json`, runs CI for Video Tool, builds
+   the installers on macOS, Windows and Linux, and attaches them to a **draft** GitHub release
+   (marked as a pre-release for `-alpha`/`-beta` versions).
+4. Review the draft on GitHub. Its notes list the pull requests merged since Video Tool's previous
+   release, SG Tag's included: remove those, then publish it.
 
-To try packaging without releasing, run the **Release** workflow manually on a branch
-(`gh workflow run release.yml --ref master`): the installers are kept as workflow artifacts for a
-week.
+To try packaging without releasing, run the **Release** workflow manually on a branch, for this app
+(`gh workflow run release.yml --ref master -f app=video-tool`): the installers are kept as workflow
+artifacts for a week.
+
+Releases up to 2026.11.0 were made from the former
+[video-tool](https://github.com/sebastienguillon/video-tool/releases) repository. Their tags are here as
+`video-tool-v<version>`.
 
 ## Conventions
 
-Conventional Commits, enforced by commitlint. Git hooks are managed by lefthook and installed by
-`pnpm install`: ESLint and Prettier on staged files before each commit, and type checks plus tests
+Conventional Commits with the app as scope (`fix(video-tool): …`), enforced by commitlint. Git hooks
+are managed by lefthook at the repository root and installed by `pnpm install`: ESLint and
+Prettier on staged files before each commit, and type checks plus tests of the apps a push touches
 before each push.
 
-CI runs on every push to `master` and on pull requests: workflow lint (actionlint), format, lint
-and type checks, then tests (with ffmpeg installed) and a build on Linux, macOS and Windows.
+CI runs on every push to `master` and on pull requests, for the apps a change touches: workflow
+lint (actionlint), format, lint and type checks, then tests (with ffmpeg installed) and a build on Linux, macOS and Windows.
 
 ## License
 

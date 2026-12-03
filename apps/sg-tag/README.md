@@ -31,7 +31,7 @@ Tag and retrieve the images and videos on your computer, fast. macOS, Windows an
 
 ## Requirements
 
-- Node.js 24 (see `.nvmrc`) and pnpm 12. The exact pnpm version is pinned in `package.json`
+- Node.js 24 (see the repository's `.nvmrc`) and pnpm 12. The exact pnpm version is pinned in `package.json`
   (`packageManager`); pnpm switches to it by itself.
 - `ffmpeg` and `ffprobe` for video thumbnails and metadata. In development, the ones on the `PATH`
   are used (e.g. `brew install ffmpeg`). For packaged builds, place them in `resources/bin/<mac|win|linux>/`.
@@ -231,22 +231,28 @@ fields they do not know. For example,
 Versions follow calendar versioning, `YYYY.M.PATCH` (no zero-padding, PATCH restarts at 0 each
 month), with `-alpha.N` / `-beta.N` suffixes before a stable release.
 
-1. Set `version` in `package.json`, commit it as `chore(release): <version>`.
-2. Tag that commit `v<version>` (annotated) and push the branch and the tag.
-3. The **Release** workflow checks the tag against `package.json`, runs CI, builds the installers
-   on macOS, Windows and Linux, and attaches them to a **draft** GitHub release (marked as a
-   pre-release for `-alpha`/`-beta` versions).
-4. Review the draft and its notes on GitHub, then publish it.
+1. Set `version` in `package.json`, commit it as `chore(release): sg-tag <version>`.
+2. Tag that commit `sg-tag-v<version>` (annotated) and push the branch and the tag.
+3. The **Release** workflow checks the tag against `package.json`, runs CI for SG Tag, builds
+   the installers on macOS, Windows and Linux, and attaches them to a **draft** GitHub release
+   (marked as a pre-release for `-alpha`/`-beta` versions).
+4. Review the draft on GitHub. Its notes list the pull requests merged since SG Tag's previous
+   release, Video Tool's included: remove those, then publish it.
 
-To try packaging without releasing, run the **Release** workflow manually on a branch
-(`gh workflow run release.yml --ref master`): the installers are kept as workflow artifacts for a
-week.
+To try packaging without releasing, run the **Release** workflow manually on a branch, for this app
+(`gh workflow run release.yml --ref master -f app=sg-tag`): the installers are kept as workflow
+artifacts for a week.
+
+Releases up to 2026.12.0-alpha.1 were made from the former
+[sg-tag](https://github.com/sebastienguillon/sg-tag/releases) repository. Their tags are here as
+`sg-tag-v<version>`.
 
 ## Conventions
 
-Conventional Commits, enforced by commitlint. Git hooks are managed by lefthook and installed by
-`pnpm install`: ESLint and Prettier on staged files before each commit, and type checks plus tests
+Conventional Commits with the app as scope (`fix(sg-tag): …`), enforced by commitlint. Git hooks
+are managed by lefthook at the repository root and installed by `pnpm install`: ESLint and
+Prettier on staged files before each commit, and type checks plus tests of the apps a push touches
 before each push.
 
-CI runs on every push to `master` and on pull requests: workflow lint (actionlint), format, lint
-and type checks, then tests and a build on Linux, macOS and Windows.
+CI runs on every push to `master` and on pull requests, for the apps a change touches: workflow
+lint (actionlint), format, lint and type checks, then tests and a build on Linux, macOS and Windows.

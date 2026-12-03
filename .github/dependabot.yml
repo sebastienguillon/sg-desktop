@@ -1,0 +1,39 @@
+# Keeps the SHA-pinned GitHub Actions and the npm packages up to date.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+
+  # The whole workspace: the catalog in pnpm-workspace.yaml, then each package.json.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+    ignore:
+      # Moves with Angular's supported range, never ahead of it.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # A new Electron major also changes .nvmrc, engines, @types/node, the esbuild target and
+      # .browserslistrc: done by hand, for every app at once.
+      - dependency-name: electron
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+    groups:
+      angular:
+        patterns: ['@angular/*', '@angular-devkit/*', '@schematics/angular', 'angular-eslint']
+      electron:
+        patterns: ['electron', 'electron-builder', '@electron/*']
+      native:
+        patterns: ['better-sqlite3', '@types/better-sqlite3', 'sharp', '@parcel/watcher']
+      tooling:
+        patterns: ['*']

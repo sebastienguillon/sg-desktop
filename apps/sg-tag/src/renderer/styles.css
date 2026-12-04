@@ -29,6 +29,9 @@
   --chip-text: #1f3f99;
   --badge-bg: rgb(16 17 20 / 68%);
   --badge-text: #ffffff;
+  /* A tile's name and details, over the bottom of its thumbnail in both themes. */
+  --scrim: rgb(0 0 0 / 72%);
+  --scrim-text: #ffffff;
   --image-accent: #7cc4ff;
   --video-accent: #ffb454;
   /* The star of a favorite, drawn on a badge in both themes: the yellow of the app icon. */

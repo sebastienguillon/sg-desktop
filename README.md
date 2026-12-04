@@ -22,6 +22,10 @@ pnpm install   # every app, and the git hooks
 
 Then work from an app's folder: its `README.md` lists its requirements and scripts.
 
+A pull request that changes the checks themselves (lint, format, type and test configuration, check
+scripts, the git hooks, the workflows) or turns one off with a comment needs the owner's
+`owner-approved` label: the Owner gate workflow fails without it.
+
 ## License
 
 [MIT](LICENSE).

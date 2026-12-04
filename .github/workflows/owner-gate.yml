@@ -1,0 +1,43 @@
+name: Owner gate
+
+# A pull request that changes a check (lint, format, type or test configuration, a check script,
+# the hooks, the workflows, tests/, .claude/settings.json and .claude/hooks/) or adds a comment
+# that turns one off fails here until the owner adds the `owner-approved` label. Agents never add
+# it.
+#
+# pull_request_target runs this file and .github/scripts/owner-gate.js as they are on master, so a
+# pull request cannot change its own gate. The pull request's commits are fetched and read with
+# git; nothing from them runs.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: owner-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Owner approval of check changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # master, with its history to find where the pull request branched off.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the pull request's commits
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git fetch --no-tags origin "${HEAD_SHA}"
+      # With the runner's Node.js: the script needs nothing installed.
+      - name: Review the changes to the checks
+        env:
+          BASE_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node .github/scripts/owner-gate.js

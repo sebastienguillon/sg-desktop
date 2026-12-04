@@ -3,18 +3,48 @@ import eslint from '@eslint/js';
 import angular from 'angular-eslint';
 import prettier from 'eslint-config-prettier/flat';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import { readdirSync } from 'node:fs';
 import { builtinModules } from 'node:module';
+import { basename, join } from 'node:path';
 import tseslint from 'typescript-eslint';
 
 /** Bare Node built-in specifiers (`fs`, `path`…); `node:`-only modules are covered by the `node:*` pattern. */
 const nodeBuiltins = builtinModules.filter((name) => !name.startsWith('_') && !name.includes(':'));
 
+/** Packages only the shared kit may use: an app uses the kit's pieces instead. */
+const kitOnlyPackages = ['@angular/aria', '@angular/cdk'];
+
+/** The other apps of the workspace: an app never imports their code. */
+const otherApps = readdirSync(join(import.meta.dirname, '..'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && entry.name !== basename(import.meta.dirname))
+  .map((entry) => entry.name);
+
+/**
+ * The only renderer files that may import part of a kit-only package, and the parts they may
+ * import. The owner approves every change to this list.
+ * @type {{ files: string[]; imports: string[] }[]}
+ */
+const kitOnlyAllowlist = [
+  {
+    files: [
+      'src/renderer/app/browser/file-grid/file-grid.ts',
+      'src/renderer/app/tags/tags-page.ts',
+    ],
+    imports: ['@angular/cdk/scrolling'],
+  },
+];
+
 /**
  * Enforces the process boundaries: each layer only reaches the others through `@shared/*` contracts.
- * @param {{ node: boolean; electron: 'allow' | 'types' | 'deny'; forbiddenLayers: string[] }} layer
+ * Every layer is also kept from kit-only packages, except for `allowed` parts of them, and from the
+ * other apps.
+ * @typedef {{ node: boolean; electron: 'allow' | 'types' | 'deny'; forbiddenLayers: string[] }} Layer
+ * @param {Layer} layer
+ * @param {string[]} [allowed]
  * @returns {import('eslint').Linter.RuleEntry}
  */
-function layerImports({ node, electron, forbiddenLayers }) {
+function layerImports({ node, electron, forbiddenLayers }, allowed = []) {
+  const kitOnly = 'Only the shared kit uses this package; an app uses the kit instead.';
   return [
     'error',
     {
@@ -31,6 +61,7 @@ function layerImports({ node, electron, forbiddenLayers }) {
                 allowTypeImports: electron === 'types',
               },
             ]),
+        ...kitOnlyPackages.map((name) => ({ name, message: kitOnly })),
       ],
       patterns: [
         ...(node
@@ -45,10 +76,28 @@ function layerImports({ node, electron, forbiddenLayers }) {
           group: [`**/${layer}`, `**/${layer}/**`],
           message: `Do not import from the ${layer} layer; share code through src/shared (@shared/*).`,
         })),
+        {
+          group: [
+            ...kitOnlyPackages.map((name) => `${name}/**`),
+            ...allowed.map((part) => `!${part}`),
+          ],
+          message: kitOnly,
+        },
+        ...otherApps.map((app) => ({
+          group: [`**/${app}`, `**/${app}/**`],
+          message: `Do not import from ${app}, another app; share code through packages/.`,
+        })),
       ],
     },
   ];
 }
+
+/** @type {Layer} */
+const rendererLayer = {
+  node: false,
+  electron: 'deny',
+  forbiddenLayers: ['main', 'worker', 'preload', 'shared'],
+};
 
 export default defineConfig(
   globalIgnores(['dist/', 'release/', 'coverage/', '.angular/', 'out-tsc/']),
@@ -180,13 +229,14 @@ export default defineConfig(
       '@angular-eslint/sort-lifecycle-methods': 'error',
       '@angular-eslint/use-component-view-encapsulation': 'error',
       '@angular-eslint/use-lifecycle-interface': 'error',
-      'no-restricted-imports': layerImports({
-        node: false,
-        electron: 'deny',
-        forbiddenLayers: ['main', 'worker', 'preload', 'shared'],
-      }),
+      'no-restricted-imports': layerImports(rendererLayer),
     },
   },
+  ...kitOnlyAllowlist.map(({ files, imports }) => ({
+    name: 'sg-tag/kit-only-allowlist',
+    files,
+    rules: { 'no-restricted-imports': layerImports(rendererLayer, imports) },
+  })),
   {
     name: 'sg-tag/renderer-templates',
     files: ['src/renderer/**/*.html'],

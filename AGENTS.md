@@ -1,7 +1,8 @@
 # sg-desktop
 
-Two Electron desktop apps, SG Tag and Video Tool, in one pnpm workspace. Code both apps use will
-move to `packages/`; nothing has moved yet.
+Two Electron desktop apps, SG Tag and Video Tool, in one pnpm workspace, and the code they will
+share. This file holds the rules for every app and package; each folder's own `AGENTS.md` adds what
+is specific to it.
 
 ## Layout
 
@@ -15,9 +16,12 @@ move to `packages/`; nothing has moved yet.
 Each app is its former repository, moved as it was with its history: its `package.json`, scripts,
 configuration, `PRODUCT.md`, `README.md` and `docs/` are in its folder.
 
-Before editing under `apps/<name>` or `packages/<name>`, read that folder's `AGENTS.md` when it has
-one, and its `README.md`. Many files have the same path in both apps (`src/main/window.ts`,
-`angular.json`): check which app a path is in before editing it.
+- Before editing under `apps/<name>` or `packages/<name>`, read that folder's `AGENTS.md` and its
+  `README.md`.
+- Many files have the same path in both apps (`src/main/window.ts`, `angular.json`): check which app
+  a path is in before editing it.
+- Once `packages/` holds the shared kit, never re-implement one of its pieces in an app: extend the
+  kit.
 
 ## Commands
 
@@ -29,23 +33,106 @@ From the root:
 - `pnpm test`: the repository checks, such as the files that must stay identical in both apps.
 
 From `apps/<name>`, in Git Bash: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`,
-and `pnpm package:dir` for an unpacked build. Never run the two apps' Electron-side tests at the
-same time.
+and `pnpm package:dir` for an unpacked build.
 
-## Rules
+- Never run the two apps' Electron-side tests at the same time. When a test fails while the machine
+  is busy, run that file alone before concluding anything.
+- Never run an app on the owner's data. `pnpm dev` uses `.dev-data/`; before `pnpm start` or a
+  packaged build, set the app's `<PREFIX>_USER_DATA` to a new, empty folder.
+- Never stop `electron.exe` or an app by its image name: the owner's own instance may be running.
 
+## Angular
+
+- Signals only: `input()`, `output()`, `model()`, `viewChild()`, `computed()`, `effect()`,
+  `resource()`. No RxJS, no decorators for inputs, outputs or queries, no forms library, no
+  NgModules, no explicit change-detection setting.
+- `inject()` in field initializers; cleanup through `DestroyRef`; host bindings and listeners in the
+  `host: {}` object.
+- Files and classes carry no type suffix: `file-tile.ts` exports `FileTile`. One folder per
+  component, with `.ts`, `.html`, `.css` and `.spec.ts`. Selectors are `app-…` in apps and `kit-…`
+  in the kit.
+- Built-in control flow only. Members only the template uses are `protected`.
+- State that outlives a view lives in root-provided `*Store` classes with private signals, read-only
+  exposure and intent methods. Components do not call the bridge or the worker client directly. New
+  code follows this; existing code that does not is changed only when it is reworked anyway.
+
+## Interface
+
+- Colors only through tokens (`var(--…)`). No `::ng-deep`, no `!important`. Component CSS starts
+  with `:host { display: … }` (some Video Tool sheets do not yet).
+- Every `<button>` has a `type`. Icon-only buttons carry `aria-label` and `title`.
+- A busy or blocked control stays focusable: `[attr.aria-disabled]` plus an early return in its
+  handler. `[disabled]` is only for actions that do not apply.
+- Live regions exist before their content: an always-present `role="status"` element; errors in
+  `role="alert"`.
+- Destructive actions confirm inline in a `role="alertdialog"` block: Cancel is focused first,
+  Escape cancels, and focus returns to the trigger. No modal dialog for a confirmation.
+- Focus is never left on `<body>` after an action removes the focused element.
+- Tooltips are the native `title` attribute. Truncated text repeats its full value in `title`.
+- Shortcuts are matched on the character typed, so they follow the keyboard layout. Digits are also
+  matched by key code (`Digit0`–`Digit9`, `Numpad0`–`Numpad9`), because AZERTY types digits only
+  with Shift. ⌘ on macOS, Ctrl elsewhere, never both; ⌘/Ctrl+comma opens Settings.
+
+## Wording
+
+- English, sentence case, no contractions, no exclamation marks, no "please".
+- American spelling everywhere: interface text, names, comments and docs. Names that other programs
+  or saved data rely on keep their spelling: the media-understanding skill's `media_catalogue.csv`
+  and manifest format, SG Tag's stored `catalogueFile` setting key, ARIA's `aria-labelledby`,
+  migrations already shipped, and search keywords people may type in British spelling
+  (`is:favourite`).
+- The single ellipsis character `…` ends labels that open a dialog, and in-progress text. Failures
+  start with "Cannot".
+- Platform nouns are resolved at run time (Finder, Explorer, Trash, Recycle Bin); "Show in folder"
+  is the fallback label.
+
+## Electron
+
+- `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`. The renderer is served from
+  `app://bundle/`, never `file://`, with the CSP set by the protocol handler. Navigation away from
+  the app's own origin is blocked.
+- One typed bridge interface in `src/shared/desktop-api.ts`, exposed as one global. Every IPC entry
+  point checks the sender frame's origin with `originOf()`, rejects an untrusted sender with an
+  error, and validates each argument at run time. Most of SG Tag's handlers still answer an
+  untrusted sender with `null`; new handlers reject.
+- Custom-protocol URLs carry an id, never a path; a handler serves only files the app already lists.
+- `window.open` is always denied; a URL opens in the browser only if it is in the exact-URL
+  allowlist. Every permission request is denied.
+- No network access unless the user asks. External programs run with an argument array, never
+  through a shell, and are found only through absolute `PATH` entries.
+- The only console access is `src/shared/log.ts`. Layers (main, preload, renderer, worker) meet only
+  in `src/shared`.
+- Kits are devDependencies, never `dependencies`: every `dependencies` entry stays out of the bundles
+  and is packed into the app.
+
+## Testing
+
+- Renderer specs run through `ng test` (Vitest, jsdom, `TestBed`); Electron-side specs through
+  Vitest.
+- Renderer specs replace only the process boundary (the bridge, SG Tag's worker client): child
+  components and stores are real. No shallow rendering, module mocks or snapshots.
+- Drive the real DOM and assert the exact visible text. Test names are present-tense sentences
+  without "should".
+- New code uses a recording fake bridge with central fixtures.
+- No `eslint-disable` or `stylelint-disable` comments.
+
+## Changes
+
+- Docs change in the same commit as the behavior: `PRODUCT.md`, `README.md`.
+- Conventional Commits with the app or package as scope: `sg-tag`, `video-tool`, `ui`,
+  `electron-kit`, `gallery`, or `repo` and `release`. One feature per pull request. The hooks lint
+  and format staged files, check the message, and type-check and test the apps a push touches.
+- Until a piece both apps have is shared, a change to one copy is made to the other in the same pull
+  request. `tests/identical-files.spec.js` lists the files that must stay identical.
 - Toolchain versions live in the `catalog` of `pnpm-workspace.yaml`; packages name them as
   `catalog:`. There is one lockfile, at the root. Never run a bare `pnpm update` and never delete
   the lockfile: either moves every package to its latest version.
+- Never move TypeScript outside Angular's supported range. An Electron major update changes all of
+  these together: `.nvmrc`, `engines`, `@types/node`, the esbuild `target`, `.browserslistrc` (tied
+  to Electron's Chromium) and the catalog entry. Then check that Electron's headers install, and run
+  the full check command and `pnpm package:dir` for every app.
 - Never change an app's `name`, `productName` or `appId`: they decide its data folder and the
   identity of the installed app.
-- Until a file both apps hold is shared, a change to one copy is made to the other in the same pull
-  request. `tests/identical-files.spec.js` lists the files that must stay identical.
-- American English everywhere: interface text, names, comments and docs. Names other programs or
-  saved data rely on keep their spelling.
-- Conventional Commits with the app or package as scope: `sg-tag`, `video-tool`, `ui`,
-  `electron-kit`, `gallery`, or `repo` and `release`. The hooks lint and format staged files, check
-  the message, and type-check and test the apps a push touches.
 - A release is the commit `chore(release): <app> <version>`, tagged `<app>-v<version>` (see an app's
   `README.md`, Releasing).
 

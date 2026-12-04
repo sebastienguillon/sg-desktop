@@ -53,5 +53,16 @@ allowBuilds:
   msgpackr-extract: true
   # Ships a prebuilt binary; nothing to build.
   fsevents: false
+
+# Peer versions accepted although the package that wants them does not list them.
+peerDependencyRules:
+  allowedVersions:
+    # @angular/build 22.3 uses oxc-parser, whose WebAssembly fallback pins @emnapi 2.0.0-alpha.6,
+    # a version its own @napi-rs/wasm-runtime does not list. That fallback loads only where
+    # oxc-parser has no native build, which the systems the apps are built on all have. Remove
+    # these two lines once `pnpm peers check` passes without them.
+    '@napi-rs/wasm-runtime>@emnapi/core': 2.0.0-alpha.6
+    '@napi-rs/wasm-runtime>@emnapi/runtime': 2.0.0-alpha.6
+
 minimumReleaseAgeExclude:
   - '@types/node@24.19.2'

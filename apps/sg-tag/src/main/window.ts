@@ -10,7 +10,10 @@ export interface MainWindowOptions {
 /** The web pages the interface links to (`target="_blank"`): they open in the default browser. */
 const EXTERNAL_PAGES: ReadonlySet<string> = new Set([FFMPEG_DOWNLOAD_PAGE]);
 
-/** Matches the renderer's background tokens, so the window never flashes white on open. */
+/**
+ * The renderer's `--bg` token in each scheme, so the window never flashes white on open.
+ * window.spec.ts fails when the two drift apart.
+ */
 const BACKGROUND = { light: '#f6f6f7', dark: '#141518' } as const;
 
 /**

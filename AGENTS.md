@@ -141,6 +141,9 @@ and `pnpm package:dir` for an unpacked build.
   identity of the installed app.
 - A release is the commit `chore(release): <app> <version>`, tagged `<app>-v<version>` (see an app's
   `README.md`, Releasing).
+- Agents never push to `master`, merge a pull request, touch the `owner-approved` label or skip the
+  git hooks (`--no-verify`, `git commit -n`, `LEFTHOOK=0`). In Claude Code, `.claude/settings.json`
+  refuses these: its deny rules, and `.claude/hooks/guard.js` for the forms they miss.
 
 The plan this repository follows is kept outside it, in the owner's T3 Code project
 `video-tool-sg-tag-comparison`; ask the owner before starting its next step.

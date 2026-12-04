@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(git push * master)",
+      "Bash(git push * master *)",
+      "Bash(git push *:master*)",
+      "Bash(git push *+master*)",
+      "Bash(git push *refs/heads/master*)",
+      "Bash(git push *--all*)",
+      "Bash(git push *--mirror*)",
+      "Bash(git * --no-verify*)",
+      "Bash(git commit -n*)",
+      "Bash(lefthook uninstall*)",
+      "Bash(gh pr merge *)",
+      "Bash(gh * pr merge *)",
+      "Bash(gh *owner-approved*)",
+      "PowerShell(git push * master)",
+      "PowerShell(git push * master *)",
+      "PowerShell(git push *:master*)",
+      "PowerShell(git push *+master*)",
+      "PowerShell(git push *refs/heads/master*)",
+      "PowerShell(git push *--all*)",
+      "PowerShell(git push *--mirror*)",
+      "PowerShell(git * --no-verify*)",
+      "PowerShell(git commit -n*)",
+      "PowerShell(lefthook uninstall*)",
+      "PowerShell(gh pr merge *)",
+      "PowerShell(gh * pr merge *)",
+      "PowerShell(gh *owner-approved*)",
+      "mcp__t3-code__pull_request_merge"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|mcp__t3-code__pull_request_merge|mcp__t3-code__pull_request_update",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.js\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

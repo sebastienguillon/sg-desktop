@@ -41,7 +41,7 @@
   },
   "dependencies": {
     "@parcel/watcher": "^2.6.0",
-    "better-sqlite3": "^13.0.3",
+    "better-sqlite3": "^13.2.0",
     "fdir": "^6.5.0",
     "sharp": "catalog:"
   },

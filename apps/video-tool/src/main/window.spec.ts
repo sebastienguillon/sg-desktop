@@ -2,6 +2,7 @@ import { FFMPEG_DOWNLOAD_PAGE, FFMPEG_RELEASES_URL } from '@shared/ffmpeg-versio
 import { YT_DLP_PAGE } from '@shared/yt-dlp-version';
 import type { BrowserWindow, WindowSessionEndEvent } from 'electron';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { createMainWindow, guardSessionEnd, originOf, stopQuestion } from './window';
 
@@ -12,6 +13,7 @@ type NavigateListener = (event: { readonly preventDefault: () => void }, target:
 const electron = vi.hoisted(() => {
   class FakeWindow {
     static last: FakeWindow | null = null;
+    readonly options: { readonly backgroundColor?: string };
     openHandler: OpenHandler | null = null;
     willNavigate: NavigateListener | null = null;
     readonly webContents = {
@@ -27,7 +29,8 @@ const electron = vi.hoisted(() => {
       ipc: { on: (): void => undefined },
     };
 
-    constructor() {
+    constructor(options: { readonly backgroundColor?: string }) {
+      this.options = options;
       FakeWindow.last = this;
     }
 
@@ -39,14 +42,32 @@ const electron = vi.hoisted(() => {
       return Promise.resolve();
     }
   }
-  return { FakeWindow, openExternal: vi.fn(() => Promise.resolve()) };
+  return {
+    FakeWindow,
+    nativeTheme: { shouldUseDarkColors: false },
+    openExternal: vi.fn(() => Promise.resolve()),
+  };
 });
 
 vi.mock('electron', () => ({
   BrowserWindow: electron.FakeWindow,
-  nativeTheme: { shouldUseDarkColors: false },
+  nativeTheme: electron.nativeTheme,
   shell: { openExternal: electron.openExternal },
 }));
+
+/** The `--bg` token of the app sheet: in `:root`, and in its `prefers-color-scheme: dark` block. */
+function sheetBackground(): {
+  readonly light: string | undefined;
+  readonly dark: string | undefined;
+} {
+  const sheet = readFileSync(new URL('../renderer/styles.css', import.meta.url), 'utf8');
+  const darkBlock = sheet.indexOf('@media (prefers-color-scheme: dark)');
+  const bg = (css: string): string | undefined =>
+    /--bg:\s*([^;]+);/.exec(css)?.[1]?.trim().toLowerCase();
+  return darkBlock === -1
+    ? { light: bg(sheet), dark: undefined }
+    : { light: bg(sheet.slice(0, darkBlock)), dark: bg(sheet.slice(darkBlock)) };
+}
 
 describe('originOf', () => {
   it('gives the scheme and host of the app and of the dev server', () => {
@@ -112,6 +133,20 @@ describe('createMainWindow', () => {
     expect(navigate('app://bundle/index.html')).toBe(true);
     expect(navigate(YT_DLP_PAGE)).toBe(false);
     expect(navigate('file:///home/seb/clip.mp4')).toBe(false);
+  });
+
+  it("opens on the app sheet's --bg, in the light and in the dark scheme", () => {
+    const sheet = sheetBackground();
+    expect(sheet.light).toMatch(/^#[0-9a-f]{6}$/);
+    expect(sheet.dark).toMatch(/^#[0-9a-f]{6}$/);
+    try {
+      electron.nativeTheme.shouldUseDarkColors = false;
+      expect(open().options.backgroundColor?.toLowerCase()).toBe(sheet.light);
+      electron.nativeTheme.shouldUseDarkColors = true;
+      expect(open().options.backgroundColor?.toLowerCase()).toBe(sheet.dark);
+    } finally {
+      electron.nativeTheme.shouldUseDarkColors = false;
+    }
   });
 });
 

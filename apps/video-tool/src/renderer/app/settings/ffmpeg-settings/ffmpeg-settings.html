@@ -3,8 +3,7 @@
     <dt>ffmpeg</dt>
     <dd>
       <!-- The space keeps the version and the path apart in the text, as flex gaps are not read. -->
-      <code>{{ ffmpeg.version }}</code
-      >&ngsp;
+      <code>{{ ffmpeg.version }}</code>&ngsp;
       @if (!ffmpeg.supported) {
         <span class="warning-text">
           Too old: ffmpeg {{ environment.minVersion }} or later is needed.
@@ -19,8 +18,7 @@
     </dd>
     <dt>ffprobe</dt>
     <dd>
-      <code>{{ ffmpeg.ffprobe.version }}</code
-      >&ngsp;
+      <code>{{ ffmpeg.ffprobe.version }}</code>&ngsp;
       <span class="location">
         <code>{{ ffmpeg.ffprobe.path }}</code>
         @if (ffmpeg.bundled) {

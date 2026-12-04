@@ -1,8 +1,9 @@
 name: Owner gate
 
 # A pull request that changes a check (lint, format, type or test configuration, a check script,
-# the hooks, the workflows, tests/, .claude/settings.json) or adds a comment that turns one off
-# fails here until the owner adds the `owner-approved` label. Agents never add it.
+# the hooks, the workflows, tests/, .claude/settings.json and .claude/hooks/) or adds a comment
+# that turns one off fails here until the owner adds the `owner-approved` label. Agents never add
+# it.
 #
 # pull_request_target runs this file and .github/scripts/owner-gate.js as they are on master, so a
 # pull request cannot change its own gate. The pull request's commits are fetched and read with

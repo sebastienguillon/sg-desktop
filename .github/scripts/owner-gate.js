@@ -11,7 +11,7 @@ export const APPROVAL_LABEL = 'owner-approved';
 
 /** Files that define a check, at any depth unless anchored to the root. */
 const CHECK_FILES = [
-  /^\.claude\/settings\.json$/,
+  /^\.claude\/(?:settings\.json$|hooks\/)/,
   /^\.github\//,
   /^tests\//,
   /^lefthook\.ya?ml$/,

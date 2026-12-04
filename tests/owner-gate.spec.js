@@ -18,6 +18,7 @@ import {
 test('flags the files that define a check', () => {
   const checks = [
     '.claude/settings.json',
+    '.claude/hooks/guard.js',
     '.github/workflows/ci.yml',
     '.github/workflows/owner-gate.yml',
     '.github/scripts/owner-gate.js',
@@ -44,6 +45,7 @@ test('flags the files that define a check', () => {
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
     '.claude/settings.local.json',
+    '.claude/skills/review/SKILL.md',
     'apps/sg-tag/package.json',
     'apps/sg-tag/src/main/window.spec.ts',
     'apps/sg-tag/src/renderer/app/app.ts',

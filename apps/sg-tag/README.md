@@ -47,7 +47,7 @@ Tag and retrieve the images and videos on your computer, fast. macOS, Windows an
 | `pnpm package[:dir]`                   | Installers (or an unpacked app) in `release/`                                            |
 | `pnpm test`                            | Renderer tests (`ng test`, Vitest) and Electron-side tests (Vitest)                      |
 | `pnpm test:renderer` / `test:electron` | One half of `pnpm test`                                                                  |
-| `pnpm lint` / `typecheck`              | ESLint (type-aware, both sides) / every TypeScript project                               |
+| `pnpm lint` / `typecheck`              | ESLint (type-aware, both sides) and stylelint / every TypeScript project                 |
 | `pnpm lint:fix`                        | ESLint, applying its automatic fixes                                                     |
 | `pnpm format` / `format:check`         | Prettier: rewrite files / only report them, as CI does                                   |
 
@@ -250,9 +250,10 @@ Releases up to 2026.12.0-alpha.1 were made from the former
 ## Conventions
 
 Conventional Commits with the app as scope (`fix(sg-tag): …`), enforced by commitlint. Git hooks
-are managed by lefthook at the repository root and installed by `pnpm install`: ESLint and
-Prettier on staged files before each commit, and type checks plus tests of the apps a push touches
-before each push.
+are managed by lefthook at the repository root and installed by `pnpm install`: ESLint,
+stylelint and Prettier on staged files before each commit, and type checks plus tests of the apps a
+push touches before each push. stylelint keeps literal colors out of component CSS: a component
+takes its colors from the tokens of `src/renderer/styles.css`.
 
 CI runs on every push to `master` and on pull requests, for the apps a change touches: workflow
 lint (actionlint), format, lint and type checks, then tests and a build on Linux, macOS and Windows.

@@ -14,6 +14,7 @@ const APP_FILES = [
   '.prettierrc',
   'angular.json',
   'scripts/build-electron.ts',
+  'stylelint.config.js',
   'tsconfig.app.json',
   'tsconfig.json',
   'tsconfig.preload.json',

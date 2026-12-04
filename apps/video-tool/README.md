@@ -385,7 +385,7 @@ ffmpeg is not included, unless placed in `resources/bin/<mac|win|linux>/` before
 | `pnpm icons`                           | Draws the app icon into `build/`, `docs/brand/` and `assets/` (`scripts/build-icons.ts`) |
 | `pnpm test`                            | Renderer tests (`ng test`, Vitest) and Electron-side tests (Vitest)                      |
 | `pnpm test:renderer` / `test:electron` | One half of `pnpm test`                                                                  |
-| `pnpm lint` / `typecheck`              | ESLint (type-aware, every layer) / every TypeScript project                              |
+| `pnpm lint` / `typecheck`              | ESLint (type-aware, every layer) and stylelint / every TypeScript project                |
 | `pnpm lint:fix`                        | ESLint, applying its automatic fixes                                                     |
 | `pnpm format` / `format:check`         | Prettier: rewrite files / only report them, as CI does                                   |
 
@@ -503,9 +503,10 @@ Releases up to 2026.11.0 were made from the former
 ## Conventions
 
 Conventional Commits with the app as scope (`fix(video-tool): …`), enforced by commitlint. Git hooks
-are managed by lefthook at the repository root and installed by `pnpm install`: ESLint and
-Prettier on staged files before each commit, and type checks plus tests of the apps a push touches
-before each push.
+are managed by lefthook at the repository root and installed by `pnpm install`: ESLint,
+stylelint and Prettier on staged files before each commit, and type checks plus tests of the apps a
+push touches before each push. stylelint keeps literal colors out of component CSS: a component
+takes its colors from the tokens of `src/renderer/styles.css`.
 
 CI runs on every push to `master` and on pull requests, for the apps a change touches: workflow
 lint (actionlint), format, lint and type checks, then tests (with ffmpeg installed) and a build on Linux, macOS and Windows.

@@ -1,0 +1,15 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-color",
+        "value": "rgb(0, 0, 0)",
+        "files": ["**/*.html"],
+        "createdAt": "2026-12-04T12:20:31.870Z",
+        "reason": "Owner's plan, step 3a: the detector reads each Angular template without its styles, so all its text shows as default black"
+      }
+    ]
+  }
+}

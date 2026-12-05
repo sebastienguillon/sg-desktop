@@ -156,13 +156,13 @@ Four commitments define SG Tag, and future work must not trade any of them away:
 ## Brand Commitments
 
 - Name: **SG Tag**. Tagline: "Tag and retrieve local images and videos, fast."
-- App icon: a 3 × 3 grid of thumbnails on an olive-black ground (`#131510`). Tagged ones are
-  shaped like tags, colored from yellow to teal along the diagonal (`#f4ce23`, `#a8c70b`,
-  `#48c063`, `#0da995`, built in OKLCH around the author's own color `#a8c70b`); the untagged
-  diagonal between them stays dark (`#2d2f27`). `scripts/build-icons.ts` draws it and writes the
-  installer icons (`pnpm icons`).
+- App icon: a 3 × 3 grid of thumbnails on a near-black ground (`#141518`, the apps' dark window).
+  Tagged ones are shaped like tags, colored from coral red to violet along the diagonal
+  (`#ff5a56`, `#ff0088`, `#d233c3`, `#8d60d0`, built in OKLCH around the apps' accent, hot pink
+  `#ff0088`); the untagged diagonal between them stays dark (`#2c2f36`). `scripts/build-icons.ts`
+  draws it and writes the installer icons (`pnpm icons`).
 - Wordmark: "SG Tag" in Schibsted Grotesk Bold, outlined. Lockups for dark and light backgrounds and
-  a one-color mark are in `docs/brand/`.
+  a one-color mark are in `docs/brand/`; the lockups take the icon's colors.
 
 ## Evidence on Hand
 

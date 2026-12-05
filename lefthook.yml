@@ -36,6 +36,30 @@ pre-commit:
       glob: '**/*.{ts,js,html,css,json,md,yml,yaml}'
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
+    - name: gallery eslint
+      root: apps/gallery/
+      glob: '**/*.{ts,js,html}'
+      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
+      stage_fixed: true
+    - name: gallery stylelint
+      root: apps/gallery/
+      glob: '**/*.css'
+      run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
+    - name: gallery prettier
+      root: apps/gallery/
+      glob: '**/*.{ts,js,html,css,json,md,yml,yaml}'
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: ui eslint
+      root: packages/ui/
+      glob: '**/*.{ts,js,html}'
+      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
+      stage_fixed: true
+    - name: ui stylelint
+      root: packages/ui/
+      glob: '**/*.css'
+      run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
+    # The root files and packages/, with the root settings.
     - name: prettier
       glob: '**/*.{ts,js,html,css,json,md,yml,yaml}'
       exclude:
@@ -48,23 +72,42 @@ commit-msg:
     - name: commitlint
       run: pnpm exec commitlint --edit {1}
 
-# Checks the apps that the pushed commits touch; both when they touch anything outside apps/.
-# One after the other: the two apps' Electron-side suites must not run at the same time.
+# Checks the apps and the kit that the pushed commits touch; all of them when they touch anything
+# outside apps/. The gallery runs the kit's specs. One after the other: the two apps'
+# Electron-side suites must not run at the same time.
 pre-push:
   jobs:
     - name: sg-tag typecheck
       exclude:
         - 'apps/video-tool/**'
+        - 'apps/gallery/**'
       run: pnpm --dir apps/sg-tag typecheck
     - name: sg-tag test
       exclude:
         - 'apps/video-tool/**'
+        - 'apps/gallery/**'
       run: pnpm --dir apps/sg-tag test
     - name: video-tool typecheck
       exclude:
         - 'apps/sg-tag/**'
+        - 'apps/gallery/**'
       run: pnpm --dir apps/video-tool typecheck
     - name: video-tool test
       exclude:
         - 'apps/sg-tag/**'
+        - 'apps/gallery/**'
       run: pnpm --dir apps/video-tool test
+    - name: ui typecheck
+      exclude:
+        - 'apps/**'
+      run: pnpm --dir packages/ui typecheck
+    - name: gallery typecheck
+      exclude:
+        - 'apps/sg-tag/**'
+        - 'apps/video-tool/**'
+      run: pnpm --dir apps/gallery typecheck
+    - name: gallery test
+      exclude:
+        - 'apps/sg-tag/**'
+        - 'apps/video-tool/**'
+      run: pnpm --dir apps/gallery test

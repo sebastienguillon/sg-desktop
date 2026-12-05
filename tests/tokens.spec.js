@@ -13,6 +13,9 @@ const TOKENS = read('packages/ui/src/tokens.css');
 /** WCAG AA for normal text. */
 const AA = 4.5;
 
+/** WCAG AA for the parts of a control, such as a focus ring. */
+const NON_TEXT = 3;
+
 /**
  * The house rule, written in tokens.css: these text colors meet AA on these backgrounds, in both
  * schemes.
@@ -23,7 +26,14 @@ const PAIRS = [
   ),
   ['--accent', '--bg'],
   ['--accent', '--surface'],
+  ['--accent-text', '--accent-fill'],
 ];
+
+/** The focus ring meets 3:1 on every background a control sits on, in both schemes. */
+const RING_PAIRS = ['--bg', '--surface', '--chrome-bg', '--field-bg'].map((background) => [
+  '--focus-ring',
+  background,
+]);
 
 /** The light and the dark value of each token written `light-dark(#rrggbb, #rrggbb)`. */
 function hexTokens() {
@@ -58,17 +68,30 @@ function contrast(first, second) {
   return ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05);
 }
 
-test('text colors meet WCAG AA on the backgrounds the house rule names, in both schemes', () => {
+/**
+ * Fails for the first pair below `minimum` in either scheme.
+ * @param {string[][]} pairs Foreground and background token names.
+ * @param {number} minimum
+ */
+function assertContrast(pairs, minimum) {
   const tokens = hexTokens();
   for (const scheme of /** @type {const} */ (['light', 'dark'])) {
-    for (const [text = '', background = ''] of PAIRS) {
+    for (const [text = '', background = ''] of pairs) {
       const foreground = tokens.get(text)?.[scheme];
       const back = tokens.get(background)?.[scheme];
       assert.ok(foreground && back, `${text} or ${background} is not a light-dark() hex pair`);
       const ratio = contrast(foreground, back);
-      assert.ok(ratio >= AA, `${text} on ${background}, ${scheme}: ${ratio.toFixed(2)}:1`);
+      assert.ok(ratio >= minimum, `${text} on ${background}, ${scheme}: ${ratio.toFixed(2)}:1`);
     }
   }
+}
+
+test('text colors meet WCAG AA on the backgrounds the house rule names, in both schemes', () => {
+  assertContrast(PAIRS, AA);
+});
+
+test('the focus ring meets 3:1 on every background, in both schemes', () => {
+  assertContrast(RING_PAIRS, NON_TEXT);
 });
 
 test('the gallery shows every color token', () => {

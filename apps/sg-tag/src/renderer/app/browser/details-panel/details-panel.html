@@ -2,7 +2,7 @@
   <div class="empty">
     <app-icon class="empty-icon" name="tag" />
     <p>Select files to see their details and tag them.</p>
-    <p class="hint">
+    <p class="hint shortcuts">
       Click to select, ⇧-click for a range, ⌘/Ctrl-click to add.<br />
       Press <kbd>T</kbd> to tag the selection, <kbd>F</kbd> to add it to your favorites.
     </p>
@@ -160,11 +160,11 @@
         (edit)="openEditor($event, null)"
       />
       @if (tagRefusal(); as refusal) {
-        <p class="error" role="alert">{{ refusal }}</p>
+        <p class="hint error-text failure" role="alert">{{ refusal }}</p>
       }
     }
     @if (changeError(); as error) {
-      <p class="error" role="alert">{{ error }}</p>
+      <p class="hint error-text failure" role="alert">{{ error }}</p>
     }
     @if (editing(); as id) {
       <app-tag-editor
@@ -281,7 +281,7 @@
             </div>
           }
           @if (trashError(); as error) {
-            <p class="error" role="alert">{{ error }}</p>
+            <p class="hint error-text failure" role="alert">{{ error }}</p>
           }
         </section>
       }

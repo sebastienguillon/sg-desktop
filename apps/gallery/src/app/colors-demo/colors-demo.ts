@@ -22,6 +22,7 @@ export class ColorsDemo {
     '--text-faint',
     '--accent',
     '--accent-fill',
+    '--accent-fill-hover',
     '--accent-text',
     '--accent-soft',
     '--focus-ring',

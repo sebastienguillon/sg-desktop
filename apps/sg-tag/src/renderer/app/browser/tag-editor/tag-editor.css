@@ -49,40 +49,6 @@ h5 {
   color: var(--text-muted);
 }
 
-.text-field,
-.field {
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  background: var(--field-bg);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-}
-
-.text-field:focus,
-.field:focus-within {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--focus-halo);
-}
-
-.field {
-  display: flex;
-  align-items: center;
-}
-
-.field input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-
 .keep {
   display: flex;
   align-items: baseline;
@@ -168,11 +134,4 @@ h5 {
 
 .confirm .actions {
   margin-top: 0;
-}
-
-/* May quote what was typed, which can be one long word. */
-.error {
-  margin: 0;
-  color: var(--danger);
-  overflow-wrap: anywhere;
 }

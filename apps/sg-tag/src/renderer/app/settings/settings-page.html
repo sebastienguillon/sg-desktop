@@ -126,7 +126,7 @@
       <app-icon name="plus" /> Add folder…
     </button>
     @if (error(); as message) {
-      <p class="error" role="alert">{{ message }}</p>
+      <p class="error-text" role="alert">{{ message }}</p>
     }
   </section>
 
@@ -156,7 +156,7 @@
           @if (info.ffmpeg; as tool) {
             <app-media-tool [tool]="tool" />
           } @else {
-            <span class="warning">
+            <span class="warning-text">
               Not found. Video thumbnails fall back to the system thumbnailer (macOS, Windows).
             </span>
           }
@@ -166,7 +166,7 @@
           @if (info.ffprobe; as tool) {
             <app-media-tool [tool]="tool" />
           } @else {
-            <span class="warning">Not found. Video duration and size are unavailable.</span>
+            <span class="warning-text">Not found. Video duration and size are unavailable.</span>
           }
         </dd>
         <!-- One check for both: they come with the same FFmpeg release. -->

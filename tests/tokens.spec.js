@@ -27,6 +27,7 @@ const PAIRS = [
   ['--accent', '--bg'],
   ['--accent', '--surface'],
   ['--accent-text', '--accent-fill'],
+  ['--accent-text', '--accent-fill-hover'],
 ];
 
 /** The focus ring meets 3:1 on every background a control sits on, in both schemes. */

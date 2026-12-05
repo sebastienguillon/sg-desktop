@@ -4,27 +4,6 @@
   height: 100%;
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: var(--toolbar-height);
-  padding: 0 12px 0 calc(12px + var(--titlebar-inset));
-  border-bottom: 1px solid var(--border);
-  background: var(--chrome-bg);
-  -webkit-app-region: drag;
-}
-
-.toolbar a {
-  -webkit-app-region: no-drag;
-}
-
-h1 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
@@ -69,39 +48,8 @@ h1 {
   padding: 12px 12px 8px;
 }
 
-.field {
-  display: flex;
+.filter {
   flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  background: var(--field-bg);
-  color: var(--text-muted);
-}
-
-.field:focus-within,
-.text-field:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--focus-halo);
-}
-
-.field input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-}
-
-.field input::-webkit-search-cancel-button {
-  display: none;
 }
 
 .toggle {
@@ -135,25 +83,6 @@ h1 {
 .count {
   color: var(--text-muted);
   font-size: 12px;
-}
-
-.text-field {
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  outline: none;
-  background: var(--field-bg);
-  color: var(--text);
-  font: inherit;
-}
-
-/* May quote what was typed, which can be one long word. */
-.error {
-  margin: 0;
-  color: var(--danger);
-  font-size: 12px;
-  overflow-wrap: anywhere;
 }
 
 .offer {

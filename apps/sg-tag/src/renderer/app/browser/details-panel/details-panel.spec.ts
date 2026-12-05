@@ -504,7 +504,7 @@ describe('DetailsPanel', () => {
     move.reject(new Error('No identical copy.'));
     await render();
     expect(host.querySelector('.copies')).not.toBeNull();
-    expect(host.querySelector('.error')).toBeNull();
+    expect(host.querySelector('.error-text')).toBeNull();
   });
 
   it('keeps the confirmation while the move is under way', async () => {
@@ -685,7 +685,7 @@ describe('DetailsPanel', () => {
     await render();
     button('Move to Trash')?.click();
     await render();
-    expect(host.querySelector('.error')?.textContent).toBe('No identical copy.');
+    expect(host.querySelector('.error-text')?.textContent).toBe('No identical copy.');
     expect(document.activeElement).toBe(button('Cancel'));
   });
 

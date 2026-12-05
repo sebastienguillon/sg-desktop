@@ -1,7 +1,13 @@
-/* The gallery page itself, after the kit's sheets (angular.json). */
+/*
+ * The gallery page itself, after the kit's sheets (angular.json). The kit's base is an app window's,
+ * which never scrolls as a whole: the gallery is a long page, so it scrolls and its text selects.
+ */
+html,
 body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
+  height: auto;
+}
+
+body {
+  overflow: auto;
+  user-select: text;
 }

@@ -1,4 +1,4 @@
-<div class="field">
+<div class="input-group">
   <app-icon name="tag" />
   <input
     #input
@@ -22,7 +22,7 @@
   />
 </div>
 @if (problem(); as sentence) {
-  <p class="problem" role="alert" [id]="problemId">{{ sentence }}</p>
+  <p class="hint error-text problem" role="alert" [id]="problemId">{{ sentence }}</p>
 }
 @if (expanded()) {
   <ul class="suggestions" role="listbox" [id]="listId">

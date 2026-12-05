@@ -291,12 +291,12 @@
           </p>
           @if (addError(); as error) {
             @if (error.folder === folder.exported) {
-              <p class="note error" role="alert">{{ error.message }}</p>
+              <p class="note error-text" role="alert">{{ error.message }}</p>
             }
           }
         }
         @if (folder.suspicious) {
-          <p class="note warning">
+          <p class="note warning-text">
             <app-icon name="alert" /> Most files at their place here have other content: another
             drive or card may be mounted at this place, so they were not tagged.
           </p>

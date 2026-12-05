@@ -1,0 +1,55 @@
+<p class="caption">Input and select, with a hint, an error and a warning under them</p>
+<div class="row">
+  <label class="sample">
+    Name
+    <input type="text" class="input" placeholder="Type a name" />
+    <span class="hint">A hint about the field.</span>
+  </label>
+  <label class="sample">
+    Tag
+    <input type="text" class="input" value="a/b" aria-invalid="true" />
+    <span class="hint error-text">A tag cannot hold a slash: “a/b”.</span>
+  </label>
+  <label class="sample">
+    Format
+    <select class="select">
+      <option>MP4</option>
+      <option>MKV</option>
+    </select>
+    <span class="hint warning-text">The browser may need to be closed first.</span>
+  </label>
+</div>
+<p class="caption">Input group: an icon, icon buttons at its end; large; invalid</p>
+<div class="row">
+  <div class="input-group wide">
+    <span aria-hidden="true">⌕</span>
+    <input type="search" aria-label="Filter" placeholder="Filter by name" />
+  </div>
+  <div class="input-group large wide">
+    <span aria-hidden="true">⌕</span>
+    <input type="search" aria-label="Search" placeholder="Search" value="beach" />
+    <button type="button" class="icon-button" aria-label="Clear search" title="Clear">×</button>
+  </div>
+  <div class="input-group wide">
+    <span aria-hidden="true">#</span>
+    <input type="text" aria-label="Add a tag" value="a/b" aria-invalid="true" />
+  </div>
+</div>
+<p class="caption">Choices: radio buttons and a checkbox, with descriptions</p>
+<fieldset>
+  <legend class="visually-hidden">Quality</legend>
+  <div class="choice">
+    <input type="radio" checked [id]="`${id}-best`" [name]="id" />
+    <label [for]="`${id}-best`">Best</label>
+    <p class="description">The sharpest video there is.</p>
+  </div>
+  <div class="choice">
+    <input type="radio" [id]="`${id}-small`" [name]="id" />
+    <label [for]="`${id}-small`">Small</label>
+  </div>
+  <div class="choice">
+    <input type="checkbox" checked [id]="`${id}-metadata`" />
+    <label [for]="`${id}-metadata`">Embed metadata</label>
+    <p class="description">Title, date, description and chapters, in the file.</p>
+  </div>
+</fieldset>

@@ -4,27 +4,6 @@
   height: 100%;
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: var(--toolbar-height);
-  padding: 0 12px 0 calc(12px + var(--titlebar-inset));
-  border-bottom: 1px solid var(--border);
-  background: var(--chrome-bg);
-  -webkit-app-region: drag;
-}
-
-.toolbar a {
-  -webkit-app-region: no-drag;
-}
-
-h1 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
 .page {
   overflow-y: auto;
   padding: 24px;
@@ -112,14 +91,6 @@ h2 {
 .none {
   padding: 12px;
   color: var(--text-muted);
-}
-
-.error {
-  color: var(--danger);
-}
-
-.warning {
-  color: var(--warning);
 }
 
 dl {

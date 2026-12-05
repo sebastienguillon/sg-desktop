@@ -24,8 +24,9 @@
   color: var(--text-faint);
 }
 
-.hint {
-  font-size: 12px;
+/* How to select and tag, under the empty panel's sentence. */
+.shortcuts {
+  margin-top: 12px;
   line-height: 1.6;
 }
 
@@ -310,10 +311,6 @@ dd {
   margin: 0;
 }
 
-/* May quote what was typed as a tag, which can be one long word. */
-.error {
-  margin: 10px 0 0;
-  color: var(--danger);
-  font-size: 12px;
-  overflow-wrap: anywhere;
+.failure {
+  margin-top: 10px;
 }

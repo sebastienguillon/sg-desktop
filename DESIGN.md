@@ -29,6 +29,8 @@ colors:
   accent-dark: '#ff298c'
   accent-fill-light: '#d2016f'
   accent-fill-dark: '#d2016f'
+  accent-fill-hover-light: '#b90162'
+  accent-fill-hover-dark: '#b90162'
   accent-text-light: '#ffffff'
   accent-text-dark: '#ffffff'
   accent-soft-light: 'rgb(210 1 111 / 10%)'
@@ -97,6 +99,8 @@ components:
     rounded: '{rounded.s}'
     padding: '0 12px'
     height: '28px'
+  button-primary-hover:
+    backgroundColor: '{colors.accent-fill-hover-light}'
   button-danger:
     backgroundColor: '{colors.surface-light}'
     textColor: '{colors.danger-light}'
@@ -235,7 +239,8 @@ tiles and controls are compact, and the window is used edge to edge rather than 
 column.
 
 Spacing steps by 2px and 4px: 4, 6 and 8px inside and between controls, 12px between groups and at
-a toolbar's edges, 16 to 24px around a view's content.
+a toolbar's trailing edge, 16px at its leading edge, 16 to 24px around a view's content. A
+container spaces what it holds: hints, errors and controls have no outer margin of their own.
 
 ## Elevation & Depth
 
@@ -256,7 +261,7 @@ buttons at rest are flat.
 ## Shapes
 
 Gently rounded and consistent. Controls (buttons, fields, selects, icon buttons, thumbnails) round
-at 6px; panels, popovers, overlays and navigation entries at 8px. Tags are pills. Small marks, such
+at 6px; panels, popovers, overlays, navigation entries and a view's search field at 8px. Tags are pills. Small marks, such
 as a progress bar or a code badge, round at 2–4px. Borders are 1px; a selected thumbnail gets a 3px
 inset ring.
 
@@ -284,11 +289,23 @@ rings, never by movement or ornament.
 - **Style:** 28px high, field background, a 1px control edge, 6px corners, 8px side padding.
 - **Focus:** the 2px hot pink ring on the edge, with a 3px focus halo around it.
 - **Error:** the edge turns danger. **Choices:** radio buttons and checkboxes take the accent fill.
+- **Input group:** an icon or icon buttons inside the field's box, in muted ink. It shows the ring
+  while its text field has the focus; a button inside shows its own. A view's search is the large
+  group: 32px high, 8px corners.
+- **Hint:** 12px muted text under a field or a section. An error or a warning under a field is a
+  hint in danger or warning color.
+
+### Links
+
+- **Style:** accent-colored and underlined, so that a link never relies on color alone. A link
+  styled as a button or an icon button drops the underline.
 
 ### Toolbar
 
 - **Style:** 52px high on the toolbar gray, a hairline under it, the view's name as a title, its
   actions at the trailing end. It is the window's drag area.
+- **Spacing:** 16px before its first item, after the traffic lights on macOS when the app draws
+  them over it; 12px between items and at its end.
 
 ### Navigation
 
@@ -312,7 +329,8 @@ rings, never by movement or ornament.
 ### Do:
 
 - **Do** take every color from a token, the kit's or an app's own, so both schemes follow.
-- **Do** keep controls at 28px, or 24px for compact ones.
+- **Do** keep controls at 28px, or 24px for compact ones; only a view's search field is 32px.
+- **Do** underline links, and let a container space the hints and errors it holds.
 - **Do** show focus with the hot pink ring, and selection with the accent.
 
 ### Don't:

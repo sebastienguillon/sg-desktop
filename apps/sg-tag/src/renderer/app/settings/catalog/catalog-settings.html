@@ -14,7 +14,7 @@
     </dd>
   </dl>
   @if (status.error; as error) {
-    <p class="warning" role="status">{{ error }}</p>
+    <p class="warning-text unreadable" role="status">{{ error }}</p>
   } @else {
     <p class="counts">
       {{ status.rows | number }} file{{ status.rows === 1 ? '' : 's' }} classified
@@ -46,5 +46,5 @@
   }
 </div>
 @if (store.error(); as message) {
-  <p class="error" role="alert">{{ message }}</p>
+  <p class="error-text failure" role="alert">{{ message }}</p>
 }

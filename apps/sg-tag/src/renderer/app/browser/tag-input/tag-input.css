@@ -3,38 +3,9 @@
   display: block;
 }
 
-.field {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  background: var(--field-bg);
-  color: var(--text-muted);
-}
-
-.field:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--focus-halo);
-}
-
-input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-}
-
 /* Why the text cannot be a tag. Suggestions, when the text has any, open below this line. */
 .problem {
-  margin: 6px 0 0;
-  color: var(--danger);
-  font-size: 12px;
+  margin-top: 6px;
 }
 
 .suggestions {

@@ -18,6 +18,9 @@ this file adds what is specific to the kit. `README.md` explains how an app uses
 - An app uses these classes as they are and never restyles them in a component's CSS: a variant
   an app needs is added to `src/base.css`, with its demo. The container places a control or a hint
   (gap, margin, width): the kit's classes have no outer margin.
+- The apps' and the gallery's stylelint read the class names from this sheet, the first class of
+  each selector, and refuse a component selector that names one. They also refuse `@keyframes`:
+  the animations are this sheet's.
 - Runs in the renderer only: no Node, no Electron, nothing from an app (`@shared/*` included). A
   piece takes what it needs through inputs, outputs or an injection token the app provides.
 - The only place that may use `@angular/cdk` and `@angular/aria`.

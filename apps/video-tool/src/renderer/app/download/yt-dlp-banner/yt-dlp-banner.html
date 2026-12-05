@@ -1,12 +1,12 @@
 @if (missing()) {
-  <div class="banner">
+  <div class="banner install-banner">
     <app-icon name="alert" />
     <div class="text">
       <p role="alert">yt-dlp was not found. Video Tool needs it to download videos.</p>
       @if (installing()) {
         <div class="install">
           <div
-            class="progress"
+            class="progress meter"
             role="progressbar"
             aria-label="Downloading yt-dlp"
             aria-valuemin="0"
@@ -19,7 +19,7 @@
         </div>
       } @else {
         @if (error(); as message) {
-          <p class="error-text" role="alert">{{ message }}</p>
+          <p class="hint error-text" role="alert">{{ message }}</p>
         }
       }
     </div>

@@ -1,7 +1,29 @@
 // @ts-check
 // The apps' rules (apps/<name>/stylelint.config.js): component CSS takes its colors from tokens
-// (`var(--…)`) only, including inside `color-mix()`, and uses only the kit's tokens,
-// packages/ui/src/tokens.css. The page's own sheet, src/styles.css, is skipped.
+// (`var(--…)`) only, including inside `color-mix()`, uses only the kit's tokens,
+// packages/ui/src/tokens.css, and uses the kit's classes and animations, packages/ui/src/base.css,
+// without restyling them. The page's own sheet, src/styles.css, is skipped.
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/**
+ * The kit's classes: the first class of each selector in its base sheet, such as `.button` in
+ * `.button.primary`. A component puts them on its elements but never selects them, even in context
+ * (`.row .button`): it places a control with a class of its own, and a variant belongs in the kit.
+ */
+const KIT_CLASSES = [
+  ...new Set(
+    (
+      readFileSync(join(import.meta.dirname, '../../packages/ui/src/base.css'), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .match(/[^{};]+(?=\{)/g) ?? []
+    )
+      .flatMap((list) => list.split(','))
+      .map((selector) => /^\s*\.([\w-]+)/.exec(selector)?.[1])
+      .filter((name) => name !== undefined),
+  ),
+];
 
 /** @type {import('stylelint').Config} */
 export default {
@@ -26,5 +48,18 @@ export default {
       'color',
     ],
     'no-unknown-custom-properties': true,
+    'at-rule-disallowed-list': [
+      ['keyframes'],
+      { message: "Animations are the kit's: use or add one in packages/ui/src/base.css" },
+    ],
+    'selector-disallowed-list': [
+      KIT_CLASSES.map((name) => new RegExp(String.raw`\.${name}(?![\w-])`)),
+      {
+        splitList: true,
+        message:
+          '%s selects a kit class (packages/ui/src/base.css): give the element a class of its own ' +
+          'to place it, or add a variant to the kit',
+      },
+    ],
   },
 };

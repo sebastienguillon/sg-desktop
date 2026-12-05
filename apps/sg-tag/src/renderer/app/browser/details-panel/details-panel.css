@@ -292,11 +292,6 @@ dd {
   color: var(--text-muted);
 }
 
-.copy .icon-button {
-  flex: none;
-  font-size: 14px;
-}
-
 .confirm {
   display: grid;
   gap: 8px;

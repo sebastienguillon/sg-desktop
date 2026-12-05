@@ -203,7 +203,7 @@
       }
     </span>
     @if (importState.step === 'opening' || importState.step === 'planning') {
-      <button type="button" class="button" (click)="cancel()">Cancel</button>
+      <button type="button" class="button cancel" (click)="cancel()">Cancel</button>
     }
   </div>
 } @else if (importState.step === 'done') {

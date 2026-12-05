@@ -5,11 +5,10 @@
       type="button"
       class="icon-button small"
       aria-label="Copy the command"
-      [class.copied]="copied()"
       [title]="copied() ? 'Copied' : 'Copy the command'"
       (click)="copy()"
     >
-      <app-icon [name]="copied() ? 'check' : 'copy'" />
+      <app-icon [class.copied]="copied()" [name]="copied() ? 'check' : 'copy'" />
     </button>
     <span class="visually-hidden" aria-live="polite">{{ copied() ? 'Copied' : '' }}</span>
   </div>

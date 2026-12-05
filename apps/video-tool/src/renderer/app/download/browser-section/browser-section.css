@@ -1,7 +1,3 @@
-.select {
-  width: 100%;
-}
-
 /* Under the checkbox's label, which it depends on. */
 .target {
   display: grid;
@@ -9,12 +5,13 @@
   margin: 4px 0 0 21px;
 }
 
-.warning-text {
+/* Why the browser cannot be impersonated, after a warning icon. */
+.issue {
   display: flex;
   gap: 6px;
 }
 
-.warning-text app-icon {
+.issue app-icon {
   flex: none;
   translate: 0 2px;
 }

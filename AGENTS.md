@@ -71,6 +71,9 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
 - Controls, toolbars and status text take the kit's classes, from `packages/ui/src/base.css`
   (`.button`, `.input`, `.hint`, `.error-text`…), never a copy in a component; a component places
   them but does not restyle them. An error under a field is `class="hint error-text"`.
+- stylelint refuses a component selector that names a kit class, even in context (`.row .button`),
+  and any `@keyframes`. Place a control with a class of its own (`class="input url"`, then `.url`);
+  a size or a look a control lacks is a variant added to the kit, with its demo.
 - Every `<button>` has a `type`. Icon-only buttons carry `aria-label` and `title`.
 - A busy or blocked control stays focusable: `[attr.aria-disabled]` plus an early return in its
   handler. `[disabled]` is only for actions that do not apply.

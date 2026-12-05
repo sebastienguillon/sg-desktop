@@ -103,7 +103,7 @@
             Restoring a backup or moving from another computer?
             <a routerLink="/settings">Import your tags</a> in Settings.
           </p>
-          <button type="button" class="button primary" (click)="addFolder()">
+          <button type="button" class="button primary action" (click)="addFolder()">
             <app-icon name="plus" /> Add folder…
           </button>
           @if (addError(); as error) {
@@ -133,7 +133,7 @@
             <p>Files with exactly the same content as another one are listed here, side by side.</p>
             <button
               type="button"
-              class="button primary"
+              class="button primary action"
               [disabled]="findingDuplicates()"
               (click)="findDuplicates()"
             >

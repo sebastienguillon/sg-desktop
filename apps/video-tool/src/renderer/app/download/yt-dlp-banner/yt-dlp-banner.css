@@ -3,7 +3,7 @@
 }
 
 /* The buttons go under the message when the window is too narrow for both. */
-.banner {
+.install-banner {
   flex-wrap: wrap;
 }
 
@@ -23,12 +23,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.install .progress {
+.meter {
   width: 160px;
-}
-
-.error-text {
-  font-size: 12px;
 }
 
 .actions {

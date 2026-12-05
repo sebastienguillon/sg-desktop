@@ -116,7 +116,7 @@ img.loaded {
   gap: 8px;
 }
 
-.running .progress {
+.meter {
   width: 120px;
 }
 

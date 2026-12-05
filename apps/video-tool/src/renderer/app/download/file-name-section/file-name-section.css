@@ -5,10 +5,8 @@
   margin-bottom: 4px;
 }
 
-.input {
+.template {
   flex: 1;
-  font-family: var(--font-mono);
-  font-size: 12px;
 }
 
 /* A field name is never cut in two. */

@@ -4,16 +4,6 @@
   margin-top: 12px;
 }
 
-.select,
-.input {
-  width: 100%;
-}
-
-.input {
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
 .metadata {
   margin-top: 12px;
 }

@@ -16,7 +16,8 @@
   font-weight: 600;
 }
 
-.icon-button.copied {
+/* The check mark once the command is copied. */
+.copied {
   color: var(--success);
 }
 

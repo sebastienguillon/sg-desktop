@@ -1,0 +1,30 @@
+{
+  "name": "@sg/ui",
+  "description": "The UI kit the apps share: tokens, base and control CSS, Angular components and directives.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint --max-warnings 0 . && stylelint --max-warnings 0 --allow-empty-input \"src/**/*.css\"",
+    "lint:fix": "eslint --fix .",
+    "typecheck": "ngc -p tsconfig.lib.json && tsc -p tsconfig.spec.json --noEmit"
+  },
+  "devDependencies": {
+    "@angular/common": "catalog:",
+    "@angular/compiler": "catalog:",
+    "@angular/compiler-cli": "catalog:",
+    "@angular/core": "catalog:",
+    "@eslint/js": "catalog:",
+    "angular-eslint": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "rxjs": "catalog:",
+    "stylelint": "catalog:",
+    "tslib": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  }
+}

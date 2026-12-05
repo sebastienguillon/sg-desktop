@@ -1,0 +1,16 @@
+/* The gallery page itself. Once the kit has sheets, they come before this one in angular.json. */
+:root {
+  color-scheme: light dark;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Ubuntu,
+    Cantarell,
+    sans-serif;
+}
+
+body {
+  margin: 0;
+}

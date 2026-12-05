@@ -35,15 +35,27 @@ const kitOnlyAllowlist = [
 ];
 
 /**
- * Enforces the process boundaries: each layer only reaches the others through `@shared/*` contracts.
- * Every layer is also kept from kit-only packages, except for `allowed` parts of them, and from the
- * other apps.
- * @typedef {{ node: boolean; electron: 'allow' | 'types' | 'deny'; forbiddenLayers: string[] }} Layer
+ * The kit entry points written for one layer: `@sg/ui` is Angular code for the renderer, and the
+ * main and preload entries of `@sg/electron-kit` use Electron APIs only those layers have.
+ * `@sg/electron-kit/shared` is for every layer.
+ */
+const layerKits = {
+  '@sg/ui': 'renderer',
+  '@sg/electron-kit/main': 'main',
+  '@sg/electron-kit/preload': 'preload',
+};
+
+/**
+ * Enforces the process boundaries: each layer only reaches the others through `@shared/*` contracts,
+ * and uses only the kit entry points written for it. Every layer is also kept from kit-only
+ * packages, except for `allowed` parts of them, and from the other apps.
+ * @typedef {{ name: string; node: boolean; electron: 'allow' | 'types' | 'deny';
+ *   forbiddenLayers: string[] }} Layer
  * @param {Layer} layer
  * @param {string[]} [allowed]
  * @returns {import('eslint').Linter.RuleEntry}
  */
-function layerImports({ node, electron, forbiddenLayers }, allowed = []) {
+function layerImports({ name: layerName, node, electron, forbiddenLayers }, allowed = []) {
   const kitOnly = 'Only the shared kit uses this package; an app uses the kit instead.';
   return [
     'error',
@@ -62,6 +74,12 @@ function layerImports({ node, electron, forbiddenLayers }, allowed = []) {
               },
             ]),
         ...kitOnlyPackages.map((name) => ({ name, message: kitOnly })),
+        ...Object.entries(layerKits)
+          .filter(([, kitLayer]) => kitLayer !== layerName)
+          .map(([name, kitLayer]) => ({
+            name,
+            message: `${name} is for the ${kitLayer} layer only.`,
+          })),
       ],
       patterns: [
         ...(node
@@ -72,8 +90,9 @@ function layerImports({ node, electron, forbiddenLayers }, allowed = []) {
                 message: 'Node built-ins are not available in this layer.',
               },
             ]),
+        // The kits' entry points are named after layers too: layerKits covers them.
         ...forbiddenLayers.map((layer) => ({
-          group: [`**/${layer}`, `**/${layer}/**`],
+          group: [`**/${layer}`, `**/${layer}/**`, '!@sg/**'],
           message: `Do not import from the ${layer} layer; share code through src/shared (@shared/*).`,
         })),
         {
@@ -94,6 +113,7 @@ function layerImports({ node, electron, forbiddenLayers }, allowed = []) {
 
 /** @type {Layer} */
 const rendererLayer = {
+  name: 'renderer',
   node: false,
   electron: 'deny',
   forbiddenLayers: ['main', 'worker', 'preload', 'shared'],
@@ -266,6 +286,7 @@ export default defineConfig(
     files: ['src/shared/**/*.ts'],
     rules: {
       'no-restricted-imports': layerImports({
+        name: 'shared',
         node: false,
         electron: 'deny',
         forbiddenLayers: ['main', 'worker', 'preload', 'renderer'],
@@ -281,6 +302,7 @@ export default defineConfig(
       // base class, so every window or menu Electron returns would be reported.
       '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
       'no-restricted-imports': layerImports({
+        name: 'main',
         node: true,
         electron: 'allow',
         forbiddenLayers: ['worker', 'preload', 'renderer'],
@@ -292,6 +314,7 @@ export default defineConfig(
     files: ['src/worker/**/*.ts'],
     rules: {
       'no-restricted-imports': layerImports({
+        name: 'worker',
         node: true,
         electron: 'types',
         forbiddenLayers: ['main', 'preload', 'renderer'],
@@ -303,6 +326,7 @@ export default defineConfig(
     files: ['src/preload/**/*.ts'],
     rules: {
       'no-restricted-imports': layerImports({
+        name: 'preload',
         node: false,
         electron: 'allow',
         forbiddenLayers: ['main', 'worker', 'renderer'],
@@ -314,7 +338,12 @@ export default defineConfig(
     files: ['scripts/**/*.ts'],
     rules: {
       'no-console': 'off',
-      'no-restricted-imports': layerImports({ node: true, electron: 'allow', forbiddenLayers: [] }),
+      'no-restricted-imports': layerImports({
+        name: 'scripts',
+        node: true,
+        electron: 'allow',
+        forbiddenLayers: [],
+      }),
     },
   },
   {

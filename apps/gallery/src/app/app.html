@@ -1,0 +1,25 @@
+<header class="header">
+  <h1>Kit gallery</h1>
+  <p>
+    Every piece of the shared UI kit, <code>&#64;sg/ui</code>, in the light and the dark scheme.
+  </p>
+</header>
+<main class="pieces">
+  @for (piece of pieces; track piece.name) {
+    <section class="piece">
+      <h2>{{ piece.name }}</h2>
+      <div class="schemes">
+        <div class="scheme light">
+          <p class="scheme-name">Light</p>
+          <ng-container [ngComponentOutlet]="piece.demo" />
+        </div>
+        <div class="scheme dark">
+          <p class="scheme-name">Dark</p>
+          <ng-container [ngComponentOutlet]="piece.demo" />
+        </div>
+      </div>
+    </section>
+  } @empty {
+    <p>The kit has no pieces yet.</p>
+  }
+</main>

@@ -1,0 +1,9 @@
+/* The kit's code, compiled by ngc to check its templates as the apps' builds do. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.spec.ts"]
+}

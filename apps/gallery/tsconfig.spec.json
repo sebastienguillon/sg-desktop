@@ -1,0 +1,8 @@
+/* Unit tests, run by `ng test` (Vitest): the gallery's and the kit's (packages/ui). */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["vitest/globals"]
+  },
+  "include": ["src/**/*.d.ts", "src/**/*.spec.ts", "../../packages/ui/src/**/*.spec.ts"]
+}

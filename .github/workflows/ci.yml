@@ -26,12 +26,15 @@ jobs:
     timeout-minutes: 5
     outputs:
       apps: ${{ steps.scope.outputs.apps }}
+      kits: ${{ steps.scope.outputs.kits }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # An app is checked when a change touches its folder, or anything outside apps/: the root,
-      # packages/ and the workflows concern every app. A release names its app.
+      # An app (the gallery among them) is checked when a change touches its folder, or anything
+      # outside apps/: the root, packages/ and the workflows concern every app. The kits in
+      # packages/ are checked when a change touches anything outside apps/. A release names its
+      # app, and checks the kits it is built with.
       - id: scope
         env:
           APP: ${{ inputs.app }}
@@ -46,6 +49,7 @@ jobs:
                 ;;
             esac
             jq -cnr --arg app "${APP}" '"apps=" + ([$app] | tostring)' >> "$GITHUB_OUTPUT"
+            echo 'kits=true' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ -n "${BASE}" ] && git cat-file -e "${BASE}^{commit}" 2> /dev/null; then
@@ -56,19 +60,27 @@ jobs:
           fi
           sg_tag=false
           video_tool=false
+          gallery=false
+          kits=false
           while IFS= read -r file; do
             case "${file}" in
               apps/sg-tag/*) sg_tag=true ;;
               apps/video-tool/*) video_tool=true ;;
+              apps/gallery/*) gallery=true ;;
               *)
                 sg_tag=true
                 video_tool=true
+                gallery=true
+                kits=true
                 ;;
             esac
           done <<< "${changed}"
           jq -cnr --argjson sg_tag "${sg_tag}" --argjson video_tool "${video_tool}" \
+            --argjson gallery "${gallery}" \
             '"apps=" + ([if $sg_tag then "sg-tag" else empty end,
-              if $video_tool then "video-tool" else empty end] | tostring)' >> "$GITHUB_OUTPUT"
+              if $video_tool then "video-tool" else empty end,
+              if $gallery then "gallery" else empty end] | tostring)' >> "$GITHUB_OUTPUT"
+          echo "kits=${kits}" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   repo:
@@ -122,6 +134,25 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+
+  # Each kit's own rules: an app's lint and type check skip the kit's files or apply the app's
+  # rules to them. The root job formats them, and the gallery runs their specs.
+  kits:
+    name: Lint, types (packages)
+    needs: scope
+    if: needs.scope.outputs.kits == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
+          install: false
+      - run: pnpm install --frozen-lockfile --filter "./packages/*"
+      - run: pnpm --filter "./packages/*" run lint
+      - run: pnpm --filter "./packages/*" run typecheck
 
   test:
     # Native addons, paths, file watching and ffmpeg builds differ per OS: test on all three.

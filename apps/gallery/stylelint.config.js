@@ -1,11 +1,12 @@
 // @ts-check
 // The apps' rules (apps/<name>/stylelint.config.js): component CSS takes its colors from tokens
-// (`var(--…)`) only, including inside `color-mix()`. The page's own sheet, src/styles.css, is
-// skipped.
+// (`var(--…)`) only, including inside `color-mix()`, and uses only the kit's tokens,
+// packages/ui/src/tokens.css. The page's own sheet, src/styles.css, is skipped.
 
 /** @type {import('stylelint').Config} */
 export default {
   ignoreFiles: ['src/styles.css'],
+  referenceFiles: ['../../packages/ui/src/tokens.css', 'src/styles.css'],
   reportInvalidScopeDisables: true,
   reportNeedlessDisables: true,
   rules: {
@@ -24,5 +25,6 @@ export default {
       'oklch',
       'color',
     ],
+    'no-unknown-custom-properties': true,
   },
 };

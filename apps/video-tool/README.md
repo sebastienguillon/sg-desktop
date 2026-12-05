@@ -505,8 +505,8 @@ Releases up to 2026.11.0 were made from the former
 Conventional Commits with the app as scope (`fix(video-tool): …`), enforced by commitlint. Git hooks
 are managed by lefthook at the repository root and installed by `pnpm install`: ESLint,
 stylelint and Prettier on staged files before each commit, and type checks plus tests of the apps a
-push touches before each push. stylelint keeps literal colors out of component CSS: a component
-takes its colors from the tokens of `src/renderer/styles.css`.
+push touches before each push. stylelint keeps literal colors and unknown tokens out of component
+CSS: a component takes its colors from the kit's tokens, `packages/ui/src/tokens.css`.
 
 CI runs on every push to `master` and on pull requests, for the apps a change touches: workflow
 lint (actionlint), format, lint and type checks, then tests (with ffmpeg installed) and a build on Linux, macOS and Windows.

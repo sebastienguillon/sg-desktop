@@ -1,6 +1,11 @@
 :host {
   display: block;
   min-height: 0;
+  /* The layout, set on the host by the component (file-grid.ts), which overrides these. */
+  --columns: 1;
+  --tile-size: 0px;
+  --gap: 0px;
+  --padding: 0px;
 }
 
 .viewport {

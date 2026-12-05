@@ -1,0 +1,62 @@
+/*
+ * The kit's design tokens. An app lists this sheet first in its angular.json styles and defines its
+ * own tokens after it, in its app sheet.
+ *
+ * Each color holds its light and its dark value in light-dark(), which follows the color-scheme of
+ * the element using it: the whole window follows the system, and a subtree that sets its own scheme
+ * (the gallery's panes) shows the other one.
+ *
+ * --bg is the window's color too, so that it does not flash on open: each app's window.spec.ts
+ * checks its window constants against it.
+ *
+ * Contrast, checked by tests/tokens.spec.js: --text, --text-muted, --danger, --warning and
+ * --success meet WCAG AA (4.5:1) on --bg, --surface and --chrome-bg, in both schemes. --accent as
+ * text meets it on --bg and --surface only (4.43:1 on the light --chrome-bg): no accent-colored
+ * text on a toolbar or rail. --text-faint is below AA: for icons and decoration only.
+ */
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#f6f6f7, #141518);
+  --surface: light-dark(#ffffff, #1b1c20);
+  --chrome-bg: light-dark(#ececee, #1f2024);
+  --field-bg: light-dark(#ffffff, #141518);
+  --tile-bg: light-dark(#e4e4e8, #25262b);
+  --hover: light-dark(#ebebef, #2a2b31);
+  --border: light-dark(#d9d9de, #2f3036);
+  /* Form-control borders. */
+  --border-strong: light-dark(#8a8c95, #6c6e77);
+  --text: light-dark(#1b1c1f, #e8e9ed);
+  --text-muted: light-dark(#63656e, #a0a2ab);
+  --text-faint: light-dark(#9c9ea6, #6c6e77);
+  --accent: light-dark(#2a64e2, #5b8cff);
+  /* Primary buttons, with --accent-text on them. */
+  --accent-fill: light-dark(#2a64e2, #3768e8);
+  --accent-text: light-dark(#ffffff, #ffffff);
+  --accent-soft: light-dark(
+    color-mix(in srgb, var(--accent) 10%, transparent),
+    color-mix(in srgb, var(--accent) 14%, transparent)
+  );
+  --focus-ring: light-dark(#2a64e2, #5b8cff);
+  --focus-halo: light-dark(
+    color-mix(in srgb, var(--accent) 22%, transparent),
+    color-mix(in srgb, var(--accent) 28%, transparent)
+  );
+  --danger: light-dark(#c5302a, #ff6b62);
+  --warning: light-dark(#9a5c00, #f0b14a);
+  --warning-bg: light-dark(#fff4dc, #3a2d12);
+  --success: light-dark(#1d7a3a, #4cc38a);
+  /* Each scheme has its own offset and blur: the other scheme's layer is transparent. */
+  --shadow:
+    0 8px 28px light-dark(rgb(0 0 0 / 16%), transparent),
+    0 10px 32px light-dark(transparent, rgb(0 0 0 / 50%)),
+    0 1px 3px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 40%));
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, Cantarell, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --radius-s: 6px;
+  --radius-m: 8px;
+  --toolbar-height: 52px;
+  /* Room for the macOS traffic lights where an app's toolbar runs under them: set by the app. */
+  --titlebar-inset: 0px;
+}

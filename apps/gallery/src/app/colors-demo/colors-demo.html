@@ -1,0 +1,39 @@
+<ul class="swatches">
+  @for (color of colors; track color) {
+    <li class="swatch">
+      <span class="chip" [style.background]="`var(${color})`"></span>
+      <code>{{ color }}</code>
+    </li>
+  }
+</ul>
+<table class="texts">
+  <caption>
+    Text colors on backgrounds
+  </caption>
+  <thead>
+    <tr>
+      <th scope="col">Text</th>
+      @for (background of backgrounds; track background) {
+        <th scope="col">
+          <code>{{ background }}</code>
+        </th>
+      }
+    </tr>
+  </thead>
+  <tbody>
+    @for (text of texts; track text) {
+      <tr>
+        <th scope="row">
+          <code>{{ text }}</code>
+        </th>
+        @for (background of backgrounds; track background) {
+          <td [style.background]="`var(${background})`" [style.color]="`var(${text})`">Sample</td>
+        }
+      </tr>
+    }
+  </tbody>
+</table>
+<div class="samples">
+  <span class="primary">--accent-text on --accent-fill</span>
+  <span class="raised">--shadow</span>
+</div>

@@ -9,8 +9,9 @@ this file adds what is specific to the kit. `README.md` explains how an app uses
   with its own code.
 - `src/index.ts` is the public API. An app imports `@sg/ui`, never a file inside it.
 - A piece is a component, a directive, a pipe or a function, in its own folder
-  (`src/<piece>/<piece>.ts`, with `.html`, `.css` and `.spec.ts` as it needs). Global CSS (tokens,
-  base and control classes) lives in sheets that an app lists in its `angular.json` `styles`.
+  (`src/<piece>/<piece>.ts`, with `.html`, `.css` and `.spec.ts` as it needs). Global CSS lives in
+  sheets that an app lists first in its `angular.json` `styles`: the design tokens are in
+  `src/tokens.css`, each color as `light-dark(<light>, <dark>)`.
 - Runs in the renderer only: no Node, no Electron, nothing from an app (`@shared/*` included). A
   piece takes what it needs through inputs, outputs or an injection token the app provides.
 - The only place that may use `@angular/cdk` and `@angular/aria`.
@@ -20,7 +21,9 @@ this file adds what is specific to the kit. `README.md` explains how an app uses
 - Selectors start with `kit`: `kit-icon` for elements, `kitBusy` for attribute directives, and
   pipe names `kit…`.
 - No type suffix: `splitter.ts` exports `Splitter`. Exported names do not repeat "Kit".
-- Colors only through tokens (`var(--…)`): stylelint refuses the others, as in the apps.
+- Colors only through tokens (`var(--…)`), and only tokens that exist: stylelint refuses the others,
+  as in the apps. A new color token comes with its swatch in the gallery's colors demo, and
+  `tests/tokens.spec.js` checks the contrast pairs written in `tokens.css`.
 
 ## Adding a piece
 

@@ -21,7 +21,7 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.app.json",
-            "styles": ["src/styles.css"]
+            "styles": ["../../packages/ui/src/tokens.css", "src/styles.css"]
           },
           "configurations": {
             "production": {

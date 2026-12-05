@@ -1,32 +1,7 @@
-/* Design tokens. --bg is the window's color too (no flash on open), as window.spec.ts checks. */
-/* Text colors meet WCAG AA (4.5:1) on --bg, --surface and --chrome-bg, in both schemes. */
+/* SG Tag's own tokens, after the kit's (packages/ui/src/tokens.css). */
 :root {
-  color-scheme: light dark;
-
-  --bg: #f6f6f7;
-  --surface: #ffffff;
-  --chrome-bg: #ececee;
-  --field-bg: #ffffff;
-  --tile-bg: #e4e4e8;
-  --hover: #ebebef;
-  --border: #d9d9de;
-  --border-strong: #8a8c95;
-  --text: #1b1c1f;
-  --text-muted: #63656e;
-  --text-faint: #9c9ea6;
-  --accent: #2a64e2;
-  /* Primary buttons: white text on it. */
-  --accent-fill: #2a64e2;
-  --accent-text: #ffffff;
-  --accent-soft: rgb(42 100 226 / 10%);
-  --focus-ring: #2a64e2;
-  --focus-halo: rgb(42 100 226 / 22%);
-  --danger: #c5302a;
-  --warning: #9a5c00;
-  --warning-bg: #fff4dc;
-  --success: #1d7a3a;
-  --chip-bg: #e3eaff;
-  --chip-text: #1f3f99;
+  --chip-bg: light-dark(#e3eaff, #263457);
+  --chip-text: light-dark(#1f3f99, #c9d6ff);
   --badge-bg: rgb(16 17 20 / 68%);
   --badge-text: #ffffff;
   /* A tile's name and details, over the bottom of its thumbnail in both themes. */
@@ -36,42 +11,6 @@
   --video-accent: #ffb454;
   /* The star of a favorite, drawn on a badge in both themes: the yellow of the app icon. */
   --favorite: #f4ce23;
-  --shadow: 0 8px 28px rgb(0 0 0 / 16%), 0 1px 3px rgb(0 0 0 / 10%);
-
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, Cantarell, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-  --radius-s: 6px;
-  --radius-m: 8px;
-  --toolbar-height: 52px;
-  --titlebar-inset: 0px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141518;
-    --surface: #1b1c20;
-    --chrome-bg: #1f2024;
-    --field-bg: #141518;
-    --tile-bg: #25262b;
-    --hover: #2a2b31;
-    --border: #2f3036;
-    --border-strong: #6c6e77;
-    --text: #e8e9ed;
-    --text-muted: #a0a2ab;
-    --text-faint: #6c6e77;
-    --accent: #5b8cff;
-    --accent-fill: #3768e8;
-    --accent-soft: rgb(91 140 255 / 14%);
-    --focus-ring: #5b8cff;
-    --focus-halo: rgb(91 140 255 / 28%);
-    --danger: #ff6b62;
-    --warning: #f0b14a;
-    --warning-bg: #3a2d12;
-    --success: #4cc38a;
-    --chip-bg: #263457;
-    --chip-text: #c9d6ff;
-    --shadow: 0 10px 32px rgb(0 0 0 / 50%), 0 1px 3px rgb(0 0 0 / 40%);
-  }
 }
 
 /*

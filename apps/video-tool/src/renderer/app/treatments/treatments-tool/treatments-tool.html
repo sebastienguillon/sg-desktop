@@ -1,7 +1,7 @@
 <app-toolbar />
 @if (environment.ffmpegMissing()) {
   <div class="banner" role="alert">
-    <app-icon name="alert" />
+    <kit-icon name="alert" />
     <p>
       ffmpeg was not found. Install it, then restart Video Tool:
       <code>{{ environment.installCommand }}</code>
@@ -9,7 +9,7 @@
   </div>
 } @else if (environment.outdatedVersion(); as version) {
   <div class="banner" role="alert">
-    <app-icon name="alert" />
+    <kit-icon name="alert" />
     <p>
       ffmpeg {{ environment.minVersion }} or later is needed; this one is {{ version }}.
       @if (environment.updateCommand; as command) {

@@ -12,7 +12,7 @@
           [attr.aria-current]="view() === entry.view ? 'page' : null"
           (click)="open(entry.view)"
         >
-          <app-icon [name]="entry.icon" />
+          <kit-icon [name]="entry.icon" />
           <span class="label">{{ entry.label }}</span>
         </button>
       </li>

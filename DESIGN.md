@@ -287,6 +287,12 @@ rings, never by movement or ornament.
   field.
 - **Disabled:** half opacity.
 
+### Icons
+
+- **Style:** Lucide outlines on a 24-unit grid, a 2px stroke with round ends; a filled star marks a
+  favorite. An icon is as large as the text it sits in and takes its color: 16px in an icon button,
+  14px in a small one.
+
 ### Icon Buttons
 
 - **Style:** a 28px square (24px small), transparent, muted ink; hover and the active state take

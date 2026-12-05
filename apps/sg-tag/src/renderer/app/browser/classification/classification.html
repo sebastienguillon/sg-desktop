@@ -6,14 +6,14 @@
     </p>
     @if (entry.found === 'changed') {
       <p class="notice">
-        <app-icon name="alert" />
+        <kit-icon name="alert" />
         <span>
           This file changed since it was classified: what the catalog says may no longer hold.
         </span>
       </p>
     } @else if (entry.found === 'moved') {
       <p class="notice">
-        <app-icon name="folder-open" />
+        <kit-icon name="folder-open" />
         <span>
           Classified at
           <span class="path">{{ entry.classifiedPath }}</span>
@@ -22,7 +22,7 @@
     }
     @if (entry.flagged) {
       <div class="notice">
-        <app-icon name="alert" />
+        <kit-icon name="alert" />
         <div>
           <p>Flagged for further review{{ reviewStatusOf(entry) }}</p>
           @if (entry.reviewReasons.length > 0) {
@@ -66,7 +66,7 @@
             [title]="suggestion.added ? 'Already added' : `Add tag ${suggestion.name}`"
             (click)="add(suggestion.added ? [] : [suggestion.name])"
           >
-            <app-icon [name]="suggestion.added ? 'check' : 'plus'" />
+            <kit-icon [name]="suggestion.added ? 'check' : 'plus'" />
             {{ suggestion.name }}
             @if (suggestion.added) {
               <span class="visually-hidden">(added)</span>
@@ -85,7 +85,7 @@
         [attr.aria-disabled]="missing().length === 0 ? 'true' : null"
         (click)="add(missing())"
       >
-        <app-icon name="tag" /> Add all
+        <kit-icon name="tag" /> Add all
       </button>
     </div>
     @if (error(); as message) {

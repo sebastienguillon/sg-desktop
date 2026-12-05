@@ -74,6 +74,9 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
 - stylelint refuses a component selector that names a kit class, even in context (`.row .button`),
   and any `@keyframes`. Place a control with a class of its own (`class="input url"`, then `.url`);
   a size or a look a control lacks is a variant added to the kit, with its demo.
+- Icons are the kit's: `<kit-icon name="…" />` from `@sg/ui`, sized by `font-size` and colored by
+  `color`; the app's root component renders `<kit-icon-sprite />` once. An icon the sprite lacks is
+  added to the kit.
 - Every `<button>` has a `type`. Icon-only buttons carry `aria-label` and `title`.
 - A busy or blocked control stays focusable: `[attr.aria-disabled]` plus an early return in its
   handler. `[disabled]` is only for actions that do not apply.

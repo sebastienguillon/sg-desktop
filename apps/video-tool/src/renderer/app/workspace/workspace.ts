@@ -1,7 +1,7 @@
 import { afterRenderEffect, Component, computed, DOCUMENT, inject, viewChild } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { FileDrop } from '../core/file-drop';
 import { ItemsStore } from '../core/items-store';
-import { Icon } from '../ui/icon/icon';
 import { DropZone } from './drop-zone/drop-zone';
 import { VideoList } from './video-list/video-list';
 

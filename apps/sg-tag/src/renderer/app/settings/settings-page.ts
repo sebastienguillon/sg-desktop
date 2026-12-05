@@ -14,10 +14,10 @@ import {
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from '@sg/ui';
 import type { LibraryRoot, TagExportResult } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { WorkerClient } from '../core/worker-client';
-import { Icon } from '../ui/icon/icon';
 import { CatalogSettings } from './catalog/catalog-settings';
 import { FfmpegUpdate } from './ffmpeg-update/ffmpeg-update';
 import { MediaTool } from './media-tool/media-tool';

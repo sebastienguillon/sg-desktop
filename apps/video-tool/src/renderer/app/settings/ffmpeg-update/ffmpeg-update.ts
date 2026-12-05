@@ -1,11 +1,11 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { FFMPEG_DOWNLOAD_PAGE } from '@shared/ffmpeg-version';
 import type { FfmpegInfo } from '@shared/model';
 import { DESKTOP } from '../../core/desktop';
 import { shortVersion } from '../../core/environment-store';
 import type { ComparedTool } from '../../core/ffmpeg-store';
 import { FfmpegStore } from '../../core/ffmpeg-store';
-import { Icon } from '../../ui/icon/icon';
 
 /** winget's FFmpeg, unless its path names another package. */
 const WINGET_PACKAGE = 'Gyan.FFmpeg';

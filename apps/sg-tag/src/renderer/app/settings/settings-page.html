@@ -1,6 +1,6 @@
 <header class="toolbar">
   <a class="icon-button" routerLink="/" aria-label="Back to library" title="Back">
-    <app-icon name="arrow-left" />
+    <kit-icon name="arrow-left" />
   </a>
   <h1>Settings</h1>
 </header>
@@ -16,7 +16,7 @@
     <ul class="roots">
       @for (root of roots.value() ?? []; track root.id) {
         <li class="root" [class.offline]="!root.online">
-          <app-icon class="root-icon" [name]="root.online ? 'folder-open' : 'hard-drive'" />
+          <kit-icon class="root-icon" [name]="root.online ? 'folder-open' : 'hard-drive'" />
           <div class="root-text">
             <span class="root-path">{{ root.path }}</span>
             <span class="root-stats">
@@ -113,7 +113,7 @@
               [attr.aria-label]="`Remove ${root.path}`"
               (click)="confirmRemove(root)"
             >
-              <app-icon name="trash" />
+              <kit-icon name="trash" />
             </button>
           }
         </li>
@@ -123,7 +123,7 @@
     </ul>
 
     <button type="button" class="button primary" [disabled]="busy()" (click)="addFolder()">
-      <app-icon name="plus" /> Add folder…
+      <kit-icon name="plus" /> Add folder…
     </button>
     @if (error(); as message) {
       <p class="error-text" role="alert">{{ message }}</p>

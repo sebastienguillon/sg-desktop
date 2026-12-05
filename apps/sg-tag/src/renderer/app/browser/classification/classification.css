@@ -42,7 +42,7 @@ p {
   overflow-wrap: anywhere;
 }
 
-.notice app-icon {
+.notice kit-icon {
   flex: none;
   margin-top: 2px;
   color: var(--warning);

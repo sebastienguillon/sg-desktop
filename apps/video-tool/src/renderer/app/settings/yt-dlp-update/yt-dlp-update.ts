@@ -10,11 +10,11 @@ import {
   input,
   viewChild,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { YtDlpInfo } from '@shared/model';
 import { IMPERSONATE_TARGETS } from '@shared/model';
 import { DESKTOP } from '../../core/desktop';
 import { YtDlpStore } from '../../core/yt-dlp-store';
-import { Icon } from '../../ui/icon/icon';
 
 /**
  * The command that updates a copy of yt-dlp installed outside Video Tool, guessed from where it

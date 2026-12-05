@@ -120,7 +120,7 @@ kbd {
   font-size: 12px;
 }
 
-.notice app-icon {
+.notice kit-icon {
   color: var(--warning);
   margin-top: 2px;
 }

@@ -9,7 +9,7 @@
         title="Close"
         (click)="close()"
       >
-        <app-icon name="x" />
+        <kit-icon name="x" />
       </button>
     }
   </header>
@@ -85,7 +85,7 @@
               [attr.aria-label]="`Remove parent tag ${parent.name}`"
               (click)="removeParent(parent)"
             >
-              <app-icon name="x" />
+              <kit-icon name="x" />
             </button>
           </li>
         }
@@ -121,7 +121,7 @@
               [attr.aria-label]="`Remove child tag ${child.name}`"
               (click)="removeChild(child)"
             >
-              <app-icon name="x" />
+              <kit-icon name="x" />
             </button>
           </li>
         }
@@ -167,7 +167,7 @@
               [attr.aria-label]="`Remove alias ${alias}`"
               (click)="removeAlias(alias)"
             >
-              <app-icon name="x" />
+              <kit-icon name="x" />
             </button>
           </li>
         }
@@ -185,7 +185,7 @@
         Merge into…
       </button>
       <button #deleteOpener type="button" class="button danger" (click)="askDelete(deleteOpener)">
-        <app-icon name="trash" /> Delete tag…
+        <kit-icon name="trash" /> Delete tag…
       </button>
     </div>
     @if (pickingMerge()) {

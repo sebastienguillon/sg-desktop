@@ -1,7 +1,7 @@
 import type { ElementRef } from '@angular/core';
 import { Component, inject, output, viewChild } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { LibraryStore } from '../../core/library-store';
-import { Icon } from '../../ui/icon/icon';
 
 /** Filters the grid on every keystroke; the syntax help lives in a native popover. */
 @Component({

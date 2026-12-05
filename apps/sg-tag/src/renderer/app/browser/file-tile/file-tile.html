@@ -13,15 +13,15 @@
       (error)="failed.set(true)"
     />
   } @else {
-    <app-icon class="placeholder" [name]="kindIcon()" />
+    <kit-icon class="placeholder" [name]="kindIcon()" />
   }
   <span class="badge" [class.video]="current.kind === 'video'">
-    <app-icon [name]="kindIcon()" />{{ current.format }}
+    <kit-icon [name]="kindIcon()" />{{ current.format }}
   </span>
   <span class="corner">
     @if (current.offline) {
       <span class="offline" title="On a drive that is not connected">
-        <app-icon name="hard-drive" />
+        <kit-icon name="hard-drive" />
       </span>
     }
     <!-- Its clicks are handled by the grid, as those of every tile. -->
@@ -31,7 +31,7 @@
       [class.on]="current.favorite"
       [title]="current.favorite ? 'Remove from favorites (F)' : 'Add to favorites (F)'"
     >
-      <app-icon [name]="current.favorite ? 'star-filled' : 'star'" />
+      <kit-icon [name]="current.favorite ? 'star-filled' : 'star'" />
     </span>
   </span>
   <span class="info" aria-hidden="true">

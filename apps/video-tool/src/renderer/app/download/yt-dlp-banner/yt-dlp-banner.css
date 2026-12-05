@@ -34,7 +34,7 @@
 }
 
 /* Not the warning color of the banner’s own icon. */
-.actions app-icon {
+.actions kit-icon {
   font-size: 14px;
   color: inherit;
 }

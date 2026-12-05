@@ -9,10 +9,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { Tag } from '@shared/model';
 import { describeTagNameProblem, normalizeTagName, tagNameText } from '@shared/tag-names';
 import { TagsStore } from '../../core/tags-store';
-import { Icon } from '../../ui/icon/icon';
 import { quote } from '../../ui/format/quote';
 
 let nextId = 0;

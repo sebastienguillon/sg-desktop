@@ -17,6 +17,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { Icon } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { Tag, TagRef } from '@shared/model';
 import { describeTagNameProblem, normalizeTagName } from '@shared/tag-names';
@@ -26,7 +27,6 @@ import { ipcErrorMessage } from '../core/desktop';
 import { LibraryStore } from '../core/library-store';
 import { TagsStore } from '../core/tags-store';
 import { WorkerClient } from '../core/worker-client';
-import { Icon } from '../ui/icon/icon';
 import { countTagsBelow } from './tags-below';
 
 const log = createLogger('tags');

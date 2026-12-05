@@ -13,6 +13,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { FileCopy, FileDetails, Tag, TagRef, TagUsage } from '@shared/model';
 import { describeTagNameProblem, tagTerm } from '@shared/tag-names';
@@ -23,7 +24,6 @@ import { WorkerClient } from '../../core/worker-client';
 import { DurationPipe } from '../../ui/format/duration-pipe';
 import { FileSizePipe } from '../../ui/format/file-size-pipe';
 import { quote } from '../../ui/format/quote';
-import { Icon } from '../../ui/icon/icon';
 import { Classification } from '../classification/classification';
 import { holdsFreeText } from '../query-terms';
 import { TagEditor } from '../tag-editor/tag-editor';

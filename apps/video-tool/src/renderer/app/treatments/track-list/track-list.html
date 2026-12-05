@@ -27,7 +27,7 @@
             [disabled]="!playable(track)"
             (click)="toggle(track)"
           >
-            <app-icon [name]="isPlaying ? 'pause' : 'play'" />
+            <kit-icon [name]="isPlaying ? 'pause' : 'play'" />
           </button>
           <button
             type="button"
@@ -36,7 +36,7 @@
             [attr.aria-label]="`Remove ${track.name} from the audio list`"
             (click)="remove(track, row)"
           >
-            <app-icon name="x" />
+            <kit-icon name="x" />
           </button>
           @if (selectedId() === track.id) {
             <div class="suffix">
@@ -71,7 +71,7 @@
   }
 </fieldset>
 <button #addButton type="button" class="button add" (click)="choose()">
-  <app-icon name="plus" /> Add audio files…
+  <kit-icon name="plus" /> Add audio files…
 </button>
 <p class="hint" role="status" [class.error-text]="notice()?.tone === 'error'">
   {{ notice()?.text }}

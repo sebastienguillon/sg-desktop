@@ -1,6 +1,6 @@
 <header class="toolbar">
   <a class="icon-button" routerLink="/" aria-label="Back to library" title="Back">
-    <app-icon name="arrow-left" />
+    <kit-icon name="arrow-left" />
   </a>
   <h1>Tags</h1>
 </header>
@@ -9,7 +9,7 @@
   <div class="list-pane">
     <div class="filters">
       <div class="input-group filter">
-        <app-icon name="search" />
+        <kit-icon name="search" />
         <input
           #filterField
           type="search"
@@ -52,7 +52,7 @@
           [attr.aria-expanded]="creating()"
           (click)="toggleNewTag()"
         >
-          <app-icon name="plus" /> New tag
+          <kit-icon name="plus" /> New tag
         </button>
       </div>
       @if (creating()) {
@@ -134,7 +134,7 @@
       <div class="none">
         <p>No tag yet.</p>
         <button type="button" class="button primary" (click)="openNewTag()">
-          <app-icon name="plus" /> New tag
+          <kit-icon name="plus" /> New tag
         </button>
       </div>
     } @else if (loaded()) {

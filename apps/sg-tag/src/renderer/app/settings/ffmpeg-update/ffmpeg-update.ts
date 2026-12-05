@@ -1,9 +1,9 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { ReleaseComparison } from '@shared/ffmpeg-version';
 import { compareWithRelease, FFMPEG_DOWNLOAD_PAGE } from '@shared/ffmpeg-version';
 import type { MediaToolInfo } from '@shared/model';
 import { DESKTOP, ipcErrorMessage } from '../../core/desktop';
-import { Icon } from '../../ui/icon/icon';
 
 type ToolName = 'ffmpeg' | 'ffprobe';
 

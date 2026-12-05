@@ -1,10 +1,10 @@
 import type { ElementRef } from '@angular/core';
 import { Component, computed, inject, viewChildren } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { OutputLocation } from '@shared/model';
 import { outputLabels } from '@shared/recipe';
 import { SettingsStore } from '../../core/settings-store';
 import { TracksStore } from '../../core/tracks-store';
-import { Icon } from '../../ui/icon/icon';
 
 /** Where the results go, and what they are named. */
 @Component({

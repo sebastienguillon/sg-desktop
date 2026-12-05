@@ -10,12 +10,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { normalizeUrl } from '@shared/download';
 import { DownloadsStore } from '../../core/downloads-store';
 import { EnvironmentStore } from '../../core/environment-store';
 import { SettingsStore } from '../../core/settings-store';
 import { YtDlpStore } from '../../core/yt-dlp-store';
-import { Icon } from '../../ui/icon/icon';
 import { BrowserSection } from '../browser-section/browser-section';
 import { CommandPreview } from '../command-preview/command-preview';
 import { DownloadList } from '../download-list/download-list';

@@ -33,16 +33,18 @@
 <p class="caption">Input group: an icon, icon buttons at its end; large; invalid</p>
 <div class="row">
   <div class="input-group wide">
-    <span aria-hidden="true">⌕</span>
+    <kit-icon name="search" />
     <input type="search" aria-label="Filter" placeholder="Filter by name" />
   </div>
   <div class="input-group large wide">
-    <span aria-hidden="true">⌕</span>
+    <kit-icon name="search" />
     <input type="search" aria-label="Search" placeholder="Search" value="beach" />
-    <button type="button" class="icon-button" aria-label="Clear search" title="Clear">×</button>
+    <button type="button" class="icon-button" aria-label="Clear search" title="Clear">
+      <kit-icon name="x" />
+    </button>
   </div>
   <div class="input-group wide">
-    <span aria-hidden="true">#</span>
+    <kit-icon name="tag" />
     <input type="text" aria-label="Add a tag" value="a/b" aria-invalid="true" />
   </div>
 </div>

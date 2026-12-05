@@ -8,9 +8,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { DESKTOP } from '../core/desktop';
 import { ItemsStore } from '../core/items-store';
-import { Icon } from '../ui/icon/icon';
 
 /** The toolbar of the treatments: their name, and the actions on the whole video list. */
 @Component({

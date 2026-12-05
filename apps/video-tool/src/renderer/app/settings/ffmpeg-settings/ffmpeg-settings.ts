@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { FFMPEG_DOWNLOAD_PAGE } from '@shared/ffmpeg-version';
 import { EnvironmentStore } from '../../core/environment-store';
-import { Icon } from '../../ui/icon/icon';
 import { FfmpegUpdate } from '../ffmpeg-update/ffmpeg-update';
 
 /**

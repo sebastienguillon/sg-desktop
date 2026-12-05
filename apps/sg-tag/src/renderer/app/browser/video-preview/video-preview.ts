@@ -9,8 +9,8 @@ import {
   linkedSignal,
   viewChild,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { FileDetails } from '@shared/model';
-import { Icon } from '../../ui/icon/icon';
 import { isPlayable } from './playback';
 
 type State = 'poster' | 'playing' | 'failed';

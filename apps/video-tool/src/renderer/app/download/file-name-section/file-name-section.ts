@@ -1,9 +1,9 @@
 import type { ElementRef } from '@angular/core';
 import { Component, computed, inject, viewChild } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { downloadOptionsIssue } from '@shared/download';
 import { DEFAULT_OUTPUT_TEMPLATE } from '@shared/model';
 import { SettingsStore } from '../../core/settings-store';
-import { Icon } from '../../ui/icon/icon';
 
 /** What downloaded files are named, as a yt-dlp output template. */
 @Component({

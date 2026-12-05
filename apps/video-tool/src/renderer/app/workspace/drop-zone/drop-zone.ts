@@ -1,7 +1,7 @@
 import type { ElementRef } from '@angular/core';
 import { Component, inject, input, viewChild } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { ItemsStore } from '../../core/items-store';
-import { Icon } from '../../ui/icon/icon';
 
 /** What the empty list shows: where to drop videos, or a button to choose them. */
 @Component({

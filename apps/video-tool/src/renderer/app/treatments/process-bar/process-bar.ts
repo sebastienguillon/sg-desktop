@@ -8,13 +8,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { PROCESSABLE_STATES } from '@shared/model';
 import { recipeIssue, videoIssue } from '@shared/recipe';
 import { EnvironmentStore } from '../../core/environment-store';
 import { ItemsStore } from '../../core/items-store';
 import { SettingsStore } from '../../core/settings-store';
 import { TracksStore } from '../../core/tracks-store';
-import { Icon } from '../../ui/icon/icon';
 
 /**
  * Starts a run with the treatments, or says why it cannot start; during a run, its overall progress

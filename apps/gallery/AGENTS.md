@@ -12,11 +12,11 @@ the gallery. `README.md` explains how to run it.
 
 ## Layout
 
-| File                   | Holds                                                                    |
-| ---------------------- | ------------------------------------------------------------------------ |
-| `src/app/pieces.ts`    | Every kit piece the gallery shows: its name, its exports and its demo    |
-| `src/app/app.ts`       | The page: one section per piece, a light pane beside a dark one          |
-| `src/app/<piece>-demo` | A piece's demo component: each of its variants and states, with fixtures |
+| File                    | Holds                                                                    |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `src/app/pieces.ts`     | Every kit piece the gallery shows: its name, its exports and its demo    |
+| `src/app/app.ts`        | The page: one section per piece, a light pane beside a dark one          |
+| `src/app/<piece>-demo/` | A piece's demo component: each of its variants and states, with fixtures |
 
 ## Rules
 

@@ -18,13 +18,13 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* Each pane sets its own scheme, which the kit's colors follow. */
+/* Each pane sets its own scheme, which the kit's colors follow (light-dark() in tokens.css). */
 .scheme {
   padding: 16px;
-  border: 1px solid GrayText;
-  border-radius: 8px;
-  background: Canvas;
-  color: CanvasText;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg);
+  color: var(--text);
 }
 
 .light {

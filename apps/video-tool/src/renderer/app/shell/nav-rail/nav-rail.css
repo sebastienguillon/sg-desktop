@@ -53,7 +53,7 @@ ul {
   -webkit-app-region: no-drag;
 }
 
-.entry app-icon {
+.entry kit-icon {
   font-size: 20px;
 }
 
@@ -70,6 +70,6 @@ ul {
   font-weight: 600;
 }
 
-.entry[aria-current='page'] app-icon {
+.entry[aria-current='page'] kit-icon {
   color: var(--accent);
 }

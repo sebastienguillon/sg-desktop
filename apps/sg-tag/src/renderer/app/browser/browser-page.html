@@ -16,10 +16,10 @@
       [title]="sort().direction === 'asc' ? 'Ascending' : 'Descending'"
       (click)="toggleSortDirection()"
     >
-      <app-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
+      <kit-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
     </button>
     <label class="tile-size" title="Thumbnail size">
-      <app-icon class="small" name="image" />
+      <kit-icon class="small" name="image" />
       <input
         type="range"
         aria-label="Thumbnail size"
@@ -29,7 +29,7 @@
         [value]="tileSize()"
         (input)="setTileSize($event)"
       />
-      <app-icon name="image" />
+      <kit-icon name="image" />
     </label>
     <button
       type="button"
@@ -40,7 +40,7 @@
       [class.active]="favoritesOnly()"
       (click)="toggleFavorites()"
     >
-      <app-icon [name]="favoritesOnly() ? 'star-filled' : 'star'" />
+      <kit-icon [name]="favoritesOnly() ? 'star-filled' : 'star'" />
     </button>
     <button
       type="button"
@@ -51,7 +51,7 @@
       [class.active]="untaggedOnly()"
       (click)="toggleUntagged()"
     >
-      <app-icon name="tag" />
+      <kit-icon name="tag" />
     </button>
     <button
       type="button"
@@ -61,7 +61,7 @@
       [disabled]="findingDuplicates()"
       (click)="findDuplicates()"
     >
-      <app-icon
+      <kit-icon
         [class.spin]="findingDuplicates()"
         [name]="findingDuplicates() ? 'loader' : 'copy'"
       />
@@ -74,13 +74,13 @@
       [class.active]="sidebarOpen()"
       (click)="toggleSidebar()"
     >
-      <app-icon name="panel" />
+      <kit-icon name="panel" />
     </button>
     <a class="icon-button" routerLink="/tags" aria-label="Tags" title="Tags">
-      <app-icon name="tag" />
+      <kit-icon name="tag" />
     </a>
     <a class="icon-button" routerLink="/settings" aria-label="Settings" title="Settings">
-      <app-icon name="settings" />
+      <kit-icon name="settings" />
     </a>
   </div>
 </header>
@@ -96,7 +96,7 @@
       }
       @case ('no-folders') {
         <div class="empty">
-          <app-icon class="empty-icon" name="folder-plus" />
+          <kit-icon class="empty-icon" name="folder-plus" />
           <h2>Add the folders that hold your photos and videos</h2>
           <p>Every image and video below them is indexed and kept up to date.</p>
           <p>
@@ -104,7 +104,7 @@
             <a routerLink="/settings">Import your tags</a> in Settings.
           </p>
           <button type="button" class="button primary action" (click)="addFolder()">
-            <app-icon name="plus" /> Add folder…
+            <kit-icon name="plus" /> Add folder…
           </button>
           @if (addError(); as error) {
             <p class="error-text">{{ error }}</p>
@@ -113,14 +113,14 @@
       }
       @case ('indexing') {
         <div class="empty">
-          <app-icon class="empty-icon spin" name="loader" />
+          <kit-icon class="empty-icon spin" name="loader" />
           <h2>Indexing your folders…</h2>
           <p>Files appear here as soon as they are found.</p>
         </div>
       }
       @case ('no-files') {
         <div class="empty">
-          <app-icon class="empty-icon" name="image" />
+          <kit-icon class="empty-icon" name="image" />
           <h2>No images or videos found</h2>
           <p><a routerLink="/settings">Check your library folders</a></p>
         </div>
@@ -128,7 +128,7 @@
       @case ('no-match') {
         <div class="empty">
           @if (query().trim() === duplicatesQuery) {
-            <app-icon class="empty-icon" name="copy" />
+            <kit-icon class="empty-icon" name="copy" />
             <h2>No identical files found so far</h2>
             <p>Files with exactly the same content as another one are listed here, side by side.</p>
             <button
@@ -137,21 +137,21 @@
               [disabled]="findingDuplicates()"
               (click)="findDuplicates()"
             >
-              <app-icon name="copy" /> Find duplicates
+              <kit-icon name="copy" /> Find duplicates
             </button>
           } @else if (query().trim().toLowerCase() === untaggedTerm) {
-            <app-icon class="empty-icon" name="tag" />
+            <kit-icon class="empty-icon" name="tag" />
             <h2>Every file has a tag</h2>
             <p>Files without any tag are listed here.</p>
           } @else if (query().trim().toLowerCase() === favoriteTerm) {
-            <app-icon class="empty-icon" name="star" />
+            <kit-icon class="empty-icon" name="star" />
             <h2>No favorites yet</h2>
             <p>
               Click the star on a thumbnail, or select files and press <kbd>F</kbd>, to list them
               here.
             </p>
           } @else {
-            <app-icon class="empty-icon" name="search" />
+            <kit-icon class="empty-icon" name="search" />
             <h2>No files match “{{ query() }}”</h2>
             <p>Press <kbd>?</kbd> in the search field for the syntax.</p>
           }

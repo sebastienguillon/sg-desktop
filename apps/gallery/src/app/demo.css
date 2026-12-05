@@ -28,9 +28,3 @@
 .wide {
   width: 260px;
 }
-
-/* A character standing in for an icon until the kit has one: transforms need a box. */
-.glyph {
-  display: inline-block;
-  line-height: 1;
-}

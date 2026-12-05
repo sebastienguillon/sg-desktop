@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type {
   CatalogFilters,
   CatalogImportDetails,
@@ -20,7 +21,6 @@ import type {
 } from '@shared/model';
 import { MAX_TAG_ALIASES, MAX_TAG_PARENTS } from '@shared/tag-names';
 import { ipcErrorMessage } from '../../core/desktop';
-import { Icon } from '../../ui/icon/icon';
 import { importAdditions } from './tag-import-words';
 import { TagTransferStore } from './tag-transfer-store';
 

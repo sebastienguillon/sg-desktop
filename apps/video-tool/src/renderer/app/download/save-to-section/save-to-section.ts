@@ -1,10 +1,10 @@
 import type { ElementRef } from '@angular/core';
 import { Component, computed, inject, viewChild } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { DESKTOP } from '../../core/desktop';
 import { DownloadsStore } from '../../core/downloads-store';
 import { EnvironmentStore } from '../../core/environment-store';
 import { SettingsStore } from '../../core/settings-store';
-import { Icon } from '../../ui/icon/icon';
 
 /** The folder downloads are saved in: the user's Videos folder, unless another was chosen. */
 @Component({

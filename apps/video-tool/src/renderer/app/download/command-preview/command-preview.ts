@@ -1,11 +1,11 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { downloadArgs, normalizeUrl, pathSeparator, quoteArg } from '@shared/download';
 import { createLogger } from '@shared/log';
 import { DESKTOP, ipcErrorMessage } from '../../core/desktop';
 import { DownloadsStore } from '../../core/downloads-store';
 import { EnvironmentStore } from '../../core/environment-store';
 import { SettingsStore } from '../../core/settings-store';
-import { Icon } from '../../ui/icon/icon';
 
 const log = createLogger('command');
 

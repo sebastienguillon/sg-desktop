@@ -1,9 +1,9 @@
 import { DecimalPipe, PercentPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from '@sg/ui';
 import { LibraryStore } from '../../core/library-store';
 import { TagTransferStore } from '../../settings/tag-transfer/tag-transfer-store';
-import { Icon } from '../../ui/icon/icon';
 
 @Component({
   selector: 'app-status-bar',

@@ -1,7 +1,7 @@
 import { Component, computed, inject, LOCALE_ID } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { YtDlpStore } from '../../core/yt-dlp-store';
 import { formatFileSize } from '../../ui/format/file-size-pipe';
-import { Icon } from '../../ui/icon/icon';
 
 /**
  * Says when yt-dlp is missing, with the ways out: Video Tool’s own copy, downloaded here, or one

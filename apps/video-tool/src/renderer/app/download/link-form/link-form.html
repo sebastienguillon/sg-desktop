@@ -22,7 +22,7 @@
       [attr.aria-disabled]="blocker() !== null || adding() ? 'true' : null"
       [attr.aria-describedby]="blocker() === null ? null : 'download-reason'"
     >
-      <app-icon name="download" /> Download
+      <kit-icon name="download" /> Download
     </button>
   </div>
   @if (error(); as message) {

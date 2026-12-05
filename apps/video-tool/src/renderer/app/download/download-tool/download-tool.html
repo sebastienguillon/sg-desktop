@@ -15,7 +15,7 @@
 <app-yt-dlp-banner />
 @if (environment.ffmpegMissing()) {
   <div class="banner" role="alert">
-    <app-icon name="alert" />
+    <kit-icon name="alert" />
     <p>
       ffmpeg was not found: downloads cannot merge a video with its audio, convert or embed, and may
       be of lower quality. Install it, then restart Video Tool:
@@ -37,7 +37,7 @@
           [attr.aria-expanded]="optionsOpen()"
           (click)="toggleOptions()"
         >
-          <app-icon [name]="optionsOpen() ? 'chevron-up' : 'chevron-down'" />
+          <kit-icon [name]="optionsOpen() ? 'chevron-up' : 'chevron-down'" />
           {{ optionsOpen() ? 'Hide' : 'Show' }}
         </button>
       </div>

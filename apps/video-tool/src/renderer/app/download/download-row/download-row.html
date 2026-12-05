@@ -16,7 +16,7 @@
 <div class="state">
   @switch (state.kind) {
     @case ('queued') {
-      <span class="status"><app-icon name="clock" /> Waiting</span>
+      <span class="status"><kit-icon name="clock" /> Waiting</span>
     }
     @case ('running') {
       <div class="running">
@@ -35,19 +35,19 @@
     }
     @case ('done') {
       @if (state.files.length === 0) {
-        <span class="status"><app-icon name="alert" /> Nothing was downloaded</span>
+        <span class="status"><kit-icon name="alert" /> Nothing was downloaded</span>
       } @else {
         <span class="status done">
-          <app-icon name="circle-check" />
+          <kit-icon name="circle-check" />
           {{ state.files.length === 1 ? 'Saved' : `Saved ${state.files.length} files` }}
         </span>
       }
     }
     @case ('failed') {
-      <span class="status error-text"><app-icon name="circle-x" /> Failed</span>
+      <span class="status error-text"><kit-icon name="circle-x" /> Failed</span>
     }
     @case ('canceled') {
-      <span class="status"><app-icon name="ban" /> Canceled</span>
+      <span class="status"><kit-icon name="ban" /> Canceled</span>
     }
   }
 </div>
@@ -62,7 +62,7 @@
         [attr.aria-label]="`Open ${name()}`"
         (click)="open()"
       >
-        <app-icon name="play" />
+        <kit-icon name="play" />
       </button>
     }
     <button
@@ -72,7 +72,7 @@
       [attr.aria-label]="`${revealLabel}: ${name()}`"
       (click)="reveal()"
     >
-      <app-icon name="folder-open" />
+      <kit-icon name="folder-open" />
     </button>
   }
   @if (state.kind === 'failed' || state.kind === 'canceled') {
@@ -83,7 +83,7 @@
       [attr.aria-label]="`Retry ${name()}`"
       (click)="retry()"
     >
-      <app-icon name="rotate-ccw" />
+      <kit-icon name="rotate-ccw" />
     </button>
   }
   @if (state.kind === 'queued' || state.kind === 'running') {
@@ -94,7 +94,7 @@
       [attr.aria-label]="`Cancel ${name()}`"
       (click)="cancel()"
     >
-      <app-icon name="x" />
+      <kit-icon name="x" />
     </button>
   } @else {
     <button
@@ -104,7 +104,7 @@
       [attr.aria-label]="`Remove ${name()} from the list`"
       (click)="removeRequested.emit()"
     >
-      <app-icon name="x" />
+      <kit-icon name="x" />
     </button>
   }
 </div>

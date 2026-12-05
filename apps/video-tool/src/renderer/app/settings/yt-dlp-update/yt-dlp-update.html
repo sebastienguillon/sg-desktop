@@ -14,7 +14,7 @@
   <span class="outcome" role="status">
     @switch (state.step) {
       @case ('checking') {
-        <app-icon class="spin" name="loader" /> Checking GitHub…
+        <kit-icon class="spin" name="loader" /> Checking GitHub…
       }
       @case ('done') {
         @switch (state.comparison) {

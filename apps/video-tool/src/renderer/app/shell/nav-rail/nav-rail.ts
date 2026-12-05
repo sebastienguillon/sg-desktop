@@ -1,11 +1,11 @@
 import { Component, inject } from '@angular/core';
+import type { IconName } from '@sg/ui';
+import { Icon } from '@sg/ui';
 import type { ToolId } from '@shared/model';
 import { TOOL_IDS } from '@shared/model';
 import { DESKTOP } from '../../core/desktop';
 import type { View } from '../../core/navigation-store';
 import { NavigationStore } from '../../core/navigation-store';
-import type { IconName } from '../../ui/icon/icon';
-import { Icon } from '../../ui/icon/icon';
 
 interface Entry {
   readonly view: View;

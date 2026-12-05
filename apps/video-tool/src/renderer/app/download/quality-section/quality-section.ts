@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { AudioFormat, DownloadQuality, VideoContainer } from '@shared/model';
 import { SettingsStore } from '../../core/settings-store';
-import { Icon } from '../../ui/icon/icon';
 import {
   AUDIO_FORMAT_CHOICES,
   CONTAINER_CHOICES,

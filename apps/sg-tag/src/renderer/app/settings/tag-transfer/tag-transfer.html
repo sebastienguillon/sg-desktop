@@ -98,7 +98,7 @@
 
 @if (exportState.step === 'busy' || store.exportingElsewhere()) {
   <p class="activity" role="status">
-    <app-icon class="spin" name="loader" />
+    <kit-icon class="spin" name="loader" />
     <span>
       Exporting tags…
       @if (progress?.step === 'exporting' && progress.total > 0) {
@@ -169,7 +169,7 @@
   store.importingElsewhere()
 ) {
   <div class="activity">
-    <app-icon class="spin" name="loader" />
+    <kit-icon class="spin" name="loader" />
     <span role="status">
       @if (importState.step === 'opening') {
         Reading the {{ source }}…

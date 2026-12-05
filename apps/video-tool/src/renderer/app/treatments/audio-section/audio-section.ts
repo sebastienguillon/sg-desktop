@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { AudioMode } from '@shared/model';
 import { SettingsStore } from '../../core/settings-store';
-import { Icon } from '../../ui/icon/icon';
 import { TrackList } from '../track-list/track-list';
 
 const MODES: readonly { readonly value: AudioMode; readonly label: string }[] = [

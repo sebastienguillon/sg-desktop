@@ -1,12 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
+import { IconSprite } from '@sg/ui';
 import { DESKTOP } from './core/desktop';
-import { IconSprite } from './ui/icon/icon-sprite';
 
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, IconSprite],
-  template: `<app-icon-sprite /><router-outlet />`,
+  template: `<kit-icon-sprite /><router-outlet />`,
   styleUrl: './app.css',
   host: { '(document:keydown)': 'onKeydown($event)' },
 })

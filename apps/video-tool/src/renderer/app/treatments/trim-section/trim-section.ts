@@ -1,9 +1,9 @@
 import { Component, computed, inject } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { CutPrecision, Trim } from '@shared/model';
 import { trims } from '@shared/recipe';
 import type { TrimField } from '../../core/settings-store';
 import { SettingsStore } from '../../core/settings-store';
-import { Icon } from '../../ui/icon/icon';
 import { LengthField } from '../length-field/length-field';
 
 /** What to cut at the start and at the end, and how precisely, once there is something to cut. */

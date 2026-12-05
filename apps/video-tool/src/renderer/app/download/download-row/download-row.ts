@@ -1,8 +1,8 @@
 import { Component, computed, inject, input, LOCALE_ID, output } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { DownloadItem } from '@shared/model';
 import { DESKTOP, revealLabel } from '../../core/desktop';
 import { downloadName, DownloadsStore } from '../../core/downloads-store';
-import { Icon } from '../../ui/icon/icon';
 import { describeRunning, downloadPercent, fileName } from '../format';
 
 /** The second line of a row: what it says, and its tooltip. */

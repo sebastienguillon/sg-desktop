@@ -1,10 +1,11 @@
-<p class="caption">Button: default, primary, danger, compact, large</p>
+<p class="caption">Button: default, primary, danger, compact, large, with an icon</p>
 <div class="row">
   <button type="button" class="button">Cancel</button>
   <button type="button" class="button primary">Save</button>
   <button type="button" class="button danger">Delete</button>
   <button type="button" class="button compact">Compact</button>
   <button type="button" class="button primary large">Download</button>
+  <button type="button" class="button"><kit-icon name="plus" /> Add folder…</button>
   <a class="button" href="#buttons">A link as a button</a>
 </div>
 <p class="caption">Unavailable: disabled, and busy but focusable (aria-disabled)</p>
@@ -15,10 +16,16 @@
 </div>
 <p class="caption">Icon button: default, active, small, disabled</p>
 <div class="row">
-  <button type="button" class="icon-button" aria-label="Add" title="Add">+</button>
-  <button type="button" class="icon-button active" aria-label="Favorites" title="Favorites">
-    ★
+  <button type="button" class="icon-button" aria-label="Add" title="Add">
+    <kit-icon name="plus" />
   </button>
-  <button type="button" class="icon-button small" aria-label="Close" title="Close">×</button>
-  <button type="button" class="icon-button" aria-label="More" title="More" disabled>⋯</button>
+  <button type="button" class="icon-button active" aria-label="Favorites" title="Favorites">
+    <kit-icon name="star-filled" />
+  </button>
+  <button type="button" class="icon-button small" aria-label="Close" title="Close">
+    <kit-icon name="x" />
+  </button>
+  <button type="button" class="icon-button" aria-label="Delete" title="Delete" disabled>
+    <kit-icon name="trash" />
+  </button>
 </div>

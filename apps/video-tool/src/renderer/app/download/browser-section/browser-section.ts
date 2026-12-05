@@ -1,8 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { CookiesBrowser, ImpersonateTarget } from '@shared/model';
 import { SettingsStore } from '../../core/settings-store';
 import { YtDlpStore } from '../../core/yt-dlp-store';
-import { Icon } from '../../ui/icon/icon';
 import {
   COOKIES_CHOICES,
   IMPERSONATE_CHOICES,

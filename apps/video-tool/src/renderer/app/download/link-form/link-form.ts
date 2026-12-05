@@ -8,11 +8,11 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { downloadOptionsIssue, normalizeUrl } from '@shared/download';
 import { DownloadsStore } from '../../core/downloads-store';
 import { SettingsStore } from '../../core/settings-store';
 import { YtDlpStore } from '../../core/yt-dlp-store';
-import { Icon } from '../../ui/icon/icon';
 import { impersonationIssue } from '../download-options';
 
 const INVALID_LINK = 'Enter a link that starts with http:// or https://.';

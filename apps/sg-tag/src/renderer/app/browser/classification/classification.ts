@@ -8,11 +8,11 @@ import {
   resource,
   signal,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { CatalogEntry } from '@shared/model';
 import { ipcErrorMessage } from '../../core/desktop';
 import { WorkerClient } from '../../core/worker-client';
-import { Icon } from '../../ui/icon/icon';
 
 const log = createLogger('classification');
 

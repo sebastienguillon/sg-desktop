@@ -1,6 +1,6 @@
 @if (count() === 0) {
   <div class="empty">
-    <app-icon class="empty-icon" name="tag" />
+    <kit-icon class="empty-icon" name="tag" />
     <p>Select files to see their details and tag them.</p>
     <p class="hint shortcuts">
       Click to select, ⇧-click for a range, ⌘/Ctrl-click to add.<br />
@@ -34,31 +34,31 @@
               [title]="favorite() ? 'Remove from favorites (F)' : 'Add to favorites (F)'"
               (click)="toggleFavorite(file.id)"
             >
-              <app-icon [name]="favorite() ? 'star-filled' : 'star'" />
+              <kit-icon [name]="favorite() ? 'star-filled' : 'star'" />
             </button>
           }
         </div>
       }
       <h2 class="title" [title]="file.name">{{ file.name }}</h2>
       @if (fileTrashed()) {
-        <p class="notice"><app-icon name="trash" /> Moved to {{ trashName }}.</p>
+        <p class="notice"><kit-icon name="trash" /> Moved to {{ trashName }}.</p>
       } @else {
         <div class="actions">
           <button type="button" class="button" (click)="open(file.id)">
-            <app-icon name="external-link" /> Open
+            <kit-icon name="external-link" /> Open
           </button>
           <button type="button" class="button" (click)="reveal(file.id)">
-            <app-icon name="folder-open" /> {{ revealLabel }}
+            <kit-icon name="folder-open" /> {{ revealLabel }}
           </button>
         </div>
         @if (file.missing) {
           <p class="notice">
-            <app-icon name="alert" /> This file is no longer on disk. It is kept because it is
+            <kit-icon name="alert" /> This file is no longer on disk. It is kept because it is
             {{ keptBecause() }}, and will be matched again if it reappears.
           </p>
         } @else if (file.offline) {
           <p class="notice">
-            <app-icon name="hard-drive" /> On a drive or share that is not connected.
+            <kit-icon name="hard-drive" /> On a drive or share that is not connected.
           </p>
         }
       }
@@ -119,7 +119,7 @@
               [title]="`Edit tag ${tag.name}`"
               (click)="openEditor(tag.id, editButton)"
             >
-              <app-icon name="pencil" />
+              <kit-icon name="pencil" />
             </button>
             <button
               type="button"
@@ -127,7 +127,7 @@
               [attr.aria-label]="`Remove tag ${tag.name}`"
               (click)="removeTag(tag)"
             >
-              <app-icon name="x" />
+              <kit-icon name="x" />
             </button>
           }
         </li>
@@ -210,7 +210,7 @@
                   [disabled]="copy.offline"
                   (click)="reveal(copy.id)"
                 >
-                  <app-icon name="folder-open" />
+                  <kit-icon name="folder-open" />
                 </button>
                 @if (!fileTrashed()) {
                   <button
@@ -222,7 +222,7 @@
                     [disabled]="copy.offline || staying(copy.id) === 0 || trashing()"
                     (click)="confirmTrash(copy.id, copyTrash)"
                   >
-                    <app-icon name="trash" />
+                    <kit-icon name="trash" />
                   </button>
                 }
               </li>
@@ -232,7 +232,7 @@
             <div class="actions">
               @if (copiesDiffer()) {
                 <button type="button" class="button" (click)="shareTags(file.id)">
-                  <app-icon name="tag" /> Give all copies the same tags
+                  <kit-icon name="tag" /> Give all copies the same tags
                 </button>
               }
               <button
@@ -243,7 +243,7 @@
                 [disabled]="file.offline || staying(file.id) === 0 || trashing()"
                 (click)="confirmTrash(file.id, fileTrash)"
               >
-                <app-icon name="trash" /> Move this one to {{ trashName }}
+                <kit-icon name="trash" /> Move this one to {{ trashName }}
               </button>
             </div>
           }

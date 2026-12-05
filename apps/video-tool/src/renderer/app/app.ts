@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { IconSprite } from '@sg/ui';
 import { TOOL_IDS } from '@shared/model';
 import { DESKTOP } from './core/desktop';
 import { FileDrop } from './core/file-drop';
@@ -9,7 +10,6 @@ import { DownloadTool } from './download/download-tool/download-tool';
 import { SettingsPage } from './settings/settings-page';
 import { NavRail } from './shell/nav-rail/nav-rail';
 import { TreatmentsTool } from './treatments/treatments-tool/treatments-tool';
-import { IconSprite } from './ui/icon/icon-sprite';
 
 /**
  * The single window: the navigation on the left, the view it shows on the right. Each view keeps

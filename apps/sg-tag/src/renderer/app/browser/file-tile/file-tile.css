@@ -44,12 +44,12 @@
   line-height: 14px;
 }
 
-.badge app-icon {
+.badge kit-icon {
   font-size: 12px;
   color: var(--image-accent);
 }
 
-.badge.video app-icon {
+.badge.video kit-icon {
   color: var(--video-accent);
 }
 

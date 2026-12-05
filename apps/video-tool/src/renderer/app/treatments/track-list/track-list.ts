@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { trackUrl } from '@shared/desktop-api';
 import type { AudioTrack } from '@shared/model';
 import { formatDuration } from '@shared/time';
@@ -18,7 +19,6 @@ import { trackSuffix } from '@shared/track-suffix';
 import { FileDrop, TRACKS_DROP_ATTRIBUTE } from '../../core/file-drop';
 import { SettingsStore } from '../../core/settings-store';
 import { TracksStore } from '../../core/tracks-store';
-import { Icon } from '../../ui/icon/icon';
 
 /** Whether a preview can be tried: a track still being read may well play. */
 function playable(track: AudioTrack): boolean {

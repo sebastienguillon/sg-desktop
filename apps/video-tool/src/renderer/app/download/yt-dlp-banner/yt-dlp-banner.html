@@ -1,6 +1,6 @@
 @if (missing()) {
   <div class="banner install-banner">
-    <app-icon name="alert" />
+    <kit-icon name="alert" />
     <div class="text">
       <p role="alert">yt-dlp was not found. Video Tool needs it to download videos.</p>
       @if (installing()) {
@@ -32,9 +32,9 @@
           (click)="install()"
         >
           @if (installing()) {
-            <app-icon class="spin" name="loader" /> Downloading yt-dlp…
+            <kit-icon class="spin" name="loader" /> Downloading yt-dlp…
           } @else {
-            <app-icon name="download" /> Download yt-dlp
+            <kit-icon name="download" /> Download yt-dlp
           }
         </button>
       }
@@ -45,9 +45,9 @@
         (click)="findAgain()"
       >
         @if (looking()) {
-          <app-icon class="spin" name="loader" /> Looking…
+          <kit-icon class="spin" name="loader" /> Looking…
         } @else {
-          <app-icon name="refresh-cw" /> Look again
+          <kit-icon name="refresh-cw" /> Look again
         }
       </button>
     </div>

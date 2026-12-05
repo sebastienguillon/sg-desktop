@@ -3,6 +3,7 @@ import { InjectionToken } from '@angular/core';
 import { ButtonsDemo } from './buttons-demo/buttons-demo';
 import { ColorsDemo } from './colors-demo/colors-demo';
 import { FieldsDemo } from './fields-demo/fields-demo';
+import { IconsDemo } from './icons-demo/icons-demo';
 import { ProgressDemo } from './progress-demo/progress-demo';
 import { TextDemo } from './text-demo/text-demo';
 import { ToolbarDemo } from './toolbar-demo/toolbar-demo';
@@ -30,6 +31,8 @@ export const PIECES: readonly Piece[] = [
   { name: 'Fields', exports: [], demo: FieldsDemo },
   { name: 'Toolbar and banner', exports: [], demo: ToolbarDemo },
   { name: 'Progress', exports: [], demo: ProgressDemo },
+  // packages/ui/src/icon
+  { name: 'Icons', exports: ['Icon', 'IconSprite', 'ICON_NAMES'], demo: IconsDemo },
 ];
 
 /** The pieces the gallery shows: all of them, except in specs that show their own. */

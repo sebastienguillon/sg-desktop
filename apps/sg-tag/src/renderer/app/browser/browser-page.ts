@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { SortField } from '@shared/model';
 import { DEFAULT_SETTINGS, SIDEBAR_WIDTH, TILE_SIZE } from '@shared/model';
@@ -15,7 +16,6 @@ import { DESKTOP } from '../core/desktop';
 import { LibraryStore } from '../core/library-store';
 import { PreferencesStore } from '../core/preferences-store';
 import { WorkerClient } from '../core/worker-client';
-import { Icon } from '../ui/icon/icon';
 import { ResizeHandle } from '../ui/resize-handle/resize-handle';
 import { DetailsPanel } from './details-panel/details-panel';
 import { FileGrid } from './file-grid/file-grid';

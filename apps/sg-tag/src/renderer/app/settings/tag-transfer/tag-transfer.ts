@@ -12,10 +12,10 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { TagImportKind } from '@shared/model';
 import { CatalogStore } from '../../core/catalog-store';
 import { TagsStore } from '../../core/tags-store';
-import { Icon } from '../../ui/icon/icon';
 import { TagImportPreview } from './tag-import-preview';
 import { importAdditions } from './tag-import-words';
 import type { ImportState } from './tag-transfer-store';

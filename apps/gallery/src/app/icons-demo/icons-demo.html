@@ -1,0 +1,23 @@
+<p class="caption">Every icon, by name</p>
+<ul class="icons">
+  @for (name of names; track name) {
+    <li class="icon">
+      <kit-icon [name]="name" />
+      <code>{{ name }}</code>
+    </li>
+  }
+</ul>
+<p class="caption">As large as the text: 12, 16, 20 and 32px</p>
+<div class="row">
+  <kit-icon class="label" name="film" />
+  <kit-icon class="body" name="film" />
+  <kit-icon class="title" name="film" />
+  <kit-icon class="display" name="film" />
+</div>
+<p class="caption">In the text's color: ink, muted, accent, danger</p>
+<div class="row">
+  <kit-icon class="body" name="star-filled" />
+  <kit-icon class="body muted" name="star-filled" />
+  <kit-icon class="body accent" name="star-filled" />
+  <kit-icon class="body danger" name="star-filled" />
+</div>

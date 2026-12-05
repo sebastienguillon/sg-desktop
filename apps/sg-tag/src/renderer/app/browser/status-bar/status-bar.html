@@ -13,12 +13,12 @@
 @if (status(); as current) {
   @if (current.scanning !== null) {
     <span class="activity" [title]="current.scanning">
-      <app-icon class="spin" name="loader" /> Indexing {{ current.scanning }}
+      <kit-icon class="spin" name="loader" /> Indexing {{ current.scanning }}
     </span>
   }
   @if (current.duplicateCheck; as check) {
     <span class="activity">
-      <app-icon class="spin" name="loader" /> Looking for duplicates
+      <kit-icon class="spin" name="loader" /> Looking for duplicates
       @if (check.total > 0) {
         · {{ check.done | number }} of {{ check.total | number }} files read
       }
@@ -26,7 +26,7 @@
   }
   @if (current.tagTransfer; as transfer) {
     <span class="activity">
-      <app-icon class="spin" name="loader" />
+      <kit-icon class="spin" name="loader" />
       @switch (transfer.step) {
         @case ('exporting') {
           Exporting tags
@@ -64,14 +64,14 @@
   }
   @if (current.offlineRoots > 0) {
     <span class="notice warning-text">
-      <app-icon name="hard-drive" />
+      <kit-icon name="hard-drive" />
       {{ current.offlineRoots }} folder{{ current.offlineRoots === 1 ? '' : 's' }} offline
     </span>
   }
 }
 @if (transferNotice(); as notice) {
   <a class="notice warning-text" routerLink="/settings">
-    <app-icon name="alert" />
+    <kit-icon name="alert" />
     @switch (notice) {
       @case ('export-failed') {
         Tags export failed

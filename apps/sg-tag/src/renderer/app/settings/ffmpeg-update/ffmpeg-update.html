@@ -15,7 +15,7 @@
     <!-- Always there, so that screen readers announce what comes into it. -->
     <span class="outcome" role="status">
       @if (state.step === 'checking') {
-        <app-icon class="spin" name="loader" /> Checking ffmpeg.org…
+        <kit-icon class="spin" name="loader" /> Checking ffmpeg.org…
       } @else if (state.step === 'done') {
         @let outcome = state.outcome;
         @let one = outcome.tools.length === 1;
@@ -33,7 +33,7 @@
           }
           <!-- No space before the icon: the link spaces it. -->
           <a target="_blank" rel="noopener noreferrer" [href]="downloadPage"
-            >Download it from ffmpeg.org<app-icon name="external-link"
+            >Download it from ffmpeg.org<kit-icon name="external-link"
           /></a>
         }
       } @else if (state.step === 'error') {
@@ -48,7 +48,7 @@
   <p class="install">
     {{ names(absent) }} {{ absent.length === 1 ? 'comes' : 'come' }} with FFmpeg:
     <a target="_blank" rel="noopener noreferrer" [href]="downloadPage"
-      >install it from ffmpeg.org<app-icon name="external-link" /></a
+      >install it from ffmpeg.org<kit-icon name="external-link" /></a
     >, then restart SG Tag.
   </p>
 }

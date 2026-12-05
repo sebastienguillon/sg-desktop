@@ -101,7 +101,7 @@ fieldset {
   color: var(--text);
 }
 
-.banner app-icon {
+.banner kit-icon {
   font-size: 16px;
   color: var(--warning);
 }

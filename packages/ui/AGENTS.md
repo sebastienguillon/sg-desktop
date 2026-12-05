@@ -21,6 +21,9 @@ this file adds what is specific to the kit. `README.md` explains how an app uses
 - The apps' and the gallery's stylelint read the class names from this sheet, the first class of
   each selector, and refuse a component selector that names one. They also refuse `@keyframes`:
   the animations are this sheet's.
+- Icons are Lucide symbols in `src/icon/icon-sprite.html`, which keeps Lucide's ISC notice. A new
+  one is copied from lucide.dev with its attributes as they are, and goes in the sprite and in
+  `ICON_NAMES` in `src/icon/icon.ts`, both in alphabetical order: the icon spec checks they match.
 - Runs in the renderer only: no Node, no Electron, nothing from an app (`@shared/*` included). A
   piece takes what it needs through inputs, outputs or an injection token the app provides.
 - The only place that may use `@angular/cdk` and `@angular/aria`.

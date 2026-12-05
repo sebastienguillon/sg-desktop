@@ -1,8 +1,10 @@
 import { Component } from '@angular/core';
+import { Icon } from '@sg/ui';
 
 /** The kit's fields and choices (packages/ui/src/base.css), with the hints under them. */
 @Component({
   selector: 'app-fields-demo',
+  imports: [Icon],
   templateUrl: './fields-demo.html',
   styleUrl: '../demo.css',
 })

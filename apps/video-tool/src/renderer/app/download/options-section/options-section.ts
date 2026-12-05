@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { SubtitleMode } from '@shared/model';
 import { SettingsStore } from '../../core/settings-store';
-import { Icon } from '../../ui/icon/icon';
 import { selectedValue, SUBTITLE_CHOICES } from '../download-options';
 
 /** The rest of what a download can take: the playlist or not, subtitles, metadata. */

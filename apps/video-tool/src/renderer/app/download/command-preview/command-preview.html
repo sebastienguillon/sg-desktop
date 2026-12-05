@@ -8,7 +8,7 @@
       [title]="copied() ? 'Copied' : 'Copy the command'"
       (click)="copy()"
     >
-      <app-icon [class.copied]="copied()" [name]="copied() ? 'check' : 'copy'" />
+      <kit-icon [class.copied]="copied()" [name]="copied() ? 'check' : 'copy'" />
     </button>
     <span class="visually-hidden" aria-live="polite">{{ copied() ? 'Copied' : '' }}</span>
   </div>

@@ -2,7 +2,7 @@
 @let unavailable = ytDlp.installing() ? 'true' : null;
 
 @if (ytDlp.status() === null) {
-  <p class="looking" role="status"><app-icon class="spin" name="loader" /> Looking for yt-dlp…</p>
+  <p class="looking" role="status"><kit-icon class="spin" name="loader" /> Looking for yt-dlp…</p>
 } @else if (ytDlp.found(); as found) {
   <dl>
     <dt>Version</dt>
@@ -58,7 +58,7 @@
   <app-yt-dlp-update [info]="found" [installable]="installable()" />
 } @else {
   <p class="warning-text notice">
-    <app-icon name="alert" /> Not found. Video Tool needs yt-dlp to download videos.
+    <kit-icon name="alert" /> Not found. Video Tool needs yt-dlp to download videos.
   </p>
   <div class="actions">
     @if (installable()) {
@@ -68,7 +68,7 @@
         [attr.aria-disabled]="unavailable"
         (click)="install()"
       >
-        <app-icon name="download" /> Download yt-dlp
+        <kit-icon name="download" /> Download yt-dlp
       </button>
     }
     <button
@@ -82,7 +82,7 @@
     <!-- Always there, so that screen readers announce what comes into it. -->
     <span class="looking" role="status">
       @if (ytDlp.looking()) {
-        <app-icon class="spin" name="loader" /> Looking for yt-dlp…
+        <kit-icon class="spin" name="loader" /> Looking for yt-dlp…
       }
     </span>
   </div>
@@ -129,6 +129,6 @@
 <p class="links">
   <!-- No space before the icon: the link spaces it. -->
   <a target="_blank" rel="noopener noreferrer" [href]="page"
-    >yt-dlp on GitHub<app-icon name="external-link"
+    >yt-dlp on GitHub<kit-icon name="external-link"
   /></a>
 </p>

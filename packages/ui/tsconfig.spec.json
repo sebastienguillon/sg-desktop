@@ -1,0 +1,8 @@
+/* The kit's specs, with the code they test. The gallery's `ng test` runs them (Vitest). */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["vitest/globals"]
+  },
+  "include": ["src/**/*.ts"]
+}

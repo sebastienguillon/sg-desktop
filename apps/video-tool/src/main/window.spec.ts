@@ -55,18 +55,17 @@ vi.mock('electron', () => ({
   shell: { openExternal: electron.openExternal },
 }));
 
-/** The `--bg` token of the app sheet: in `:root`, and in its `prefers-color-scheme: dark` block. */
-function sheetBackground(): {
+/** The `--bg` token of the kit's sheet: its light and its dark value, in `light-dark()`. */
+function tokenBackground(): {
   readonly light: string | undefined;
   readonly dark: string | undefined;
 } {
-  const sheet = readFileSync(new URL('../renderer/styles.css', import.meta.url), 'utf8');
-  const darkBlock = sheet.indexOf('@media (prefers-color-scheme: dark)');
-  const bg = (css: string): string | undefined =>
-    /--bg:\s*([^;]+);/.exec(css)?.[1]?.trim().toLowerCase();
-  return darkBlock === -1
-    ? { light: bg(sheet), dark: undefined }
-    : { light: bg(sheet.slice(0, darkBlock)), dark: bg(sheet.slice(darkBlock)) };
+  const sheet = readFileSync(
+    new URL('../../../../packages/ui/src/tokens.css', import.meta.url),
+    'utf8',
+  );
+  const [, light, dark] = /--bg:\s*light-dark\(\s*([^,\s]+)\s*,\s*([^)\s]+)\s*\)/.exec(sheet) ?? [];
+  return { light: light?.toLowerCase(), dark: dark?.toLowerCase() };
 }
 
 describe('originOf', () => {
@@ -135,8 +134,8 @@ describe('createMainWindow', () => {
     expect(navigate('file:///home/seb/clip.mp4')).toBe(false);
   });
 
-  it("opens on the app sheet's --bg, in the light and in the dark scheme", () => {
-    const sheet = sheetBackground();
+  it("opens on the kit's --bg, in the light and in the dark scheme", () => {
+    const sheet = tokenBackground();
     expect(sheet.light).toMatch(/^#[0-9a-f]{6}$/);
     expect(sheet.dark).toMatch(/^#[0-9a-f]{6}$/);
     try {

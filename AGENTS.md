@@ -12,6 +12,7 @@ is specific to it.
 | `apps/video-tool` | Video Tool: quick ffmpeg treatments for a batch of videos (Angular, Electron)                 |
 | `apps/gallery`    | Shows every kit piece in both schemes and runs the kit's specs (Angular only, never released) |
 | `packages/ui`     | `@sg/ui`, the UI kit the apps share: renderer source with no build step (tokens so far)       |
+| `scripts/`        | Scripts of the repository itself: `design-tokens.ts` writes `DESIGN.md`'s colors and radii    |
 | `tests/`          | Checks of the repository itself                                                               |
 
 Each app is its former repository, moved as it was with its history: its `package.json`, scripts,
@@ -19,6 +20,8 @@ configuration, `PRODUCT.md`, `README.md` and `docs/` are in its folder.
 
 - Before editing under `apps/<name>` or `packages/<name>`, read that folder's `AGENTS.md` and its
   `README.md`.
+- `DESIGN.md` describes the look both apps share, and only the look: the rules that matter are in
+  this file and in the lint rules and tests.
 - Many files have the same path in both apps (`src/main/window.ts`, `angular.json`): check which app
   a path is in before editing it.
 - Once `packages/` holds the shared kit, never re-implement one of its pieces in an app: extend the
@@ -32,6 +35,8 @@ From the root:
   modules for Electron.
 - `pnpm format:check`: the root files and `packages/` (each app checks its own).
 - `pnpm test`: the repository checks, such as the files that must stay identical in both apps.
+- `pnpm design-tokens`: rewrites `DESIGN.md`'s colors and radii from `packages/ui/src/tokens.css`.
+  Run it after changing that sheet: `pnpm test` fails while they differ.
 
 From `apps/<name>`, in Git Bash: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`,
 and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<name>`:

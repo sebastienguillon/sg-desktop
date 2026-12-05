@@ -9,10 +9,15 @@
  * --bg is the window's color too, so that it does not flash on open: each app's window.spec.ts
  * checks its window constants against it.
  *
+ * The accent is hot pink, #ff0088, tuned per role: #ff0088 itself for the focus ring, a deeper pink
+ * of the same hue for fills and light-scheme text, a lighter one for dark-scheme text.
+ *
  * Contrast, checked by tests/tokens.spec.js: --text, --text-muted, --danger, --warning and
  * --success meet WCAG AA (4.5:1) on --bg, --surface and --chrome-bg, in both schemes. --accent as
- * text meets it on --bg and --surface only (4.43:1 on the light --chrome-bg): no accent-colored
- * text on a toolbar or rail. --text-faint is below AA: for icons and decoration only.
+ * text meets it on --bg and --surface only (4.48:1 on the light --chrome-bg): no accent-colored
+ * text on a toolbar or rail. --accent-text meets it on --accent-fill, and --focus-ring meets 3:1 on
+ * --bg, --surface, --chrome-bg and --field-bg. --text-faint is below AA: for icons and decoration
+ * only.
  */
 :root {
   color-scheme: light dark;
@@ -29,15 +34,16 @@
   --text: light-dark(#1b1c1f, #e8e9ed);
   --text-muted: light-dark(#63656e, #a0a2ab);
   --text-faint: light-dark(#9c9ea6, #6c6e77);
-  --accent: light-dark(#2a64e2, #5b8cff);
+  --accent: light-dark(#d2016f, #ff298c);
   /* Primary buttons, with --accent-text on them. */
-  --accent-fill: light-dark(#2a64e2, #3768e8);
+  --accent-fill: light-dark(#d2016f, #d2016f);
   --accent-text: light-dark(#ffffff, #ffffff);
   --accent-soft: light-dark(
     color-mix(in srgb, var(--accent) 10%, transparent),
     color-mix(in srgb, var(--accent) 14%, transparent)
   );
-  --focus-ring: light-dark(#2a64e2, #5b8cff);
+  /* Hot pink itself: a ring needs 3:1, which it meets on every background. */
+  --focus-ring: light-dark(#ff0088, #ff0088);
   --focus-halo: light-dark(
     color-mix(in srgb, var(--accent) 22%, transparent),
     color-mix(in srgb, var(--accent) 28%, transparent)

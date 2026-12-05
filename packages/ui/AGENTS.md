@@ -23,7 +23,8 @@ this file adds what is specific to the kit. `README.md` explains how an app uses
 - No type suffix: `splitter.ts` exports `Splitter`. Exported names do not repeat "Kit".
 - Colors only through tokens (`var(--…)`), and only tokens that exist: stylelint refuses the others,
   as in the apps. A new color token comes with its swatch in the gallery's colors demo, and
-  `tests/tokens.spec.js` checks the contrast pairs written in `tokens.css`.
+  `tests/tokens.spec.js` checks the contrast pairs written in `tokens.css`. After changing a token,
+  run `pnpm design-tokens` at the root: the root `DESIGN.md` holds a copy of the colors and radii.
 
 ## Adding a piece
 

@@ -1,7 +1,8 @@
 /* SG Tag's own tokens, after the kit's (packages/ui/src/tokens.css). */
 :root {
-  --chip-bg: light-dark(#e3eaff, #263457);
-  --chip-text: light-dark(#1f3f99, #c9d6ff);
+  /* A tag: tints of the kit's accent hue, at 8:1 or more in both schemes. */
+  --chip-bg: light-dark(#fce3ea, #502634);
+  --chip-text: light-dark(#830f45, #f9c8d6);
   --badge-bg: rgb(16 17 20 / 68%);
   --badge-text: #ffffff;
   /* A tile's name and details, over the bottom of its thumbnail in both themes. */

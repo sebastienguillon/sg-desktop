@@ -13,6 +13,7 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "design-tokens": "node scripts/design-tokens.ts",
     "test": "node --test \"tests/*.spec.js\""
   },
   "devDependencies": {

@@ -22,7 +22,7 @@ pnpm install   # every app, and the git hooks
 
 Then work from an app's folder: its `README.md` lists its requirements and scripts. The UI kit the
 apps share is in [`packages/ui`](packages/ui/README.md), and the [gallery](apps/gallery/README.md)
-shows its pieces.
+shows its pieces. [`DESIGN.md`](DESIGN.md) describes the look the apps share.
 
 A pull request that changes the checks themselves (lint, format, type and test configuration, check
 scripts, the git hooks, the workflows) or turns one off with a comment needs the owner's

@@ -19,7 +19,8 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "paths": {
-      "@shared/*": ["./src/shared/*"]
+      "@shared/*": ["./src/shared/*"],
+      "@sg/ui": ["../../packages/ui/src/index.ts"]
     }
   }
 }

@@ -1,0 +1,2 @@
+# Electron 44's Chromium: the only browser the apps' renderer and the shared kit run in.
+Chrome >= 152

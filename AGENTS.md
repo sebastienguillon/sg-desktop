@@ -6,12 +6,13 @@ is specific to it.
 
 ## Layout
 
-| Folder            | Holds                                                                                        |
-| ----------------- | -------------------------------------------------------------------------------------------- |
-| `apps/sg-tag`     | SG Tag: tags and retrieves local images and videos (Angular, Electron, a worker with SQLite) |
-| `apps/video-tool` | Video Tool: quick ffmpeg treatments for a batch of videos (Angular, Electron)                |
-| `packages/`       | Code shared by the apps (empty for now)                                                      |
-| `tests/`          | Checks of the repository itself                                                              |
+| Folder            | Holds                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| `apps/sg-tag`     | SG Tag: tags and retrieves local images and videos (Angular, Electron, a worker with SQLite)  |
+| `apps/video-tool` | Video Tool: quick ffmpeg treatments for a batch of videos (Angular, Electron)                 |
+| `apps/gallery`    | Shows every kit piece in both schemes and runs the kit's specs (Angular only, never released) |
+| `packages/ui`     | `@sg/ui`, the UI kit the apps share: renderer source with no build step (empty for now)       |
+| `tests/`          | Checks of the repository itself                                                               |
 
 Each app is its former repository, moved as it was with its history: its `package.json`, scripts,
 configuration, `PRODUCT.md`, `README.md` and `docs/` are in its folder.
@@ -33,7 +34,8 @@ From the root:
 - `pnpm test`: the repository checks, such as the files that must stay identical in both apps.
 
 From `apps/<name>`, in Git Bash: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`,
-and `pnpm package:dir` for an unpacked build.
+and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<name>`:
+`pnpm lint && pnpm typecheck`; the kit's specs run in the gallery's `pnpm test`.
 
 - Never run the two apps' Electron-side tests at the same time. When a test fails while the machine
   is busy, run that file alone before concluding anything.

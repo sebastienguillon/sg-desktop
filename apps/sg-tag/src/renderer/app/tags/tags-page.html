@@ -8,7 +8,7 @@
 <div class="page">
   <div class="list-pane">
     <div class="filters">
-      <div class="field">
+      <div class="input-group filter">
         <app-icon name="search" />
         <input
           #filterField
@@ -59,7 +59,7 @@
         <input
           #newTagField
           type="text"
-          class="text-field"
+          class="input"
           aria-label="Name of the new tag"
           placeholder="Name of the new tag"
           spellcheck="false"
@@ -71,7 +71,7 @@
           (keydown)="onNewNameKeydown($event)"
         />
         @if (createRefusal(); as refusal) {
-          <p id="new-tag-refusal" class="error" role="alert">{{ refusal.message }}</p>
+          <p id="new-tag-refusal" class="hint error-text" role="alert">{{ refusal.message }}</p>
           @if (refusal.owner; as owner) {
             <button type="button" class="button offer" (click)="editTag(owner.id)">
               Edit {{ owner.name }}

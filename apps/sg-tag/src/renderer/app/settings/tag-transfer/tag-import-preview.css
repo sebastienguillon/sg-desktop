@@ -101,9 +101,6 @@ summary {
 .filters {
   display: grid;
   gap: 4px;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
 .filters legend {
@@ -140,14 +137,6 @@ summary {
   align-items: center;
   gap: 8px;
   padding-left: 12px;
-}
-
-.error {
-  color: var(--danger);
-}
-
-.warning {
-  color: var(--warning);
 }
 
 .summary {

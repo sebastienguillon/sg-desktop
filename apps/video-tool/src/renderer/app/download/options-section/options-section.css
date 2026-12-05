@@ -1,10 +1,7 @@
 .field {
+  display: grid;
+  gap: 4px;
   margin-top: 12px;
-}
-
-.label {
-  display: block;
-  margin-bottom: 4px;
 }
 
 .select,

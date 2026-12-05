@@ -25,7 +25,7 @@
       <input
         #nameField
         type="text"
-        class="text-field"
+        class="input"
         spellcheck="false"
         autocomplete="off"
         [value]="nameText()"
@@ -42,7 +42,7 @@
       </label>
     }
     @if (refusals().name; as refusal) {
-      <p class="error" role="alert" [id]="nameRefusalId">{{ refusal.message }}</p>
+      <p class="hint error-text" role="alert" [id]="nameRefusalId">{{ refusal.message }}</p>
       @if (refusal.mergeFrom; as owner) {
         <button
           #offerFromName
@@ -65,7 +65,7 @@
       (add)="addParent($event)"
     />
     @if (refusals().parents; as refusal) {
-      <p class="error" role="alert">{{ refusal.message }}</p>
+      <p class="hint error-text" role="alert">{{ refusal.message }}</p>
     }
     @if (details.parents.length > 0) {
       <ul class="chips" aria-label="Parent tags">
@@ -101,7 +101,7 @@
       (add)="addChild($event)"
     />
     @if (refusals().children; as refusal) {
-      <p class="error" role="alert">{{ refusal.message }}</p>
+      <p class="hint error-text" role="alert">{{ refusal.message }}</p>
     }
     @if (details.children.length > 0) {
       <ul class="chips" aria-label="Child tags">
@@ -129,23 +129,22 @@
     }
 
     <h5>Aliases</h5>
-    <div class="field">
-      <input
-        #aliasField
-        type="text"
-        aria-label="Add an alias"
-        placeholder="Add an alias"
-        spellcheck="false"
-        autocomplete="off"
-        [value]="aliasText()"
-        [attr.aria-invalid]="refusals().aliases === null ? null : 'true'"
-        [attr.aria-describedby]="refusals().aliases === null ? null : aliasRefusalId"
-        (input)="onAliasInput($event)"
-        (keydown)="onAliasKeydown($event)"
-      />
-    </div>
+    <input
+      #aliasField
+      type="text"
+      class="input"
+      aria-label="Add an alias"
+      placeholder="Add an alias"
+      spellcheck="false"
+      autocomplete="off"
+      [value]="aliasText()"
+      [attr.aria-invalid]="refusals().aliases === null ? null : 'true'"
+      [attr.aria-describedby]="refusals().aliases === null ? null : aliasRefusalId"
+      (input)="onAliasInput($event)"
+      (keydown)="onAliasKeydown($event)"
+    />
     @if (refusals().aliases; as refusal) {
-      <p class="error" role="alert" [id]="aliasRefusalId">{{ refusal.message }}</p>
+      <p class="hint error-text" role="alert" [id]="aliasRefusalId">{{ refusal.message }}</p>
       @if (refusal.mergeFrom; as owner) {
         <button
           #offerFromAlias
@@ -239,7 +238,7 @@
           }
         </div>
         @if (confirmError(); as error) {
-          <p class="error" role="alert">{{ error }}</p>
+          <p class="hint error-text" role="alert">{{ error }}</p>
         }
       </div>
     }

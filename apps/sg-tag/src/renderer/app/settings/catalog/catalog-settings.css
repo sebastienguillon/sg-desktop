@@ -28,24 +28,17 @@ dd {
 }
 
 code {
-  font-family: var(--font-mono);
-  font-size: 12px;
   overflow-wrap: anywhere;
-  user-select: text;
 }
 
 .counts,
-.warning {
+.unreadable {
   margin-bottom: 8px;
 }
 
 .counts,
 .problems {
   color: var(--text-muted);
-}
-
-.warning {
-  color: var(--warning);
 }
 
 .problems {
@@ -60,7 +53,6 @@ code {
   margin-top: 16px;
 }
 
-.error {
+.failure {
   margin-top: 12px;
-  color: var(--danger);
 }

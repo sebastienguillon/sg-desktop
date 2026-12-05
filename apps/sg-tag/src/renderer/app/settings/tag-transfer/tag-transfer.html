@@ -87,9 +87,11 @@
   }
 </div>
 @if (nothingToExport) {
-  <p class="hint" [id]="hintId">Nothing to export yet: there is no tag and no favorite.</p>
+  <p class="hint export-hint" [id]="hintId">
+    Nothing to export yet: there is no tag and no favorite.
+  </p>
 } @else if (removing) {
-  <p class="hint" [id]="hintId">
+  <p class="hint export-hint" [id]="hintId">
     A library folder is being removed: export the tags once that is done.
   </p>
 }
@@ -148,7 +150,7 @@
     }
   </div>
 } @else if (exportState.step === 'error') {
-  <p class="error" role="alert">{{ exportState.message }}</p>
+  <p class="error-text" role="alert">{{ exportState.message }}</p>
 }
 
 @if (importState.step === 'preview' || importState.step === 'applying') {
@@ -257,14 +259,14 @@
     }
   </div>
 } @else if (importState.step === 'error') {
-  <div class="outcome error" role="alert">
+  <div class="outcome error-text" role="alert">
     <p>{{ importState.message }}</p>
     @if (importState.stopped) {
       <p>The tags added before the import stopped are kept: check again to import the rest.</p>
     }
   </div>
   @if (importState.source !== null) {
-    <div class="actions">
+    <div class="actions retry">
       <button
         type="button"
         class="button"

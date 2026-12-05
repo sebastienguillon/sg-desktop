@@ -574,7 +574,7 @@ describe('TagTransfer', () => {
     button('Export tags…')?.click();
     await render();
     const alert = host.querySelector('[role="alert"]');
-    expect(alert?.classList).toContain('error');
+    expect(alert?.classList).toContain('error-text');
     expect(text(alert)).toBe('The tags export could not be saved: the disk is full.');
   });
 

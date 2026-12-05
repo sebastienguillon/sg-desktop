@@ -1,6 +1,11 @@
 import type { Type } from '@angular/core';
 import { InjectionToken } from '@angular/core';
+import { ButtonsDemo } from './buttons-demo/buttons-demo';
 import { ColorsDemo } from './colors-demo/colors-demo';
+import { FieldsDemo } from './fields-demo/fields-demo';
+import { ProgressDemo } from './progress-demo/progress-demo';
+import { TextDemo } from './text-demo/text-demo';
+import { ToolbarDemo } from './toolbar-demo/toolbar-demo';
 
 /** A piece of the kit, as the gallery shows it. */
 export interface Piece {
@@ -19,6 +24,12 @@ export interface Piece {
 export const PIECES: readonly Piece[] = [
   // packages/ui/src/tokens.css
   { name: 'Colors', exports: [], demo: ColorsDemo },
+  // packages/ui/src/base.css
+  { name: 'Text', exports: [], demo: TextDemo },
+  { name: 'Buttons', exports: [], demo: ButtonsDemo },
+  { name: 'Fields', exports: [], demo: FieldsDemo },
+  { name: 'Toolbar and banner', exports: [], demo: ToolbarDemo },
+  { name: 'Progress', exports: [], demo: ProgressDemo },
 ];
 
 /** The pieces the gallery shows: all of them, except in specs that show their own. */

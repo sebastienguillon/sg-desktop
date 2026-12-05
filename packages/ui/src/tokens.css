@@ -15,9 +15,9 @@
  * Contrast, checked by tests/tokens.spec.js: --text, --text-muted, --danger, --warning and
  * --success meet WCAG AA (4.5:1) on --bg, --surface and --chrome-bg, in both schemes. --accent as
  * text meets it on --bg and --surface only (4.48:1 on the light --chrome-bg): no accent-colored
- * text on a toolbar or rail. --accent-text meets it on --accent-fill, and --focus-ring meets 3:1 on
- * --bg, --surface, --chrome-bg and --field-bg. --text-faint is below AA: for icons and decoration
- * only.
+ * text on a toolbar or rail. --accent-text meets it on --accent-fill and --accent-fill-hover, and
+ * --focus-ring meets 3:1 on --bg, --surface, --chrome-bg and --field-bg. --text-faint is below AA:
+ * for icons and decoration only.
  */
 :root {
   color-scheme: light dark;
@@ -37,6 +37,8 @@
   --accent: light-dark(#d2016f, #ff298c);
   /* Primary buttons, with --accent-text on them. */
   --accent-fill: light-dark(#d2016f, #d2016f);
+  /* A primary button under the pointer: --accent-fill with 12% black. */
+  --accent-fill-hover: light-dark(#b90162, #b90162);
   --accent-text: light-dark(#ffffff, #ffffff);
   --accent-soft: light-dark(
     color-mix(in srgb, var(--accent) 10%, transparent),

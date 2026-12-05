@@ -52,18 +52,8 @@ dd code {
   min-width: 0;
 }
 
-.hint {
-  margin: 0;
-}
-
 .links a {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.links a:hover {
-  text-decoration: underline;
 }

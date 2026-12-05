@@ -1,0 +1,36 @@
+/* The layout every demo shares: rows of samples, each with a caption. Never a kit class name. */
+:host {
+  display: grid;
+  gap: 16px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.caption {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.sample {
+  display: grid;
+  gap: 4px;
+  width: 260px;
+}
+
+.wide {
+  width: 260px;
+}
+
+/* A character standing in for an icon until the kit has one: transforms need a box. */
+.glyph {
+  display: inline-block;
+  line-height: 1;
+}

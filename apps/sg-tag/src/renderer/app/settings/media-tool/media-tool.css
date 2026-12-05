@@ -10,8 +10,8 @@
   gap: 4px 12px;
 }
 
-.version,
-code {
+/* As the kit's code is. */
+.version {
   font-family: var(--font-mono);
   font-size: 12px;
   user-select: text;

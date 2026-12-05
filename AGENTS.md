@@ -68,6 +68,9 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
 - Colors only through tokens (`var(--…)`): the kit's, in `packages/ui/src/tokens.css`, then an app's
   own in its app sheet. No `::ng-deep`, no `!important`. Component CSS starts
   with `:host { display: … }` (some Video Tool sheets do not yet).
+- Controls, toolbars and status text take the kit's classes, from `packages/ui/src/base.css`
+  (`.button`, `.input`, `.hint`, `.error-text`…), never a copy in a component; a component places
+  them but does not restyle them. An error under a field is `class="hint error-text"`.
 - Every `<button>` has a `type`. Icon-only buttons carry `aria-label` and `title`.
 - A busy or blocked control stays focusable: `[attr.aria-disabled]` plus an early return in its
   handler. `[disabled]` is only for actions that do not apply.

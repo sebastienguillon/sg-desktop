@@ -1,0 +1,388 @@
+/*
+ * The kit's base and controls, global in every app: its `angular.json` lists this sheet after
+ * tokens.css and before the app's own sheet. A component uses these classes on its elements and
+ * never restyles them in its own CSS: a variant it needs is added here. The gallery shows each one.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* A desktop window: it never scrolls as a whole, its panes do. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 var(--font);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* Underlined as well as colored: a link never relies on color alone. */
+a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  user-select: text;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * The top of every view: its name, then its actions. On macOS it doubles as the title bar, and
+ * `--titlebar-inset` leaves room for the traffic lights when the app draws them over it.
+ */
+.toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: var(--toolbar-height);
+  padding: 0 12px 0 calc(16px + var(--titlebar-inset));
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome-bg);
+  -webkit-app-region: drag;
+}
+
+.toolbar h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}
+
+/* A warning across the view, under its toolbar: something is missing for the view to work. */
+.banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--warning-bg);
+  color: var(--text);
+}
+
+.banner app-icon {
+  font-size: 16px;
+  color: var(--warning);
+}
+
+.banner p {
+  margin: 0;
+}
+
+.banner code {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--hover);
+}
+
+.button.primary {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--accent-text);
+}
+
+.button.primary:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--accent-fill-hover);
+}
+
+.button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.button.compact {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.button:disabled {
+  opacity: 0.5;
+}
+
+/* Unavailable, but still focusable: the focus stays, and the reason it is unavailable is read. */
+.button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 16px;
+  text-decoration: none;
+  -webkit-app-region: no-drag;
+}
+
+.icon-button.small {
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+}
+
+.icon-button:hover:not(:disabled),
+.icon-button.active {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.icon-button:disabled {
+  opacity: 0.5;
+}
+
+/*
+ * A field draws its box; in an input group, the group draws it and the field inside is bare. Its
+ * text keeps the body's size wherever it is, as a native field's does.
+ */
+.input,
+.select,
+.input-group {
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-s);
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  -webkit-app-region: no-drag;
+}
+
+.input {
+  min-width: 0;
+  padding: 0 8px;
+  user-select: text;
+}
+
+.input::placeholder,
+.input-group input::placeholder {
+  color: var(--text-muted);
+}
+
+.select {
+  padding: 0 4px;
+}
+
+/* A text field with an icon or icon buttons inside it. Its icons are muted, its text is not. */
+.input-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px;
+  color: var(--text-muted);
+}
+
+/* Larger, for the search of a view: room for icon buttons at its end. */
+.input-group.large {
+  gap: 4px;
+  height: 32px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--radius-m);
+}
+
+.input-group input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+
+/* An input group offers its own buttons, such as one that clears it. */
+.input-group input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/*
+ * The ring is on the field's edge, with a halo around it. An input group shows it while its text
+ * field has the focus; a button in the group shows its own.
+ */
+.input:focus-visible,
+.select:focus-visible,
+.input-group:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 3px var(--focus-halo);
+}
+
+.input[aria-invalid='true'],
+.input-group:has(input[aria-invalid='true']) {
+  border-color: var(--danger);
+}
+
+/* A radio button or checkbox, its label, and an optional description under the label. */
+.choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 3px 0;
+}
+
+.choice input {
+  margin: 0;
+  accent-color: var(--accent-fill);
+  translate: 0 2px;
+}
+
+.choice .description {
+  margin: 0;
+  grid-column: 2;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Text about a field or a section, often under it. Its place is the container's to set. */
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* May quote what was typed, which can be one long word. */
+.error-text {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.warning-text {
+  color: var(--warning);
+}
+
+/* A bar filled to `--value` (0 to 1); without one it slides, for a step that has not reported yet. */
+.progress {
+  position: relative;
+  overflow: hidden;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--tile-bg);
+}
+
+.progress::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--value, 0) * 100%);
+  border-radius: inherit;
+  background: var(--accent-fill);
+  transition: width 0.25s linear;
+}
+
+.progress.indeterminate::after {
+  width: 30%;
+  animation: slide 1.4s ease-in-out infinite;
+}
+
+.spin {
+  animation: spin 1.2s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes slide {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 340% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .progress.indeterminate::after {
+    animation: none;
+  }
+
+  .progress::after {
+    transition: none;
+  }
+
+  .progress.indeterminate::after {
+    width: 100%;
+    opacity: 0.35;
+  }
+}

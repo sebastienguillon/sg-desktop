@@ -1,9 +1,9 @@
 <header class="toolbar">
   <app-search-bar class="search" (leave)="focusGrid()" />
-  <div class="controls">
+  <div class="toolbar-actions">
     <label class="sort">
       <span class="visually-hidden">Sort by</span>
-      <select [value]="sort().field" (change)="setSortField($event)">
+      <select class="select" [value]="sort().field" (change)="setSortField($event)">
         <option value="modified">Date modified</option>
         <option value="name">Name</option>
         <option value="size">Size</option>
@@ -107,7 +107,7 @@
             <app-icon name="plus" /> Add folder…
           </button>
           @if (addError(); as error) {
-            <p class="error">{{ error }}</p>
+            <p class="error-text">{{ error }}</p>
           }
         </div>
       }

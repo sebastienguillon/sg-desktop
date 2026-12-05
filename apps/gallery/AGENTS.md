@@ -17,6 +17,8 @@ the gallery. `README.md` explains how to run it.
 | `src/app/pieces.ts`     | Every kit piece the gallery shows: its name, its exports and its demo    |
 | `src/app/app.ts`        | The page: one section per piece, a light pane beside a dark one          |
 | `src/app/<piece>-demo/` | A piece's demo component: each of its variants and states, with fixtures |
+| `src/app/demo.css`      | The layout the demos share: rows and captions, with no kit class name    |
+| `src/styles.css`        | The page's own sheet: unlike an app window, the gallery page scrolls     |
 
 ## Rules
 

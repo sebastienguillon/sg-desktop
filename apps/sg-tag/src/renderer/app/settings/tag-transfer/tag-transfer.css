@@ -28,10 +28,7 @@ dd {
 }
 
 code {
-  font-family: var(--font-mono);
-  font-size: 12px;
   overflow-wrap: anywhere;
-  user-select: text;
 }
 
 .counts {
@@ -44,10 +41,8 @@ code {
   gap: 8px;
 }
 
-.hint {
+.export-hint {
   margin-top: 8px;
-  color: var(--text-muted);
-  font-size: 12px;
 }
 
 [role='status'],
@@ -75,26 +70,6 @@ code {
   gap: 6px;
 }
 
-.error + .actions {
+.retry {
   margin-top: 8px;
-}
-
-.error {
-  color: var(--danger);
-}
-
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }

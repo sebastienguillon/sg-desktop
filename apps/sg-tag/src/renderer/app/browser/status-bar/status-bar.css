@@ -21,31 +21,11 @@
 }
 
 .activity,
-.warning {
+.notice {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   max-width: 40vw;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.warning {
-  color: var(--warning);
-}
-
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }

@@ -10,8 +10,14 @@ this file adds what is specific to the kit. `README.md` explains how an app uses
 - `src/index.ts` is the public API. An app imports `@sg/ui`, never a file inside it.
 - A piece is a component, a directive, a pipe or a function, in its own folder
   (`src/<piece>/<piece>.ts`, with `.html`, `.css` and `.spec.ts` as it needs). Global CSS lives in
-  sheets that an app lists first in its `angular.json` `styles`: the design tokens are in
-  `src/tokens.css`, each color as `light-dark(<light>, <dark>)`.
+  sheets that an app lists first in its `angular.json` `styles`, in this order: the design tokens
+  in `src/tokens.css`, each color as `light-dark(<light>, <dark>)`; then the base and the controls
+  in `src/base.css` (`.button`, `.icon-button`, `.input`, `.input-group`, `.select`, `.choice`,
+  `.hint`, `.error-text`, `.warning-text`, `.toolbar`, `.banner`, `.progress`, `.spin`,
+  `.visually-hidden`, links and the focus ring).
+- An app uses these classes as they are and never restyles them in a component's CSS: a variant
+  an app needs is added to `src/base.css`, with its demo. The container places a control or a hint
+  (gap, margin, width): the kit's classes have no outer margin.
 - Runs in the renderer only: no Node, no Electron, nothing from an app (`@shared/*` included). A
   piece takes what it needs through inputs, outputs or an injection token the app provides.
 - The only place that may use `@angular/cdk` and `@angular/aria`.

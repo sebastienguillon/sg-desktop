@@ -63,14 +63,14 @@
     <span class="faint">{{ current.pendingThumbnails | number }} thumbnails to render</span>
   }
   @if (current.offlineRoots > 0) {
-    <span class="warning">
+    <span class="notice warning-text">
       <app-icon name="hard-drive" />
       {{ current.offlineRoots }} folder{{ current.offlineRoots === 1 ? '' : 's' }} offline
     </span>
   }
 }
 @if (transferNotice(); as notice) {
-  <a class="warning" routerLink="/settings">
+  <a class="notice warning-text" routerLink="/settings">
     <app-icon name="alert" />
     @switch (notice) {
       @case ('export-failed') {

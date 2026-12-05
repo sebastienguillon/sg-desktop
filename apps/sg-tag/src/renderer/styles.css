@@ -1,4 +1,9 @@
-/* SG Tag's own tokens, after the kit's (packages/ui/src/tokens.css). */
+/*
+ * SG Tag's own global styles. The tokens, the base and the controls are the kit's, in
+ * packages/ui/src/tokens.css and base.css, which angular.json lists before this sheet.
+ */
+
+/* SG Tag's own tokens. */
 :root {
   /* A tag: tints of the kit's accent hue, at 8:1 or more in both schemes. */
   --chip-bg: light-dark(#fce3ea, #502634);
@@ -20,110 +25,4 @@
  */
 :root[data-platform='darwin'] {
   --titlebar-inset: calc(68px / var(--zoom, 1));
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html,
-body {
-  height: 100%;
-  margin: 0;
-}
-
-body {
-  overflow: hidden;
-  background: var(--bg);
-  color: var(--text);
-  font: 13px/1.4 var(--font);
-  -webkit-font-smoothing: antialiased;
-  user-select: none;
-}
-
-a {
-  color: var(--accent);
-}
-
-:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-
-.button:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--hover);
-}
-
-.button.primary {
-  border-color: var(--accent-fill);
-  background: var(--accent-fill);
-  color: var(--accent-text);
-}
-
-.button.primary:hover:not(:disabled, [aria-disabled='true']) {
-  background: color-mix(in srgb, var(--accent-fill) 88%, black);
-}
-
-.button.danger {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
-.button:disabled {
-  opacity: 0.5;
-}
-
-/* Busy or unavailable, but still focusable: the focus stays where it was. */
-.button[aria-disabled='true'] {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.icon-button {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 16px;
-  -webkit-app-region: no-drag;
-}
-
-.icon-button:hover:not(:disabled),
-.icon-button.active {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.icon-button:disabled {
-  opacity: 0.5;
 }

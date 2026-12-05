@@ -11,7 +11,7 @@ is specific to it.
 | `apps/sg-tag`     | SG Tag: tags and retrieves local images and videos (Angular, Electron, a worker with SQLite)  |
 | `apps/video-tool` | Video Tool: quick ffmpeg treatments for a batch of videos (Angular, Electron)                 |
 | `apps/gallery`    | Shows every kit piece in both schemes and runs the kit's specs (Angular only, never released) |
-| `packages/ui`     | `@sg/ui`, the UI kit the apps share: renderer source with no build step (empty for now)       |
+| `packages/ui`     | `@sg/ui`, the UI kit the apps share: renderer source with no build step (tokens so far)       |
 | `tests/`          | Checks of the repository itself                                                               |
 
 Each app is its former repository, moved as it was with its history: its `package.json`, scripts,
@@ -60,7 +60,8 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
 
 ## Interface
 
-- Colors only through tokens (`var(--…)`). No `::ng-deep`, no `!important`. Component CSS starts
+- Colors only through tokens (`var(--…)`): the kit's, in `packages/ui/src/tokens.css`, then an app's
+  own in its app sheet. No `::ng-deep`, no `!important`. Component CSS starts
   with `:host { display: … }` (some Video Tool sheets do not yet).
 - Every `<button>` has a `type`. Icon-only buttons carry `aria-label` and `title`.
 - A busy or blocked control stays focusable: `[attr.aria-disabled]` plus an early return in its

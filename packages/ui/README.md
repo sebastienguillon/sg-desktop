@@ -1,8 +1,8 @@
 # UI kit
 
 `@sg/ui`: the look and the interface pieces that SG Tag and Video Tool share, so that the two apps,
-and the apps after them, stay alike. It is empty for now: pieces move here from the apps one at a
-time.
+and the apps after them, stay alike. So far it holds the design tokens, `src/tokens.css`; the other
+pieces move here from the apps one at a time.
 
 The kit is TypeScript and CSS source with no build step. An app lists it as a devDependency,
 `"@sg/ui": "workspace:*"`, maps `@sg/ui` in its `tsconfig.base.json`, and compiles the pieces it

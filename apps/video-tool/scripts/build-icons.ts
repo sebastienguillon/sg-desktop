@@ -5,15 +5,15 @@
  * `pnpm icons`.
  *
  * The icon is a frame of film between two columns of perforations, the author's SG logo on it: in
- * the logo's lime on the olive black of SG Tag, the author's other app. No text, since font
+ * hot pink, the kit's accent, on the near-black of the apps' dark window. No text, since font
  * rendering varies. Under 48 px, versions snapped to the pixel grid replace the scaled-down drawing.
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
-/** The SG logo's lime, on SG Tag's olive black. The logo on the frame takes the ground's color. */
-const GROUND = '#131510';
-const FILM = '#a8c70b';
+/** Hot pink on the kit's dark window color. The logo on the frame takes the ground's color. */
+const GROUND = '#141518';
+const FILM = '#ff0088';
 
 /** Two decimals: enough for a 1024 px drawing, and keeps the SVG files readable. */
 const n = (value: number): number => Math.round(value * 100) / 100;

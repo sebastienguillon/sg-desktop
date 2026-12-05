@@ -1,7 +1,8 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { ipcErrorMessage } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { AddResult, AudioTrack } from '@shared/model';
-import { DESKTOP, ipcErrorMessage } from './desktop';
+import { DESKTOP } from './desktop';
 import type { Notice } from './notice';
 import { describeAdd, NoticeBoard } from './notice';
 import { SettingsStore } from './settings-store';

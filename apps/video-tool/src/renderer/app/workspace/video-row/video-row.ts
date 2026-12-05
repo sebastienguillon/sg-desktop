@@ -1,10 +1,10 @@
 import { Component, computed, inject, input, linkedSignal, LOCALE_ID, output } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { Icon, revealLabel } from '@sg/ui';
 import { thumbnailUrl } from '@shared/desktop-api';
 import type { QueueItem } from '@shared/model';
 import { PROCESSABLE_STATES } from '@shared/model';
 import { videoIssue } from '@shared/recipe';
-import { DESKTOP, revealLabel } from '../../core/desktop';
+import { DESKTOP } from '../../core/desktop';
 import { ItemsStore } from '../../core/items-store';
 import { SettingsStore } from '../../core/settings-store';
 import { describeVideo } from '../../ui/format/media';

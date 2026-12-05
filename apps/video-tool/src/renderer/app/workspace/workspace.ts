@@ -1,5 +1,5 @@
 import { afterRenderEffect, Component, computed, DOCUMENT, inject, viewChild } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { focusLost, Icon } from '@sg/ui';
 import { FileDrop } from '../core/file-drop';
 import { ItemsStore } from '../core/items-store';
 import { DropZone } from './drop-zone/drop-zone';
@@ -45,8 +45,7 @@ export class Workspace {
     let wasEmpty: boolean | null = null;
     afterRenderEffect(() => {
       const empty = this.empty();
-      const active = this.document.activeElement;
-      if (wasEmpty === false && empty && (active === null || active === this.document.body)) {
+      if (wasEmpty === false && empty && focusLost(this.document)) {
         this.dropZone()?.focus();
       }
       wasEmpty = empty;

@@ -1,0 +1,9 @@
+<p class="caption">Bytes, then as shown: decimal units, in the app's locale</p>
+<dl class="pairs">
+  @for (bytes of samples; track bytes) {
+    <dt>
+      <code>{{ bytes }}</code>
+    </dt>
+    <dd>{{ bytes | kitFileSize }}</dd>
+  }
+</dl>

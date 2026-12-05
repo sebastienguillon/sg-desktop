@@ -301,7 +301,7 @@
           <dd>{{ file.codec }}</dd>
         }
         <dt>Size</dt>
-        <dd>{{ file.size | fileSize }}</dd>
+        <dd>{{ file.size | kitFileSize }}</dd>
         <dt>Modified</dt>
         <dd>{{ file.mtimeMs | date: 'medium' }}</dd>
         @if (file.birthtimeMs !== null) {

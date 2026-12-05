@@ -2,7 +2,10 @@ import type { Type } from '@angular/core';
 import { InjectionToken } from '@angular/core';
 import { ButtonsDemo } from './buttons-demo/buttons-demo';
 import { ColorsDemo } from './colors-demo/colors-demo';
+import { DesktopDemo } from './desktop-demo/desktop-demo';
 import { FieldsDemo } from './fields-demo/fields-demo';
+import { FileSizeDemo } from './file-size-demo/file-size-demo';
+import { FocusDemo } from './focus-demo/focus-demo';
 import { IconsDemo } from './icons-demo/icons-demo';
 import { ProgressDemo } from './progress-demo/progress-demo';
 import { TextDemo } from './text-demo/text-demo';
@@ -33,6 +36,16 @@ export const PIECES: readonly Piece[] = [
   { name: 'Progress', exports: [], demo: ProgressDemo },
   // packages/ui/src/icon
   { name: 'Icons', exports: ['Icon', 'IconSprite', 'ICON_NAMES'], demo: IconsDemo },
+  // packages/ui/src/focus
+  { name: 'Focus', exports: ['focusAfterRender', 'focusLost', 'keepFocusIn'], demo: FocusDemo },
+  // packages/ui/src/file-size
+  { name: 'File sizes', exports: ['formatFileSize', 'FileSizePipe'], demo: FileSizeDemo },
+  // packages/ui/src/desktop
+  {
+    name: 'Desktop bridge',
+    exports: ['createDesktopToken', 'ipcErrorMessage', 'revealLabel'],
+    demo: DesktopDemo,
+  },
 ];
 
 /** The pieces the gallery shows: all of them, except in specs that show their own. */

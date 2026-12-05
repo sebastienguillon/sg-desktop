@@ -4,7 +4,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  DOCUMENT,
   ElementRef,
   inject,
   Injector,
@@ -13,16 +12,22 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Icon } from '@sg/ui';
+import {
+  FileSizePipe,
+  focusAfterRender,
+  Icon,
+  ipcErrorMessage,
+  keepFocusIn,
+  revealLabel,
+} from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { FileCopy, FileDetails, Tag, TagRef, TagUsage } from '@shared/model';
 import { describeTagNameProblem, tagTerm } from '@shared/tag-names';
-import { DESKTOP, ipcErrorMessage } from '../../core/desktop';
+import { DESKTOP } from '../../core/desktop';
 import { LibraryStore } from '../../core/library-store';
 import { TagsStore } from '../../core/tags-store';
 import { WorkerClient } from '../../core/worker-client';
 import { DurationPipe } from '../../ui/format/duration-pipe';
-import { FileSizePipe } from '../../ui/format/file-size-pipe';
 import { quote } from '../../ui/format/quote';
 import { Classification } from '../classification/classification';
 import { holdsFreeText } from '../query-terms';
@@ -31,11 +36,6 @@ import { TagInput } from '../tag-input/tag-input';
 import { VideoPreview } from '../video-preview/video-preview';
 
 const log = createLogger('details');
-
-const REVEAL_LABELS: Readonly<Record<string, string>> = {
-  darwin: 'Show in Finder',
-  win32: 'Show in Explorer',
-};
 
 const TRASH_NAMES: Readonly<Record<string, string>> = {
   win32: 'Recycle Bin',
@@ -81,7 +81,6 @@ export class DetailsPanel {
   private readonly tagsStore = inject(TagsStore);
   private readonly platform = inject(DESKTOP).platform;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
 
   private readonly tagInput = viewChild(TagInput);
@@ -96,7 +95,7 @@ export class DetailsPanel {
   private readonly revision = signal(0);
   private readonly catalogRevision = signal(0);
 
-  protected readonly revealLabel = REVEAL_LABELS[this.platform] ?? 'Show in folder';
+  protected readonly revealLabel = revealLabel(this.platform);
   protected readonly trashName = TRASH_NAMES[this.platform] ?? 'Trash';
   /** Ties the trash confirmation to its question. */
   protected readonly trashQuestionId = `trash-question-${nextId++}`;
@@ -515,12 +514,7 @@ export class DetailsPanel {
     this.confirmingTrash.set(id);
     this.trashOpener = opener;
     // Cancel is the safe default for a destructive action.
-    afterNextRender(
-      () => {
-        this.cancelTrashButton()?.nativeElement.focus();
-      },
-      { injector: this.injector },
-    );
+    focusAfterRender(this.injector, () => this.cancelTrashButton()?.nativeElement);
   }
 
   /** Cancel or Escape: nothing moves, and the focus goes back where it was. */
@@ -552,8 +546,10 @@ export class DetailsPanel {
       }
       if (this.singleId() === selected) {
         this.confirmingTrash.set(null);
-        // The confirmation goes, and the moved file's row or the whole section may go with it.
-        this.keepFocusIn(this.host.nativeElement);
+        // The confirmation goes, and the moved file's row or the whole section may go with it: the
+        // panel takes the focus, unless the user put it elsewhere, such as on a tile or in the
+        // search field, where the grid shortcuts must keep working.
+        keepFocusIn(this.host.nativeElement, this.host.nativeElement);
       }
     } catch (error) {
       if (this.singleId() === selected) {
@@ -561,28 +557,14 @@ export class DetailsPanel {
         // Moving disabled the button that had the focus, and Cancel until the move is over.
         afterNextRender(
           () => {
-            this.keepFocusIn(this.cancelTrashButton()?.nativeElement ?? this.host.nativeElement);
+            const host = this.host.nativeElement;
+            keepFocusIn(host, this.cancelTrashButton()?.nativeElement ?? host);
           },
           { injector: this.injector },
         );
       }
     } finally {
       this.trashing.set(false);
-    }
-  }
-
-  /**
-   * Gives the focus to `target`, unless the user put it elsewhere in the meantime, such as on a
-   * tile or in the search field: the grid shortcuts must keep working there.
-   */
-  private keepFocusIn(target: HTMLElement): void {
-    const active = this.document.activeElement;
-    if (
-      active === null ||
-      active === this.document.body ||
-      this.host.nativeElement.contains(active)
-    ) {
-      target.focus();
     }
   }
 

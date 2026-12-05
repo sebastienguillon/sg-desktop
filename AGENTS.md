@@ -84,7 +84,9 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
   `role="alert"`.
 - Destructive actions confirm inline in a `role="alertdialog"` block: Cancel is focused first,
   Escape cancels, and focus returns to the trigger. No modal dialog for a confirmation.
-- Focus is never left on `<body>` after an action removes the focused element.
+- Focus is never left on `<body>` after an action removes the focused element. The kit's helpers
+  place it: `focusAfterRender` once the view shows the change, `keepFocusIn` only if the user has
+  not moved it elsewhere meanwhile, and `focusLost` tells whether it fell back to the page.
 - Tooltips are the native `title` attribute. Truncated text repeats its full value in `title`.
 - Shortcuts are matched on the character typed, so they follow the keyboard layout. Digits are also
   matched by key code (`Digit0`–`Digit9`, `Numpad0`–`Numpad9`), because AZERTY types digits only
@@ -101,17 +103,19 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
 - The single ellipsis character `…` ends labels that open a dialog, and in-progress text. Failures
   start with "Cannot".
 - Platform nouns are resolved at run time (Finder, Explorer, Trash, Recycle Bin); "Show in folder"
-  is the fallback label.
+  is the fallback label. The kit's `revealLabel(platform)` names the action that shows a file.
 
 ## Electron
 
 - `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`. The renderer is served from
   `app://bundle/`, never `file://`, with the CSP set by the protocol handler. Navigation away from
   the app's own origin is blocked.
-- One typed bridge interface in `src/shared/desktop-api.ts`, exposed as one global. Every IPC entry
-  point checks the sender frame's origin with `originOf()`, rejects an untrusted sender with an
-  error, and validates each argument at run time. Most of SG Tag's handlers still answer an
-  untrusted sender with `null`; new handlers reject.
+- One typed bridge interface in `src/shared/desktop-api.ts`, exposed as one global, which the
+  renderer injects as `DESKTOP`, made with the kit's `createDesktopToken`; the kit's
+  `ipcErrorMessage` drops the channel name Electron puts before its errors. Every IPC entry point
+  checks the sender frame's origin with `originOf()`, rejects an untrusted sender with an error, and
+  validates each argument at run time. Most of SG Tag's handlers still answer an untrusted sender
+  with `null`; new handlers reject.
 - Custom-protocol URLs carry an id, never a path; a handler serves only files the app already lists.
 - `window.open` is always denied; a URL opens in the browser only if it is in the exact-URL
   allowlist. Every permission request is denied.

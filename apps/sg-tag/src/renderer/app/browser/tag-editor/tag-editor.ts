@@ -5,7 +5,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  DOCUMENT,
   ElementRef,
   inject,
   Injector,
@@ -18,11 +17,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { focusAfterRender, Icon, ipcErrorMessage, keepFocusIn } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { TagDetails, TagEditError, TagEditResult, TagRef } from '@shared/model';
 import { describeTagNameProblem, normalizeTagName, tagKey, tagTerm } from '@shared/tag-names';
-import { ipcErrorMessage } from '../../core/desktop';
 import { TagsStore } from '../../core/tags-store';
 import { WorkerClient } from '../../core/worker-client';
 import { TagInput } from '../tag-input/tag-input';
@@ -84,7 +82,6 @@ export class TagEditor {
   private readonly tags = inject(TagsStore);
   private readonly locale = inject(LOCALE_ID);
   private readonly injector = inject(Injector);
-  private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** The tag edited. The editor sets it when that tag is merged into another: it follows it. */
@@ -299,7 +296,7 @@ export class TagEditor {
       write: () => {
         const close = this.goneCloseButton();
         if (close) {
-          this.keepFocusIn(close.nativeElement);
+          keepFocusIn(this.host.nativeElement, close.nativeElement);
         }
       },
     });
@@ -444,12 +441,7 @@ export class TagEditor {
     this.mergeOpener = opener;
     this.pickingMerge.update((picking) => !picking);
     if (this.pickingMerge()) {
-      afterNextRender(
-        () => {
-          this.mergePicker()?.focus();
-        },
-        { injector: this.injector },
-      );
+      focusAfterRender(this.injector, () => this.mergePicker());
     }
   }
 
@@ -480,12 +472,7 @@ export class TagEditor {
     this.confirmation.set(confirmation);
     this.confirmOpener = opener;
     // Cancel is the safe default for a change that cannot be undone.
-    afterNextRender(
-      () => {
-        this.cancelButton()?.nativeElement.focus();
-      },
-      { injector: this.injector },
-    );
+    focusAfterRender(this.injector, () => this.cancelButton()?.nativeElement);
   }
 
   /** Cancel or Escape: nothing changes, and the focus goes back where it was. */
@@ -569,7 +556,8 @@ export class TagEditor {
     // Making the change disabled the button that had the focus, and Cancel until the answer came.
     afterNextRender(
       () => {
-        this.keepFocusIn(this.cancelButton()?.nativeElement ?? this.host.nativeElement);
+        const host = this.host.nativeElement;
+        keepFocusIn(host, this.cancelButton()?.nativeElement ?? host);
       },
       { injector: this.injector },
     );
@@ -643,20 +631,5 @@ export class TagEditor {
       [tag.id, 'is this tag'],
       ...others.map((other): [number, string] => [other.id, reason]),
     ]);
-  }
-
-  /**
-   * Gives the focus to `target`, unless the user put it elsewhere in the meantime: only when it was
-   * in the editor, or went with what had it.
-   */
-  private keepFocusIn(target: HTMLElement): void {
-    const active = this.document.activeElement;
-    if (
-      active === null ||
-      active === this.document.body ||
-      this.host.nativeElement.contains(active)
-    ) {
-      target.focus();
-    }
   }
 }

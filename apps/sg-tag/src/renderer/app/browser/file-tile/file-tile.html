@@ -37,7 +37,7 @@
   <span class="info" aria-hidden="true">
     <span class="name">{{ current.name }}</span>
     <span class="meta">
-      {{ current.size | fileSize }}
+      {{ current.size | kitFileSize }}
       @if (current.width !== null && current.height !== null) {
         · {{ current.width }}×{{ current.height }}
       }

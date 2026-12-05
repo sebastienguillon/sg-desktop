@@ -1,0 +1,18 @@
+<p class="caption">Show in folder, on each platform</p>
+<dl class="pairs">
+  @for (entry of labels; track entry.platform) {
+    <dt>
+      <code>{{ entry.platform }}</code>
+    </dt>
+    <dd>{{ entry.label }}</dd>
+  }
+</dl>
+<p class="caption">An error thrown in the main process, then its message</p>
+<dl class="pairs stacked">
+  <dt>
+    <code>{{ ipcError }}</code>
+  </dt>
+  <dd>{{ ipcMessage }}</dd>
+</dl>
+<p class="caption">An app's desktop token, injected outside its Electron shell</p>
+<p class="hint error-text">{{ missing }}</p>

@@ -1,0 +1,40 @@
+<div #section>
+  <p class="caption">
+    Remove gives the focus to the next item, or to Add once none is left; Add, to the new item
+  </p>
+  <ul class="items">
+    @for (item of items(); track item) {
+      <li class="item">
+        <span>{{ item }}</span>
+        <button
+          #removeButton
+          type="button"
+          class="icon-button small"
+          title="Remove"
+          [attr.aria-label]="`Remove ${item}`"
+          (click)="remove($index)"
+        >
+          <kit-icon name="x" />
+        </button>
+      </li>
+    } @empty {
+      <li class="hint">No items.</li>
+    }
+  </ul>
+  <div class="row">
+    <button #addButton type="button" class="button" (click)="add()">
+      <kit-icon name="plus" /> Add
+    </button>
+    <button
+      type="button"
+      class="button"
+      [attr.aria-disabled]="clearing() ? 'true' : null"
+      (click)="clearLater()"
+    >
+      Clear in 2 s
+    </button>
+  </div>
+  <p class="hint note">
+    Once cleared, Add takes the focus, unless it was moved out of this demo in the meantime.
+  </p>
+</div>

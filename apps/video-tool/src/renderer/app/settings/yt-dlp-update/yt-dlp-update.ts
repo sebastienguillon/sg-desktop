@@ -10,7 +10,7 @@ import {
   input,
   viewChild,
 } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { focusLost, Icon } from '@sg/ui';
 import type { YtDlpInfo } from '@shared/model';
 import { IMPERSONATE_TARGETS } from '@shared/model';
 import { DESKTOP } from '../../core/desktop';
@@ -118,8 +118,7 @@ export class YtDlpUpdate {
     // it, unless it went somewhere else meanwhile.
     afterNextRender(
       () => {
-        const active = this.document.activeElement;
-        if (active === null || active === this.document.body) {
+        if (focusLost(this.document)) {
           this.focus();
         }
       },

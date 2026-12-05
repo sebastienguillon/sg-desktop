@@ -28,3 +28,24 @@
 .wide {
   width: 260px;
 }
+
+/* A value, then what the piece makes of it, one pair per line. */
+.pairs {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.pairs dd {
+  margin: 0;
+}
+
+/* The value above what the piece makes of it, for values too long to share a line. */
+.stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stacked code {
+  overflow-wrap: anywhere;
+}

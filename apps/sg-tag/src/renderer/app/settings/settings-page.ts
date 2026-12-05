@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon } from '@sg/ui';
+import { focusAfterRender, focusLost, Icon } from '@sg/ui';
 import type { LibraryRoot, TagExportResult } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { WorkerClient } from '../core/worker-client';
@@ -96,17 +96,13 @@ export class SettingsPage {
   protected confirmRemove(root: LibraryRoot): void {
     this.confirming.set(root.id);
     // Cancel is the safe default for a destructive action.
-    this.afterRender(() => {
-      this.cancelRemoveButton()?.nativeElement.focus();
-    });
+    focusAfterRender(this.injector, () => this.cancelRemoveButton()?.nativeElement);
   }
 
   /** Cancel or Escape: nothing is removed, and the focus goes back to the remove button. */
   protected cancelRemove(root: LibraryRoot): void {
     this.confirming.set(null);
-    this.afterRender(() => {
-      this.document.getElementById(this.removeButtonId(root))?.focus();
-    });
+    focusAfterRender(this.injector, () => this.document.getElementById(this.removeButtonId(root)));
   }
 
   protected onConfirmEscape(event: Event, root: LibraryRoot): void {
@@ -125,12 +121,14 @@ export class SettingsPage {
     if (!this.destroyRef.destroyed && exported.step === 'done' && this.confirming() === root.id) {
       this.exportedBeforeRemoval.set(exported.result);
       // Export tags… went away with the warning it answered: Cancel takes the focus it had.
-      this.afterRender(() => {
-        const active = this.document.activeElement;
-        if (active === null || active === this.document.body) {
-          this.cancelRemoveButton()?.nativeElement.focus();
-        }
-      });
+      afterNextRender(
+        () => {
+          if (focusLost(this.document)) {
+            this.cancelRemoveButton()?.nativeElement.focus();
+          }
+        },
+        { injector: this.injector },
+      );
     }
   }
 
@@ -148,10 +146,6 @@ export class SettingsPage {
 
   protected removeButtonId(root: LibraryRoot): string {
     return `remove-root-${root.id}`;
-  }
-
-  private afterRender(callback: () => void): void {
-    afterNextRender(callback, { injector: this.injector });
   }
 
   private async run(action: () => Promise<unknown>): Promise<void> {

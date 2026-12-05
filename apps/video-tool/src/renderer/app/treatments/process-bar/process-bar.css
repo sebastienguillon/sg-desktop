@@ -22,13 +22,3 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-
-.reason,
-.error-text {
-  margin: 0;
-  font-size: 12px;
-}
-
-.reason {
-  color: var(--text-muted);
-}

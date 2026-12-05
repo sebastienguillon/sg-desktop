@@ -112,6 +112,9 @@ components:
     typography: '{typography.label}'
     padding: '0 8px'
     height: '24px'
+  button-large:
+    rounded: '{rounded.m}'
+    height: '32px'
   icon-button:
     textColor: '{colors.text-muted-light}'
     rounded: '{rounded.s}'
@@ -126,6 +129,9 @@ components:
     rounded: '{rounded.s}'
     padding: '0 8px'
     height: '28px'
+  input-large:
+    rounded: '{rounded.m}'
+    height: '32px'
   toolbar:
     backgroundColor: '{colors.chrome-bg-light}'
     textColor: '{colors.text-light}'
@@ -277,6 +283,8 @@ rings, never by movement or ornament.
 - **Primary:** deep hot pink fill and edge, white label; hover darkens the fill by 12%.
 - **Danger:** outlined: danger-colored edge and label on the panel background.
 - **Compact:** 24px high, 8px padding, 12px label.
+- **Large:** 32px high, 8px corners, a semibold label: the main action of a view, beside its large
+  field.
 - **Disabled:** half opacity.
 
 ### Icon Buttons
@@ -289,9 +297,15 @@ rings, never by movement or ornament.
 - **Style:** 28px high, field background, a 1px control edge, 6px corners, 8px side padding.
 - **Focus:** the 2px hot pink ring on the edge, with a 3px focus halo around it.
 - **Error:** the edge turns danger. **Choices:** radio buttons and checkboxes take the accent fill.
+- **Large:** the main field of a view, such as its search or the link to download, is 32px high
+  with 8px corners, as is the action beside it.
+- **Code:** a field for code typed as it is, such as a file name template, takes the 12px
+  monospace. **Compact:** 24px high, in a dense list.
+- **Drop target:** while something is dragged over a field, its edge is a dashed accent line, on
+  the pink wash with the focus halo.
 - **Input group:** an icon or icon buttons inside the field's box, in muted ink. It shows the ring
-  while its text field has the focus; a button inside shows its own. A view's search is the large
-  group: 32px high, 8px corners.
+  while its text field has the focus; a button inside shows its own. A view's search is a large
+  input group.
 - **Hint:** 12px muted text under a field or a section. An error or a warning under a field is a
   hint in danger or warning color.
 
@@ -329,7 +343,8 @@ rings, never by movement or ornament.
 ### Do:
 
 - **Do** take every color from a token, the kit's or an app's own, so both schemes follow.
-- **Do** keep controls at 28px, or 24px for compact ones; only a view's search field is 32px.
+- **Do** keep controls at 28px, or 24px for compact ones; only a view's main field and its action
+  are 32px.
 - **Do** underline links, and let a container space the hints and errors it holds.
 - **Do** show focus with the hot pink ring, and selection with the accent.
 

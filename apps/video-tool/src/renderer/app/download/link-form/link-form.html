@@ -5,11 +5,12 @@
       #field
       id="download-link"
       type="text"
-      class="input"
+      class="input large url"
       inputmode="url"
       spellcheck="false"
       autocomplete="off"
       placeholder="Paste a link to a video or a playlist"
+      [class.drop-target]="dropping()"
       [attr.aria-invalid]="invalid()"
       [attr.aria-describedby]="error() === null ? null : 'download-link-error'"
       [value]="draft()"
@@ -17,7 +18,7 @@
     />
     <button
       type="submit"
-      class="button primary"
+      class="button primary large"
       [attr.aria-disabled]="blocker() !== null || adding() ? 'true' : null"
       [attr.aria-describedby]="blocker() === null ? null : 'download-reason'"
     >

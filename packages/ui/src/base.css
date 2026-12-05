@@ -161,6 +161,13 @@ fieldset {
   font-size: 12px;
 }
 
+/* The main action of a view, beside its large field. */
+.button.large {
+  height: 32px;
+  border-radius: var(--radius-m);
+  font-weight: 600;
+}
+
 .button:disabled {
   opacity: 0.5;
 }
@@ -236,6 +243,16 @@ fieldset {
   padding: 0 4px;
 }
 
+/* Code typed as it is, such as a file name template or a list of languages. */
+.input.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.input.compact {
+  height: 24px;
+}
+
 /* A text field with an icon or icon buttons inside it. Its icons are muted, its text is not. */
 .input-group {
   display: flex;
@@ -246,12 +263,17 @@ fieldset {
   color: var(--text-muted);
 }
 
-/* Larger, for the search of a view: room for icon buttons at its end. */
+/* The main field of a view, such as its search or the link to download: taller and rounder. */
+.input.large,
+.input-group.large {
+  height: 32px;
+  border-radius: var(--radius-m);
+}
+
+/* Room for icon buttons at its end. */
 .input-group.large {
   gap: 4px;
-  height: 32px;
   padding: 0 4px 0 10px;
-  border-radius: var(--radius-m);
 }
 
 .input-group input {
@@ -287,6 +309,13 @@ fieldset {
 .input[aria-invalid='true'],
 .input-group:has(input[aria-invalid='true']) {
   border-color: var(--danger);
+}
+
+/* A field something is dragged over, which a drop would fill. */
+.input.drop-target {
+  border: 1px dashed var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--focus-halo);
 }
 
 /* A radio button or checkbox, its label, and an optional description under the label. */

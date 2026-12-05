@@ -204,7 +204,7 @@
                 </div>
                 <button
                   type="button"
-                  class="icon-button"
+                  class="icon-button small"
                   [title]="revealLabel"
                   [attr.aria-label]="`${revealLabel}: ${copy.path}`"
                   [disabled]="copy.offline"
@@ -216,7 +216,7 @@
                   <button
                     #copyTrash
                     type="button"
-                    class="icon-button"
+                    class="icon-button small"
                     [title]="staying(copy.id) === 0 ? othersOfflineTitle() : `Move to ${trashName}`"
                     [attr.aria-label]="`Move ${copy.path} to ${trashName}`"
                     [disabled]="copy.offline || staying(copy.id) === 0 || trashing()"

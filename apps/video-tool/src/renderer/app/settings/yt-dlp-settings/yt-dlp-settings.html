@@ -57,7 +57,7 @@
   </dl>
   <app-yt-dlp-update [info]="found" [installable]="installable()" />
 } @else {
-  <p class="warning-text">
+  <p class="warning-text notice">
     <app-icon name="alert" /> Not found. Video Tool needs yt-dlp to download videos.
   </p>
   <div class="actions">
@@ -114,7 +114,7 @@
   </p>
   @if (installation.step === 'installing') {
     <div
-      class="progress"
+      class="progress meter"
       role="progressbar"
       aria-label="Download of yt-dlp"
       aria-valuemin="0"

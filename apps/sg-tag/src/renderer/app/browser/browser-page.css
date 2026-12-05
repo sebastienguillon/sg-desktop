@@ -70,7 +70,8 @@
   margin: 0;
 }
 
-.empty .button {
+/* The way out of an empty state, a step below its text. */
+.action {
   margin-top: 12px;
 }
 

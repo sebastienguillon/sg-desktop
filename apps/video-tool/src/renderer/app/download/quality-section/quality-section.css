@@ -1,4 +1,5 @@
-.select {
+/* Directly in the section, as wide as the fields under it. */
+.quality {
   width: 100%;
 }
 

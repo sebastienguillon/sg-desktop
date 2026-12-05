@@ -5,7 +5,7 @@
       <!-- The space keeps the version and the path apart in the text, as flex gaps are not read. -->
       <code>{{ ffmpeg.version }}</code>&ngsp;
       @if (!ffmpeg.supported) {
-        <span class="warning-text">
+        <span class="warning-text notice">
           Too old: ffmpeg {{ environment.minVersion }} or later is needed.
         </span>
       }
@@ -40,7 +40,7 @@
     <app-ffmpeg-update [tools]="ffmpeg" />
   }
 } @else {
-  <p class="warning-text">
+  <p class="warning-text notice">
     <app-icon name="alert" /> Not found. Video Tool needs ffmpeg to process videos.
   </p>
   <p class="hint">

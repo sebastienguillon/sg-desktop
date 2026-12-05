@@ -8,7 +8,7 @@ p {
 }
 
 .looking,
-.warning-text {
+.notice {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -66,7 +66,7 @@ dd code {
 }
 
 /* The command to install what is missing, on a line of its own in its description. */
-.hint.command {
+.command {
   flex-basis: 100%;
 }
 
@@ -85,7 +85,7 @@ dd code {
   font-variant-numeric: tabular-nums;
 }
 
-.progress {
+.meter {
   max-width: 360px;
 }
 

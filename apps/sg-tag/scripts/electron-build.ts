@@ -20,6 +20,7 @@ export function electronBuilds({ dev }: { readonly dev: boolean }): BuildOptions
     target: 'node24',
     outdir: 'dist/electron',
     external,
+    minify: !dev,
     sourcemap: dev ? 'inline' : 'linked',
     legalComments: 'none',
     logLevel: 'warning',

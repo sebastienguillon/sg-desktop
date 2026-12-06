@@ -34,9 +34,10 @@ and `PRODUCT.md` describes the product.
 
 ## Only in SG Tag
 
-- The worker and its native modules: `better-sqlite3`, `sharp` and `@parcel/watcher`. The
-  postinstall rebuilds them for Electron, and the Electron-side tests run on Electron's own Node
-  (`scripts/electron-node.ts`), so the addons are tested as they ship.
+- The worker and its native modules: `better-sqlite3`, `sharp` and `@parcel/watcher`. They ship
+  N-API prebuilt binaries (no rebuild on `pnpm install`), and the Electron-side tests run on
+  Electron's own Node (`scripts/electron-node.ts`), so the addons are tested under the same runtime
+  as they ship.
 - `@angular/cdk/scrolling`, for the virtual grid in `browser/file-grid/file-grid.ts` and
   `tags/tags-page.ts`: the only CDK use in either app.
 - The classification catalog (experimental) reads the media-understanding skill's output: its

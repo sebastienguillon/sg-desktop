@@ -215,4 +215,71 @@ describe('SettingsStore', () => {
     store.setTrimValidity('trimEnd', true);
     expect(store.trimInputInvalid()).toBe(false);
   });
+
+  it('applies settings that arrive after the load timeout without overwriting edited sections', async () => {
+    TestBed.resetTestingModule();
+    desktop = new FakeDesktop();
+    const pending = Promise.withResolvers<Settings>();
+    desktop.respond('getSettings', () => pending.promise);
+    TestBed.configureTestingModule({ providers: [{ provide: DESKTOP, useValue: desktop }] });
+    store = TestBed.inject(SettingsStore);
+
+    const loading = store.load();
+    vi.advanceTimersByTime(2_000);
+    await loading;
+    expect(store.tool()).toBe('treatments');
+
+    // User edits the tool before the slow load settles.
+    await store.setTool('download');
+
+    pending.resolve({ ...stored, tool: 'treatments' });
+    await settle();
+
+    // Edited section keeps the user's choice; the rest takes the late stored settings.
+    expect(store.tool()).toBe('download');
+    expect(store.recipe()).toEqual(stored.recipe);
+    expect(store.output()).toEqual(stored.output);
+    expect(store.download()).toEqual(stored.download);
+    expect(store.layout()).toEqual(stored.layout);
+    vi.advanceTimersByTime(1_000);
+    expect(desktop.callsTo('updateSettings')).toEqual([[{ tool: 'download' }]]);
+  });
+
+  it('retries a failed flush on the next flush instead of marking it saved', async () => {
+    let fail = true;
+    desktop.respond('updateSettings', (patch) => {
+      if (fail) {
+        return Promise.reject(new Error('Disk full'));
+      }
+      desktop.settings = { ...desktop.settings, ...patch };
+      return Promise.resolve(desktop.settings);
+    });
+
+    store.updateRecipe({ precision: 'fast' });
+    await store.flush();
+    expect(savedRecipes()).toEqual([{ ...stored.recipe, precision: 'fast' }]);
+
+    fail = false;
+    await store.flush();
+    expect(savedRecipes()).toHaveLength(2);
+
+    // Once confirmed saved, a further flush sends nothing.
+    await store.flush();
+    expect(savedRecipes()).toHaveLength(2);
+  });
+
+  it('does not send the same waiting change twice while a flush is in flight', async () => {
+    const save = Promise.withResolvers<Settings>();
+    desktop.respond('updateSettings', () => save.promise);
+
+    store.updateRecipe({ loop: true });
+    const first = store.flush();
+    const second = store.flush();
+    expect(savedRecipes()).toHaveLength(1);
+
+    save.resolve(stored);
+    await Promise.all([first, second]);
+    await store.flush();
+    expect(savedRecipes()).toHaveLength(1);
+  });
 });

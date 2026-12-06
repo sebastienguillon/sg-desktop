@@ -127,8 +127,8 @@ jobs:
           cache: true
           require-lockfile: true
           install: false
-      # This app and what it depends on only: SG Tag's native rebuild stays out of Video Tool's jobs.
-      - run: pnpm install --frozen-lockfile --filter "${APP}..."
+      # No build scripts: format, lint and typecheck never run Electron or native binaries.
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter "${APP}..."
         env:
           APP: ${{ matrix.app }}
       - run: pnpm format:check
@@ -150,7 +150,7 @@ jobs:
           cache: true
           require-lockfile: true
           install: false
-      - run: pnpm install --frozen-lockfile --filter "./packages/*"
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter "./packages/*"
       - run: pnpm --filter "./packages/*" run lint
       - run: pnpm --filter "./packages/*" run typecheck
 
@@ -164,6 +164,12 @@ jobs:
       matrix:
         app: ${{ fromJSON(needs.scope.outputs.apps) }}
         os: [ubuntu-latest, macos-latest, windows-latest]
+        # The gallery is browser-only (Angular + jsdom, no Electron or native addons): Linux covers it.
+        exclude:
+          - app: gallery
+            os: macos-latest
+          - app: gallery
+            os: windows-latest
     runs-on: ${{ matrix.os }}
     # Installing ffmpeg with Homebrew alone can take several minutes.
     timeout-minutes: 30

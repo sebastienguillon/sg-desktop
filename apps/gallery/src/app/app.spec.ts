@@ -39,6 +39,26 @@ describe('App', () => {
     ]);
   });
 
+  it('renders every real piece in both schemes', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect([...host.querySelectorAll('h2')].map((heading) => heading.textContent)).toEqual(
+      PIECES.map((piece) => piece.name),
+    );
+    const sections = [...host.querySelectorAll('section')];
+    expect(sections).toHaveLength(PIECES.length);
+    for (const section of sections) {
+      const panes = [...section.querySelectorAll('.scheme')];
+      expect(panes.map((pane) => pane.className)).toEqual(['scheme light', 'scheme dark']);
+      for (const pane of panes) {
+        // Each pane holds its scheme label plus the instantiated demo component.
+        expect(pane.children.length).toBeGreaterThan(1);
+      }
+    }
+  });
+
   it('says when the kit has no pieces', async () => {
     const host = await render([]);
 

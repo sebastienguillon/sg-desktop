@@ -1,10 +1,14 @@
-/* Over the border of the pane it resizes: wide enough to grab, a line when grabbed or focused. */
+/*
+ * Over the left border of the panel it resizes, which the panel draws: wide enough to grab, and
+ * mostly over the panel, to leave the scrollbar of the pane before it alone. A line on the border
+ * when hovered, grabbed or focused.
+ */
 :host {
   position: relative;
   z-index: 1;
   flex: none;
   width: 7px;
-  margin: 0 -4px 0 -3px;
+  margin: 0 -5px 0 -2px;
   cursor: col-resize;
   touch-action: none;
 }
@@ -12,7 +16,7 @@
 :host::after {
   content: '';
   position: absolute;
-  inset: 0 2px;
+  inset: 0 3px 0 1px;
   border-radius: 2px;
   transition: background-color 0.15s;
 }
@@ -21,6 +25,11 @@
 :host(.dragging)::after,
 :host(:focus-visible)::after {
   background: var(--accent);
+}
+
+/* No flash when the pointer merely crosses it. */
+:host(:hover)::after {
+  transition-delay: 0.15s;
 }
 
 :host(:focus-visible) {

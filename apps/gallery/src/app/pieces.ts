@@ -8,6 +8,7 @@ import { FileSizeDemo } from './file-size-demo/file-size-demo';
 import { FocusDemo } from './focus-demo/focus-demo';
 import { IconsDemo } from './icons-demo/icons-demo';
 import { ProgressDemo } from './progress-demo/progress-demo';
+import { SplitterDemo } from './splitter-demo/splitter-demo';
 import { TextDemo } from './text-demo/text-demo';
 import { ToolbarDemo } from './toolbar-demo/toolbar-demo';
 
@@ -36,6 +37,8 @@ export const PIECES: readonly Piece[] = [
   { name: 'Progress', exports: [], demo: ProgressDemo },
   // packages/ui/src/icon
   { name: 'Icons', exports: ['Icon', 'IconSprite', 'ICON_NAMES'], demo: IconsDemo },
+  // packages/ui/src/splitter
+  { name: 'Splitter', exports: ['Splitter'], demo: SplitterDemo },
   // packages/ui/src/focus
   { name: 'Focus', exports: ['focusAfterRender', 'focusLost', 'keepFocusIn'], demo: FocusDemo },
   // packages/ui/src/file-size

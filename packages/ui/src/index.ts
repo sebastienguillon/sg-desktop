@@ -7,3 +7,4 @@ export type { Focusable } from './focus/focus';
 export { ICON_NAMES, Icon } from './icon/icon';
 export type { IconName } from './icon/icon';
 export { IconSprite } from './icon/icon-sprite';
+export { Splitter } from './splitter/splitter';

@@ -18,7 +18,7 @@ export class PreferencesStore {
   readonly sidebarWidth = signal(DEFAULT_SETTINGS.sidebarWidth);
 
   constructor() {
-    // Persist changes, debounced (the size slider and sidebar splitter fire continuously).
+    // Persist changes, debounced (the thumbnail size slider fires continuously).
     effect((onCleanup) => {
       const patch = {
         tileSize: this.tileSize(),

@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import type { IndexStatus } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { LibraryStore } from '../core/library-store';
+import { PreferencesStore } from '../core/preferences-store';
 import { WorkerClient } from '../core/worker-client';
 import { FakeWorkerClient, fakeDesktop, settle } from '../testing/fake-worker-client';
 import { BrowserPage } from './browser-page';
@@ -21,6 +22,8 @@ const status: IndexStatus = {
 describe('BrowserPage', () => {
   let fixture: ComponentFixture<BrowserPage>;
   let host: HTMLElement;
+  /** jsdom lays nothing out: gives the body observed the width a window would. */
+  let resizeBody: (width: number) => void;
 
   const render = async (): Promise<void> => {
     await settle();
@@ -34,6 +37,27 @@ describe('BrowserPage', () => {
   };
 
   beforeEach(async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly callback: ResizeObserverCallback;
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+        }
+        observe(): void {
+          resizeBody = (width) => {
+            this.callback(
+              [{ contentRect: { width } } as ResizeObserverEntry],
+              this as unknown as ResizeObserver,
+            );
+          };
+          resizeBody(1200);
+        }
+        disconnect(): void {
+          // Nothing to stop.
+        }
+      },
+    );
     const worker = new FakeWorkerClient();
     // A library without folders: nothing else to wait for.
     worker.respond('search', () => ({ ids: new Int32Array(0), elapsedMs: 0 }));
@@ -51,6 +75,47 @@ describe('BrowserPage', () => {
     fixture = TestBed.createComponent(BrowserPage);
     host = fixture.nativeElement as HTMLElement;
     await render();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const sidebar = (): HTMLElement => host.querySelector('aside.sidebar') as HTMLElement;
+  const splitter = (): HTMLElement => host.querySelector('kit-splitter') as HTMLElement;
+  const pressOnSplitter = async (key: string): Promise<void> => {
+    splitter().dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
+    await render();
+  };
+
+  it('shows the details panel at the width kept, with a handle before it', async () => {
+    TestBed.inject(PreferencesStore).sidebarWidth.set(420);
+    await render();
+    expect(sidebar().style.width).toBe('420px');
+    expect(splitter().nextElementSibling).toBe(sidebar());
+    expect(splitter().getAttribute('aria-label')).toBe('Resize the details panel');
+    expect(splitter().getAttribute('aria-controls')).toBe('details-sidebar');
+    expect(splitter().getAttribute('aria-valuenow')).toBe('420');
+  });
+
+  it('resizes the details panel from its handle, and keeps the width', async () => {
+    await pressOnSplitter('ArrowLeft');
+    expect(sidebar().style.width).toBe('316px');
+    expect(TestBed.inject(PreferencesStore).sidebarWidth()).toBe(316);
+    await pressOnSplitter('Home');
+    expect(sidebar().style.width).toBe('240px');
+  });
+
+  it('leaves the grid its share of a narrow window', async () => {
+    TestBed.inject(PreferencesStore).sidebarWidth.set(600);
+    resizeBody(800);
+    await render();
+    expect(sidebar().style.width).toBe('480px');
+    expect(splitter().getAttribute('aria-valuemax')).toBe('480');
+    await pressOnSplitter('End');
+    expect(sidebar().style.width).toBe('480px');
   });
 
   it('links to the tags page from the toolbar, next to Settings', () => {

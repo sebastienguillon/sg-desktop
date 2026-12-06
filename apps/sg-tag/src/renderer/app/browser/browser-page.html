@@ -85,7 +85,7 @@
   </div>
 </header>
 
-<div class="body">
+<div #body class="body">
   <main class="content">
     @switch (emptyState()) {
       @case (null) {
@@ -160,18 +160,17 @@
     }
   </main>
   @if (sidebarOpen()) {
-    <app-resize-handle
-      aria-label="Resize details panel"
+    <kit-splitter
+      label="Resize the details panel"
       aria-controls="details-sidebar"
-      [panel]="sidebar"
-      [min]="sidebarRange.min"
-      [max]="sidebarRange.max"
-      [step]="sidebarRange.step"
-      [defaultSize]="defaultSidebarWidth"
-      [(size)]="sidebarWidth"
+      [value]="sidebarWidth()"
+      [min]="minSidebarWidth"
+      [max]="maxSidebarWidth()"
+      [defaultValue]="defaultSidebarWidth"
+      (resized)="onSidebarResized($event)"
+      (committed)="onSidebarCommitted($event)"
     />
     <aside
-      #sidebar
       id="details-sidebar"
       class="sidebar"
       aria-label="Details"

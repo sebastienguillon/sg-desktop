@@ -117,4 +117,29 @@ describe('Splitter', () => {
     host.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(committed).toEqual([340]);
   });
+
+  it('does not emit duplicate widths while clamped at a bound', () => {
+    pointer('pointerdown', 800);
+    pointer('pointermove', 100);
+    pointer('pointermove', 50);
+    pointer('pointermove', 0);
+    expect(resized).toEqual([640]);
+    pointer('pointerup', 0);
+  });
+
+  it('ends the drag and restores the cursor on lostpointercapture', () => {
+    pointer('pointerdown', 800);
+    pointer('pointermove', 740);
+    expect(document.documentElement.style.cursor).toBe('col-resize');
+    host.dispatchEvent(new Event('lostpointercapture'));
+    expect(committed).toEqual([400]);
+    expect(document.documentElement.style.cursor).toBe('');
+  });
+
+  it('restores the cursor if destroyed during a drag', () => {
+    pointer('pointerdown', 800);
+    expect(document.documentElement.style.cursor).toBe('col-resize');
+    fixture.destroy();
+    expect(document.documentElement.style.cursor).toBe('');
+  });
 });

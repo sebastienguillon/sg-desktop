@@ -27,8 +27,8 @@
   background: var(--accent);
 }
 
-/* No flash when the pointer merely crosses it. */
-:host(:hover)::after {
+/* No flash when the pointer merely crosses it; immediate once grabbed or focused. */
+:host(:hover:not(.dragging, :focus-visible))::after {
   transition-delay: 0.15s;
 }
 

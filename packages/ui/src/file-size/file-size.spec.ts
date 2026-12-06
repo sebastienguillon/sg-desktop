@@ -16,6 +16,19 @@ describe('formatFileSize', () => {
   it('follows the locale', () => {
     expect(formatFileSize(1_500, 'fr-FR')).toBe('1,5 kB');
   });
+
+  it('promotes to the next unit when rounding reaches 1,000', () => {
+    expect(formatFileSize(999_499, 'en-US')).toBe('999 kB');
+    expect(formatFileSize(999_500, 'en-US')).toBe('1 MB');
+    expect(formatFileSize(999_999, 'en-US')).toBe('1 MB');
+    expect(formatFileSize(999_999_999, 'en-US')).toBe('1 GB');
+  });
+
+  it('scales negative sizes and normalizes negative zero', () => {
+    expect(formatFileSize(-0, 'en-US')).toBe('0 B');
+    expect(formatFileSize(-1_500, 'en-US')).toBe('-1.5 kB');
+    expect(formatFileSize(-12_340_000, 'en-US')).toBe('-12.3 MB');
+  });
 });
 
 @Component({

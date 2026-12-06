@@ -26,11 +26,13 @@ const { values } = parseArgs({
   args: process.argv.slice(2),
   options: {
     'data-dir': { type: 'string' },
+    'resources-dir': { type: 'string' },
     'app-version': { type: 'string' },
   },
   strict: false,
 });
 const dataDir = values['data-dir'];
+const resourcesDir = values['resources-dir'];
 const appVersion = values['app-version'];
 if (typeof dataDir !== 'string') {
   throw new Error('The catalogue worker requires --data-dir');
@@ -38,6 +40,7 @@ if (typeof dataDir !== 'string') {
 
 const library = openLibrary({
   dataDir,
+  resourcesDir: typeof resourcesDir === 'string' ? resourcesDir : null,
   appVersion: typeof appVersion === 'string' ? appVersion : '?',
   // Electron's `fetch` goes through the proxy of the system and trusts what the system trusts.
   fetch: (url, init) => net.fetch(url, init),

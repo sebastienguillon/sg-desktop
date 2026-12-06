@@ -45,12 +45,14 @@ describe('probe', () => {
   const signal = new AbortController().signal;
 
   it('says so when ffprobe is not on the computer', async () => {
+    await expect(probe('film.mkv', signal, null)).rejects.toThrow(ProbeUnavailableError);
     await expect(probe('film.mkv', signal, 'no-such-ffprobe-anywhere')).rejects.toThrow(
       ProbeUnavailableError,
     );
   });
 
   it('does not open a disc image', async () => {
+    expect(await probe('Film.ISO', signal, null)).toEqual(NO_MEDIA_INFO);
     expect(await probe('Film.ISO', signal, 'no-such-ffprobe-anywhere')).toEqual(NO_MEDIA_INFO);
   });
 });

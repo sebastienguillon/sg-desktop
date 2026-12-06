@@ -14,6 +14,7 @@ import type { Content, FileOnDisk, FileRecord, FilesRepository } from '../librar
 import { commonTail, toAbsolute } from '../library/paths';
 import type { RootRecord, RootsRepository } from '../library/roots-repository';
 import { renderFrame } from '../probe/frame';
+import { locateMediaTools } from '../probe/media-tools';
 import type { MediaInfo } from '../probe/probe';
 import { probe } from '../probe/probe';
 import { isDirectory, listVideoFiles, volumeOf } from './inventory';
@@ -57,6 +58,16 @@ export const DISK: Disk = {
     }
   },
 };
+
+/** The real disk, looking for ffmpeg and ffprobe under `resourcesDir` first when given. */
+export function diskFor(resourcesDir: string | null): Disk {
+  return {
+    ...DISK,
+    probe: (filePath, signal) => probe(filePath, signal, locateMediaTools(resourcesDir).ffprobe),
+    frame: (filePath, durationMs) =>
+      renderFrame(filePath, durationMs, locateMediaTools(resourcesDir).ffmpeg),
+  };
+}
 
 export interface ScanContext {
   readonly files: FilesRepository;

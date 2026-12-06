@@ -9,8 +9,8 @@ scripts and data.
 - `name` `video-db`, `productName` `VideoDB`, `appId` `com.sebastienguillon.videodb`. The bridge is
   `window.videoDb` (defined in `src/shared/product.ts`).
 - Environment variables start with `VIDEO_DB_`: `VIDEO_DB_USER_DATA` (another data folder),
-  `VIDEO_DB_DEV_PORT` (the `pnpm dev` port, 4320 by default) and `VIDEO_DB_DEV_SERVER_URL` (set by
-  `scripts/dev.ts`).
+  `VIDEO_DB_DEV_PORT` (the `pnpm dev` port, 4320 by default), `VIDEO_DB_FFMPEG_DIR` (the ffmpeg and
+  ffprobe folder to try first) and `VIDEO_DB_DEV_SERVER_URL` (set by `scripts/dev.ts`).
 - The data folder holds `catalogue.db`, `backups/`, `posters/`, `frames/` and `lookup-key`
   (encrypted by the OS). `pnpm start` and a packaged build open the real catalog in
   `%APPDATA%\VideoDB`: set `VIDEO_DB_USER_DATA` to a new, empty folder first.
@@ -41,8 +41,7 @@ scripts and data.
 - Origin: the shell was copied from SG Tag (`410fecf34`) with `originOf` from Video Tool
   (`3e17c95f2`); product literals live in `src/shared/product.ts`, and file signatures match SG Tag's
   content fingerprint.
-- Security catch-up pending: the worker resolves `ffmpeg` and `ffprobe` by bare name on `PATH` when
-  `resources/bin` lacks them; `app://` and `poster://` lack `appFile()` host/decoding guards and a
+- Security catch-up pending: `app://` and `poster://` lack `appFile()` host/decoding guards and a
   host allowlist; `scripts/dev.ts` does not strip `ELECTRON_RUN_AS_NODE`; second instance does not
   reopen a destroyed window; catalog export does not refuse a target inside the data folder;
   external links allow origin-wide TMDb and IMDb URLs; `window.spec.ts` lacks `createMainWindow`

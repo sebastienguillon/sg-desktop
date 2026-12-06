@@ -19,6 +19,8 @@ export const ENV = {
   devServerUrl: 'VIDEO_DB_DEV_SERVER_URL',
   /** Separate profile (database, window state), e.g. for development or tests. */
   userData: 'VIDEO_DB_USER_DATA',
+  /** Folder whose ffmpeg and ffprobe are tried before bundled or PATH binaries. */
+  ffmpegDir: 'VIDEO_DB_FFMPEG_DIR',
 } as const;
 
 /** Name of the utility process that owns the catalogue, as the OS lists it. */

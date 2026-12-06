@@ -191,10 +191,11 @@ listed, with Look up on the Films or the Series page.
 
 ## Develop
 
-Requires Node.js 24 and pnpm 12.
+Requires Node.js 24 and pnpm 12. Install dependencies once from the repository root, then run the
+commands below from `apps/video-db/`:
 
 ```sh
-pnpm install     # also builds the SQLite addon for Electron and installs the git hooks
+pnpm install     # from the repository root: installs every app and the git hooks
 pnpm dev         # the app, with live reload; data goes to .dev-data/
 pnpm test        # interface tests, then main-process and worker tests
 pnpm lint

@@ -1,6 +1,6 @@
 ---
 name: SG Desktop
-description: The look SG Tag and Video Tool share. Calm, precise and native, with one hot pink accent.
+description: The look SG Tag, Video Tool and VideoDB share. Calm, precise and native, with one hot pink accent.
 colors:
   # Written from packages/ui/src/tokens.css by `pnpm design-tokens`: do not edit.
   bg-light: '#f6f6f7'
@@ -150,7 +150,7 @@ components:
 
 **Creative North Star: "The Quiet Workbench"**
 
-SG Tag and Video Tool are tools laid out on a plain bench. The user's own images and videos are the
+SG Tag, Video Tool and VideoDB are tools laid out on a plain bench. The user's own images and videos are the
 work; the interface is the bench, and it stays out of the way. Calm, precise and native: neutral
 grays, the platform's own font, desktop density and desktop conventions (a title bar that is also
 the toolbar, the system's light or dark appearance), and one accent, hot pink, kept for what the

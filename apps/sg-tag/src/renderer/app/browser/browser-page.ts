@@ -1,4 +1,6 @@
+import type { ElementRef } from '@angular/core';
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
@@ -8,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon } from '@sg/ui';
+import { Icon, Splitter } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { SortField } from '@shared/model';
 import { DEFAULT_SETTINGS, SIDEBAR_WIDTH, TILE_SIZE } from '@shared/model';
@@ -16,7 +18,6 @@ import { DESKTOP } from '../core/desktop';
 import { LibraryStore } from '../core/library-store';
 import { PreferencesStore } from '../core/preferences-store';
 import { WorkerClient } from '../core/worker-client';
-import { ResizeHandle } from '../ui/resize-handle/resize-handle';
 import { DetailsPanel } from './details-panel/details-panel';
 import { FileGrid } from './file-grid/file-grid';
 import { hasTerm, toggleTerm } from './query-terms';
@@ -30,11 +31,13 @@ type EmptyState = 'loading' | 'no-folders' | 'indexing' | 'no-files' | 'no-match
 const DUPLICATES_QUERY = 'is:duplicate';
 const UNTAGGED_TERM = 'is:untagged';
 const FAVORITE_TERM = 'is:favorite';
+/** The grid keeps room for a few tiles, however wide the details panel is made. */
+const GRID_MIN_WIDTH = 320;
 
 /** The main view: search, thumbnail grid, details sidebar. */
 @Component({
   selector: 'app-browser-page',
-  imports: [Icon, RouterLink, SearchBar, FileGrid, DetailsPanel, StatusBar, ResizeHandle],
+  imports: [Icon, RouterLink, SearchBar, FileGrid, DetailsPanel, StatusBar, Splitter],
   templateUrl: './browser-page.html',
   styleUrl: './browser-page.css',
   host: { '(document:keydown)': 'onGlobalKeydown($event)' },
@@ -48,6 +51,7 @@ export class BrowserPage {
   private readonly searchBar = viewChild.required(SearchBar);
   private readonly grid = viewChild(FileGrid);
   private readonly details = viewChild(DetailsPanel);
+  private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
   private readonly rootsRevision = signal(0);
   private readonly isMac = this.desktop.platform === 'darwin';
 
@@ -56,9 +60,19 @@ export class BrowserPage {
   protected readonly sort = this.preferences.sort;
   protected readonly query = this.store.query;
   protected readonly sidebarOpen = signal(true);
-  protected readonly sidebarRange = SIDEBAR_WIDTH;
+  protected readonly minSidebarWidth = SIDEBAR_WIDTH.min;
   protected readonly defaultSidebarWidth = DEFAULT_SETTINGS.sidebarWidth;
-  protected readonly sidebarWidth = this.preferences.sidebarWidth;
+  /** The width the body has room for, the grid keeping its share. */
+  private readonly sidebarRoom = signal<number>(SIDEBAR_WIDTH.max);
+  protected readonly maxSidebarWidth = computed(() =>
+    Math.max(SIDEBAR_WIDTH.min, Math.min(SIDEBAR_WIDTH.max, this.sidebarRoom())),
+  );
+  /** While the handle is dragged: the width it gives. */
+  private readonly draggedSidebarWidth = signal<number | null>(null);
+  /** The width shown: the one kept, within what the window has room for. */
+  protected readonly sidebarWidth = computed(() =>
+    Math.min(this.maxSidebarWidth(), this.draggedSidebarWidth() ?? this.preferences.sidebarWidth()),
+  );
   protected readonly addError = signal<string | null>(null);
   protected readonly duplicatesQuery = DUPLICATES_QUERY;
   protected readonly untaggedTerm = UNTAGGED_TERM;
@@ -99,7 +113,19 @@ export class BrowserPage {
     const unsubscribe = this.worker.on('rootsChanged', () => {
       this.rootsRevision.update((value) => value + 1);
     });
-    inject(DestroyRef).onDestroy(unsubscribe);
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(unsubscribe);
+    afterNextRender(() => {
+      const observer = new ResizeObserver(([entry]) => {
+        if (entry !== undefined) {
+          this.sidebarRoom.set(Math.floor(entry.contentRect.width) - GRID_MIN_WIDTH);
+        }
+      });
+      observer.observe(this.body().nativeElement);
+      destroyRef.onDestroy(() => {
+        observer.disconnect();
+      });
+    });
   }
 
   protected setTileSize(event: Event): void {
@@ -117,6 +143,15 @@ export class BrowserPage {
 
   protected toggleSidebar(): void {
     this.sidebarOpen.update((open) => !open);
+  }
+
+  protected onSidebarResized(width: number): void {
+    this.draggedSidebarWidth.set(width);
+  }
+
+  protected onSidebarCommitted(width: number): void {
+    this.draggedSidebarWidth.set(null);
+    this.preferences.sidebarWidth.set(width);
   }
 
   protected focusGrid(): void {

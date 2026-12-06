@@ -59,7 +59,7 @@ describe('TreatmentsTool', () => {
     await render();
   };
   const panel = (): HTMLElement => host.querySelector('aside.panel') as HTMLElement;
-  const splitter = (): HTMLElement => host.querySelector('app-splitter') as HTMLElement;
+  const splitter = (): HTMLElement => host.querySelector('kit-splitter') as HTMLElement;
   const press = async (key: string): Promise<void> => {
     splitter().dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
@@ -86,6 +86,8 @@ describe('TreatmentsTool', () => {
     expect(desktop.callsTo('updateSettings')).toEqual([
       [{ layout: { treatmentsPanelWidth: 356, downloadOptionsOpen: true } }],
     ]);
+    await press('Home');
+    expect(panel().style.width).toBe('280px');
   });
 
   it('leaves the video list its share of a narrow window', async () => {
@@ -96,7 +98,7 @@ describe('TreatmentsTool', () => {
     await mount(800);
     expect(panel().style.width).toBe('440px');
     expect(splitter().getAttribute('aria-valuemax')).toBe('440');
-    await press('Home');
+    await press('End');
     expect(panel().style.width).toBe('440px');
   });
 });

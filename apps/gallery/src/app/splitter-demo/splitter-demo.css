@@ -1,0 +1,22 @@
+.frame {
+  display: flex;
+  height: 120px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  color: var(--text-muted);
+}
+
+/* The panel draws the border the splitter lies over. */
+.panel {
+  flex: none;
+  padding: 8px 12px;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}

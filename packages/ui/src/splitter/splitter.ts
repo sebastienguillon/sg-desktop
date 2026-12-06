@@ -5,12 +5,15 @@ const KEY_STEP = 16;
 
 /**
  * The handle between two panes, which sets the width of the one after it (a panel on the right):
- * dragged with the pointer, moved with the arrow keys (Home and End go to the widest and the
- * narrowest), back to the default width with a double click. `resized` follows a drag; `committed`
- * gives the width to keep, once dropped or moved by a key.
+ * dragged with the pointer, moved with the arrow keys (Home and End go to the narrowest and the
+ * widest, as `aria-valuenow` is the panel's width), back to the default width with a double click.
+ * `resized` follows a drag; `committed` gives the width to keep, once dropped or moved by a key.
+ *
+ * It lies over the panel's left border, which the panel draws. The app keeps `value` within what
+ * the window has room for, so that the keys start from the width shown.
  */
 @Component({
-  selector: 'app-splitter',
+  selector: 'kit-splitter',
   template: '',
   styleUrl: './splitter.css',
   host: {
@@ -34,7 +37,7 @@ const KEY_STEP = 16;
 export class Splitter {
   private readonly root = inject(DOCUMENT).documentElement;
 
-  /** The width of the pane, in CSS pixels. */
+  /** The width of the panel, in CSS pixels. */
   readonly value = input.required<number>();
   readonly min = input.required<number>();
   readonly max = input.required<number>();
@@ -63,7 +66,7 @@ export class Splitter {
 
   protected onPointerMove(event: PointerEvent): void {
     if (this.drag !== null) {
-      // The pane is on the right: moving left widens it.
+      // The panel is on the right: moving left widens it.
       this.drag.width = this.clamp(this.drag.value + this.drag.x - event.clientX);
       this.resized.emit(this.drag.width);
     }
@@ -86,8 +89,8 @@ export class Splitter {
     const widths: Readonly<Record<string, number>> = {
       ArrowLeft: this.value() + step,
       ArrowRight: this.value() - step,
-      Home: this.max(),
-      End: this.min(),
+      Home: this.min(),
+      End: this.max(),
     };
     const width = widths[event.key];
     if (width !== undefined) {

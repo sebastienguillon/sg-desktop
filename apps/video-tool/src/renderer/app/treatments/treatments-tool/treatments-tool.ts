@@ -8,12 +8,11 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { Icon, Splitter } from '@sg/ui';
 import { TREATMENTS_PANEL_WIDTHS } from '@shared/model';
 import { EnvironmentStore } from '../../core/environment-store';
 import { SettingsStore } from '../../core/settings-store';
 import { Toolbar } from '../../toolbar/toolbar';
-import { Splitter } from '../../ui/splitter/splitter';
 import { Workspace } from '../../workspace/workspace';
 import { AudioSection } from '../audio-section/audio-section';
 import { OutputSection } from '../output-section/output-section';

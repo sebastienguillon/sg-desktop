@@ -1,0 +1,17 @@
+<p class="caption">
+  Drag the handle, or give it the focus: arrows, with Shift, then Home and End; a double click goes
+  back
+</p>
+<div class="frame">
+  <div class="main">Main area</div>
+  <kit-splitter
+    label="Resize the panel"
+    [value]="width()"
+    [min]="widths.min"
+    [max]="widths.max"
+    [defaultValue]="widths.default"
+    (resized)="onResized($event)"
+    (committed)="onCommitted($event)"
+  />
+  <aside class="panel" aria-label="Panel" [style.width.px]="width()">{{ width() }} px</aside>
+</div>

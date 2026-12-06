@@ -77,6 +77,9 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
 - Icons are the kit's: `<kit-icon name="…" />` from `@sg/ui`, sized by `font-size` and colored by
   `color`; the app's root component renders `<kit-icon-sprite />` once. An icon the sprite lacks is
   added to the kit.
+- A panel the user resizes has the kit's `<kit-splitter>` before it. The panel draws its left
+  border, which the splitter lies over; the app keeps the width within what the window has room
+  for, and saves it once committed (dropped, or moved by a key), not on every move of a drag.
 - Every `<button>` has a `type`. Icon-only buttons carry `aria-label` and `title`.
 - A busy or blocked control stays focusable: `[attr.aria-disabled]` plus an early return in its
   handler. `[disabled]` is only for actions that do not apply.

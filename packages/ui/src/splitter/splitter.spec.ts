@@ -14,9 +14,9 @@ describe('Splitter', () => {
     fixture.componentRef.setInput('min', 280);
     fixture.componentRef.setInput('max', 640);
     fixture.componentRef.setInput('defaultValue', 340);
-    fixture.componentRef.setInput('label', 'Resize the treatments panel');
+    fixture.componentRef.setInput('label', 'Resize the panel');
     host = fixture.nativeElement as HTMLElement;
-    // jsdom has no pointer capture.
+    // Pointer capture needs a real pointer, which the test cannot give.
     host.setPointerCapture = () => undefined;
     resized = [];
     committed = [];
@@ -46,17 +46,24 @@ describe('Splitter', () => {
     return event;
   };
 
-  it('is a vertical separator with its width and bounds, reached with Tab', () => {
+  it('is a vertical separator with its label, width and bounds, reached with Tab', () => {
     expect(host.getAttribute('role')).toBe('separator');
     expect(host.getAttribute('aria-orientation')).toBe('vertical');
-    expect(host.getAttribute('aria-label')).toBe('Resize the treatments panel');
+    expect(host.getAttribute('aria-label')).toBe('Resize the panel');
+    expect(host.title).toBe('Resize the panel');
     expect(host.getAttribute('aria-valuenow')).toBe('340');
     expect(host.getAttribute('aria-valuemin')).toBe('280');
     expect(host.getAttribute('aria-valuemax')).toBe('640');
     expect(host.tabIndex).toBe(0);
   });
 
-  it('widens the pane on its right when dragged left, within bounds, and keeps the width dropped', () => {
+  it('shows the width it is given', async () => {
+    fixture.componentRef.setInput('value', 500);
+    await fixture.whenStable();
+    expect(host.getAttribute('aria-valuenow')).toBe('500');
+  });
+
+  it('widens the panel on its right when dragged left, within bounds, and keeps the width dropped', () => {
     expect(pointer('pointerdown', 800).defaultPrevented).toBe(true);
     pointer('pointermove', 760);
     pointer('pointermove', 100);
@@ -85,14 +92,24 @@ describe('Splitter', () => {
     expect(resized).toEqual([]);
   });
 
-  it('moves with the arrow keys, further with Shift, and to its bounds with Home and End', () => {
+  it('moves with the arrow keys, further with Shift, and goes to the narrowest with Home and the widest with End', () => {
     expect(press('ArrowLeft').defaultPrevented).toBe(true);
     press('ArrowRight');
     press('ArrowLeft', true);
     press('Home');
     press('End');
     expect(press('a').defaultPrevented).toBe(false);
-    expect(committed).toEqual([356, 324, 404, 640, 280]);
+    expect(committed).toEqual([356, 324, 404, 280, 640]);
+  });
+
+  it('stops at its bounds when moved by a key', async () => {
+    fixture.componentRef.setInput('value', 632);
+    await fixture.whenStable();
+    press('ArrowLeft');
+    fixture.componentRef.setInput('value', 290);
+    await fixture.whenStable();
+    press('ArrowRight');
+    expect(committed).toEqual([640, 280]);
   });
 
   it('goes back to its default width on a double click', () => {

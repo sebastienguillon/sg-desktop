@@ -332,6 +332,14 @@ rings, never by movement or ornament.
 - **Rail (Video Tool):** 64 × 54px entries with an icon over a caption. Hover tints the entry with
   7% ink; the current entry takes the pink wash and a pink icon, while its label stays ink.
 
+### Splitter
+
+- **Style:** nothing at rest but the hairline of the panel it resizes. Hovered (after a short delay,
+  so that a passing pointer does not flash it), dragged or focused, it is a 3px hot pink line with
+  rounded ends over that hairline; a drag keeps the resize pointer wherever the pointer goes.
+- **Keys:** the arrows move it by 16px, by 64px with Shift; Home makes the panel its narrowest and
+  End its widest. A double click puts back the default width.
+
 ### Tags (SG Tag)
 
 - **Style:** pills in SG Tag's own tag tints, of the accent's hue. A tag only some of the selected

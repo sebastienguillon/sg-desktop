@@ -172,8 +172,8 @@ describe('catalogImport', () => {
       catalogImport(catalogOf(rows), NONE, library.tags, 'win32').parsed.header.roots;
     const at = (...segments: string[]) => row('', { path: segments.join('\\'), segments });
 
-    expect(windows([at('D:', 'Drama', 'a.jpg'), at('D:', 'Drama', 'x', 'b.jpg')])).toEqual([
-      'D:\\Drama',
+    expect(windows([at('D:', 'Media', 'a.jpg'), at('D:', 'Media', 'x', 'b.jpg')])).toEqual([
+      'D:\\Media',
     ]);
     expect(windows([at('D:', 'a.jpg'), at('D:', 'x', 'b.jpg')])).toEqual(['D:\\']);
     expect(windows([at('nas', 'media', 'a.jpg')])).toEqual(['\\\\nas\\media']);

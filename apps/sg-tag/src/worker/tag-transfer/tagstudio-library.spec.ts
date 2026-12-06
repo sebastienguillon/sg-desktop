@@ -291,7 +291,7 @@ describe('readTagStudioLibrary', () => {
           // Nothing left once rewritten.
           { id: 1004, name: ',,' },
         ],
-        aliases: [[1000, 'Diversity, Equity, and Inclusion']],
+        aliases: [[1000, 'North, South, and West']],
         files: [{ id: 1, path: 'a.jpg', tags: [1000, 1004] }],
       });
 
@@ -304,7 +304,7 @@ describe('readTagStudioLibrary', () => {
         'Tab here',
         'Paris France',
       ]);
-      expect(parsed.definitions.at(-1)?.aliases).toEqual(['Diversity Equity and Inclusion']);
+      expect(parsed.definitions.at(-1)?.aliases).toEqual(['North South and West']);
       expect(parsed.entries[0]?.tags).toEqual(['Paris France']);
       expect(details.renamed).toBe(6);
       expect(details.renamedItems).toEqual([
@@ -314,8 +314,8 @@ describe('readTagStudioLibrary', () => {
         { from: `Tab${String.fromCodePoint(1)}here`, to: 'Tab here', why: 'characters' },
         { from: ',,', to: null, why: 'characters' },
         {
-          from: 'Diversity, Equity, and Inclusion',
-          to: 'Diversity Equity and Inclusion',
+          from: 'North, South, and West',
+          to: 'North South and West',
           why: 'characters',
         },
       ]);

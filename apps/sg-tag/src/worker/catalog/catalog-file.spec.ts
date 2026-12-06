@@ -167,7 +167,7 @@ describe('parseCatalog', () => {
     const parsed = await parse(
       [
         HEADER,
-        row({ path: 'D:\\Drama\\!Unsorted\\a.mp4' }),
+        row({ path: 'D:\\Media\\Inbox\\a.mp4' }),
         row({ path: '\\\\nas\\media\\b.jpg' }),
         row({ path: '\\no-drive\\c.jpg' }),
         row({ path: 'D:relative.jpg' }),
@@ -176,7 +176,7 @@ describe('parseCatalog', () => {
     );
 
     expect(parsed.rows.map((each) => each.segments)).toEqual([
-      ['D:', 'Drama', '!Unsorted', 'a.mp4'],
+      ['D:', 'Media', 'Inbox', 'a.mp4'],
       ['nas', 'media', 'b.jpg'],
     ]);
     expect(parsed.invalid).toBe(2);
@@ -226,16 +226,16 @@ describe('parseCatalog', () => {
       HEADER,
       row({
         path: '/media/a.jpg',
-        formats: `["terror attack victims' families", "grief testimony", " interview ", "", 3]`,
+        formats: `["street musicians' corner", "outdoor market", " interview ", "", 3]`,
       }),
-      row({ path: '/media/b.jpg', formats: '["gun-like object (tail 58.0 s; replica?)"]' }),
+      row({ path: '/media/b.jpg', formats: '["wooden prop (clip 14.0 s; replica?)"]' }),
       row({ path: '/media/c.jpg', formats: '[withheld: handling limit]' }),
       row({ path: '/media/d.jpg', formats: '[]' }),
     ]);
 
     expect(parsed.rows.map((each) => each.formats)).toEqual([
-      ["terror attack victims' families", 'grief testimony', 'interview'],
-      ['gun-like object (tail 58.0 s; replica?)'],
+      ["street musicians' corner", 'outdoor market', 'interview'],
+      ['wooden prop (clip 14.0 s; replica?)'],
       [],
       [],
     ]);
@@ -249,7 +249,7 @@ describe('parseCatalog', () => {
       row({ path: '/media/a.jpg', flagged: 'False' }),
       row({ path: '/media/b.jpg', flagged: 'TRUE' }),
       row({ path: '/media/c.jpg', flagged: '[]' }),
-      row({ path: '/media/d.jpg', flagged: '["place not stated", "tail frame failed"]' }),
+      row({ path: '/media/d.jpg', flagged: '["audio too quiet", "end frame missing"]' }),
       row({ path: '/media/e.jpg', flagged: 'Subject remains unresolved' }),
     ]);
 
@@ -257,7 +257,7 @@ describe('parseCatalog', () => {
       [false, []],
       [true, []],
       [false, []],
-      [true, ['place not stated', 'tail frame failed']],
+      [true, ['audio too quiet', 'end frame missing']],
       [true, ['Subject remains unresolved']],
     ]);
   });

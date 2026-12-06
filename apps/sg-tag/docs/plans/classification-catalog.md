@@ -6,9 +6,8 @@ tags exports and TagStudio libraries already have. Experimental. Decided on 2026
 tags and aliases and the TagStudio import on `master`. Delete this file once its pull request has
 landed.
 
-Facts below come from the author's latest catalog (`media_catalog_5770_updated.csv`: 5,770 rows,
-72 columns, UTF-8 with a byte order mark, no line break inside a field) read against their library,
-both read-only.
+This design targets UTF-8 CSV catalogs (with or without a byte order mark) produced by the
+`media-understanding` skill.
 
 ## Settled
 
@@ -21,12 +20,9 @@ both read-only.
 3. **The import leaves out, by default**, rows of low confidence, rows marked `Needs further review`
    (`True`, or reasons), and the category "Needs context or audio review", each with a checkbox to
    include it.
-   In the real catalog that is 35, 757 and 34 rows: 5,003 of 5,770 remain, in 19 categories and 45
-   subcategories.
 4. **Format tags** (`Format and secondary tags`): the import gives a file one only when a tag of the
    library has that name or alias, and never makes one. Its preview lists the most frequent labels
    left out, as candidates. The details panel offers every one, and adding one there makes it.
-   (801 labels on 751 files, 615 of them on one file; 8 are names of tags the library has.)
 5. **"Add all" in the details panel ignores the import's filters**: the user decides by eye.
 
 ## What a catalog gives
@@ -59,7 +55,7 @@ Catalogs of different runs write some columns differently, and each way is read:
 - `src/worker/catalog/catalog-file.ts` reads CSV as RFC 4180 has it: quoted fields, doubled
   quotes, line breaks inside quotes, CRLF or LF; a byte order mark is dropped. UTF-8 only: a file
   that is not valid UTF-8 is refused.
-- Refused above 256 MiB (the whole-library one is 66.6 MB) or 1,000,000 rows. A row without a
+- Refused above 256 MiB or 1,000,000 rows. A row without a
   path, with a path that is not absolute or holds a `..` segment, without a category or
   subcategory, or with a field read longer than 32,767 characters, is left out and counted, the
   first few named by row number without quoting the file, as tags exports do. Columns not read may
@@ -68,7 +64,7 @@ Catalogs of different runs write some columns differently, and each way is read:
   used are kept.
 - A label SG Tag refuses as a tag name is rewritten as the TagStudio import rewrites one (`rewrite`:
   a comma becomes a space, a double quote a single quote, a leading `=` and control characters go),
-  each rewrite counted; one still refused is left out. None in the real catalog.
+  each rewrite counted; one still refused is left out.
 - The catalog is kept in memory by the indexer: read when chosen, when the indexer starts, and
   again when its size or modification time changed, checked when a file's row is asked for. One
   that can no longer be read stays chosen, and Settings says why.
@@ -92,8 +88,7 @@ A row is the file:
 `catalog-matcher.ts`, on the model of `tagstudio-matcher.ts`, gives the importer its `MatchResult`
 from the index alone; no file is read. The details panel asks the same question the other way round
 (which row is this file?) through the same rules: a row found by name belongs to a file only when no
-file is at the row's path. In the real catalog, 5,766 rows are found at their path with their size
-and date; 4 are not found.
+file is at the row's path.
 
 ## Details panel
 
@@ -130,16 +125,6 @@ and date; 4 are not found.
   on how many files, and the 20 most frequent with their file counts.
 - Importing again adds nothing.
 
-Expected on the author's library: 19 categories and 45 subcategories made, 45 parent links, about
-5,000 files tagged, and format tags only on the few files with the 8 labels the library already has.
-Run on a copy of it (2026-11-16): 64 tags made, 45 links, 5,016 tags added to 4,999 files (4,999
-found at their place, 4 deleted since), 786 format labels left out; open 55 ms, preview 242 ms,
-import 57 ms; importing again adds nothing.
-The whole-library catalog of 2026-11-15 (15,754 rows, 67 columns, 66.6 MB), on a copy of the
-library (2026-11-16): read in 0.8 s; 730 rows withheld; 11,955 rows kept (145 of low confidence,
-3,022 marked for review, 56 of unclear subject left out); 11,950 files found at their place, 5
-not indexed as media; 64 tags made, 45 links, 12,056 tags added; importing again adds nothing.
-
 ## Settings
 
 - Its own section, "Classification catalog", after Tags: experimental, the chosen file's path,
@@ -168,8 +153,7 @@ One pull request from `feat/classification-tags`, rebased onto `master`, in two 
 2. `feat: import tags from a classification catalog`: the import kind, its matcher, the preview.
 
 Each passes `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build` and changes
-the doc lines it makes false (`PRODUCT.md`, `README.md`). Try builds with `pnpm dev`; run the import
-on a copy of the real `library.db` and compare with the numbers above.
+the doc lines it makes false (`PRODUCT.md`, `README.md`). Try builds with `pnpm dev`.
 
 ## Not in this plan
 

@@ -164,8 +164,12 @@ test('refuses the T3 tools that merge or approve a pull request', () => {
 test('reads the branch of a real checkout for a bare push', (t) => {
   const repo = mkdtempSync(join(tmpdir(), 'claude-guard-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
+  // Strip inherited GIT_* hook variables so running inside pre-push never touches the caller's repo.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+  );
   const git = (/** @type {string[]} */ ...args) =>
-    execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
+    execFileSync('git', args, { cwd: repo, encoding: 'utf8', env });
   git('init', '--quiet', '--initial-branch=master');
   const push = { tool_name: 'Bash', tool_input: { command: 'git push' }, cwd: repo };
   assert.equal(refusal(push), REASONS.pushCurrent);

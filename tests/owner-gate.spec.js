@@ -254,6 +254,10 @@ test('needs the label only when something changes the checks', () => {
 test('reviews the commits of a pull request against its base and detects stale approval', (t) => {
   const repo = mkdtempSync(join(tmpdir(), 'owner-gate-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
+  // Strip inherited GIT_* hook variables so running inside pre-push never touches the caller's repo.
+  const cleanEnv = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+  );
   // A throwaway repository: no hooks, signing or user configuration of the machine applies.
   const git = (/** @type {string[]} */ ...args) =>
     execFileSync(
@@ -269,7 +273,7 @@ test('reviews the commits of a pull request against its base and detects stale a
         'user.email=owner-gate@example.com',
         ...args,
       ],
-      { cwd: repo, encoding: 'utf8' },
+      { cwd: repo, encoding: 'utf8', env: cleanEnv },
     );
   const write = (/** @type {Record<string, string>} */ files) => {
     for (const [path, text] of Object.entries(files)) {
@@ -341,7 +345,7 @@ test('reviews the commits of a pull request against its base and detects stale a
     execFileSync(process.execPath, [script, '--check-stale'], {
       cwd: repo,
       encoding: 'utf8',
-      env: { ...process.env, BEFORE_SHA: beforeSha, HEAD_SHA: headSha },
+      env: { ...cleanEnv, BEFORE_SHA: beforeSha, HEAD_SHA: headSha },
     }).trim();
   assert.equal(runStale(checks, docFix), 'stale=false');
   assert.equal(runStale(docFix, tampered), 'stale=true');

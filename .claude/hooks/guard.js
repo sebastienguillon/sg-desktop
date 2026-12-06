@@ -484,11 +484,17 @@ function ghRefusal(words) {
   return null;
 }
 
+/** Environment for child `git` calls, free of inherited `GIT_*` hook overrides. */
+function cleanGitEnv() {
+  return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+}
+
 /** @param {string} dir */
 function currentBranch(dir) {
   try {
     return execFileSync('git', ['-C', dir, 'symbolic-ref', '--quiet', '--short', 'HEAD'], {
       encoding: 'utf8',
+      env: cleanGitEnv(),
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: 5000,
     }).trim();

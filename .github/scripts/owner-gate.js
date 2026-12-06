@@ -231,15 +231,22 @@ export function removedTsChecks(diff) {
     .map(({ file, line }) => ({ file, line, name: 'Removes @ts-check' }));
 }
 
+/** Environment for child `git` calls, free of inherited `GIT_*` hook overrides. */
+function cleanGitEnv() {
+  return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+}
+
 /**
  * @param {string} cwd
  */
 function gitRunner(cwd) {
+  const env = cleanGitEnv();
   /** @param {string[]} args */
   return (...args) =>
     execFileSync('git', ['-c', 'core.quotePath=false', ...args], {
       cwd,
       encoding: 'utf8',
+      env,
       maxBuffer: 256 * 1024 * 1024,
     });
 }
@@ -348,6 +355,7 @@ function checkStale() {
   try {
     execFileSync('git', ['cat-file', '-e', `${BEFORE_SHA}^{commit}`], {
       cwd: process.cwd(),
+      env: cleanGitEnv(),
       stdio: ['ignore', 'pipe', 'ignore'],
     });
   } catch {

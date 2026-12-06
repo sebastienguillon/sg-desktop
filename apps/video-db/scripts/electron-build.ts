@@ -20,6 +20,7 @@ export function electronBuilds({ dev }: { readonly dev: boolean }): BuildOptions
     target: 'node24',
     outdir: 'dist/electron',
     external,
+    minify: !dev,
     // The window's icon (src/main/window.ts) is copied beside the bundle, which gets its file name.
     loader: { '.ico': 'file', '.png': 'file' },
     sourcemap: dev ? 'inline' : 'linked',

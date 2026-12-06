@@ -126,9 +126,8 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
   validates each argument at run time. Most of SG Tag's and VideoDB's handlers still answer an
   untrusted sender with `null`; new handlers reject.
 - Custom-protocol URLs carry an id, never a path; a handler serves only files the app already lists.
-- `window.open` is always denied; a URL opens in the browser only if it is in the exact-URL
-  allowlist (VideoDB still allows origin-wide TMDb and IMDb links). Every permission request is
-  denied.
+- `window.open` is always denied; a URL opens in the browser only if it matches the allowlist of
+  exact URLs or anchored URL patterns. Every permission request is denied.
 - No network access unless the user asks. External programs run with an argument array, never
   through a shell, and are found only through absolute `PATH` entries.
 - The only console access is `src/shared/log.ts`. Layers (main, preload, renderer, worker) meet only

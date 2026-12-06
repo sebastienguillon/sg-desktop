@@ -44,16 +44,32 @@ export function handleProtocols(rendererRoot: string, postersDir: string, frames
   protocol.handle(POSTER_SCHEME, (request) => servePicture(request, postersDir, framesDir));
 }
 
+/**
+ * The file below `root` that an `app://bundle/…` URL names; `null` for another host, or a path
+ * that would escape `root`.
+ */
+export function appFile(url: string, root: string): string | null {
+  const parsed = URL.parse(url);
+  if (parsed?.host.toLowerCase() !== 'bundle') {
+    return null;
+  }
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(parsed.pathname);
+  } catch {
+    return null;
+  }
+  const file = path.join(root, path.normalize(pathname).replace(/^[/\\]+/, ''));
+  return file === root || file.startsWith(root + path.sep) ? file : null;
+}
+
 /** Serves the built Angular app, falling back to `index.html` for client-side routes. */
 async function serveApp(request: Request, root: string): Promise<Response> {
-  const relative = path
-    .normalize(decodeURIComponent(new URL(request.url).pathname))
-    .replace(/^[/\\]+/, '');
-  const file = path.join(root, relative);
-  if (file !== root && !file.startsWith(root + path.sep)) {
+  const file = appFile(request.url, root);
+  if (file === null) {
     return new Response('Forbidden', { status: 403 });
   }
-  const target = relative !== '' && (await isFile(file)) ? file : path.join(root, 'index.html');
+  const target = file !== root && (await isFile(file)) ? file : path.join(root, 'index.html');
   const response = await net.fetch(pathToFileURL(target).toString());
   if (!target.endsWith('.html')) {
     return response;
@@ -65,16 +81,20 @@ async function serveApp(request: Request, root: string): Promise<Response> {
 
 /**
  * The picture that `url` asks for: a poster (`poster://film/12.jpg?v=3`), or a frame taken from a
- * video file (`poster://frame/<content>.jpg`); `null` for anything that is not the name of one, a
- * path out of their folders included.
+ * video file (`poster://frame/<content>.jpg`); `null` for another host or anything that is not the
+ * name of one, a path out of their folders included.
  */
 export function pictureOf(url: string): { readonly kind: 'poster' | 'frame'; file: string } | null {
   const address = URL.parse(url);
+  const host = address?.host.toLowerCase();
   const file = address?.pathname.replace(/^\/+/, '') ?? '';
-  if (address?.host === 'frame') {
+  if (host === 'frame') {
     return FRAME_FILE.test(file) ? { kind: 'frame', file } : null;
   }
-  return POSTER_FILE.test(file) ? { kind: 'poster', file } : null;
+  if (host === 'film') {
+    return POSTER_FILE.test(file) ? { kind: 'poster', file } : null;
+  }
+  return null;
 }
 
 /** Serves a poster from the folder of posters, or a frame from that of frames, and nothing else. */

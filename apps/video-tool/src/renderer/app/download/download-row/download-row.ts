@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, LOCALE_ID, output } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { Icon, revealLabel } from '@sg/ui';
 import type { DownloadItem } from '@shared/model';
-import { DESKTOP, revealLabel } from '../../core/desktop';
+import { DESKTOP } from '../../core/desktop';
 import { downloadName, DownloadsStore } from '../../core/downloads-store';
 import { describeRunning, downloadPercent, fileName } from '../format';
 

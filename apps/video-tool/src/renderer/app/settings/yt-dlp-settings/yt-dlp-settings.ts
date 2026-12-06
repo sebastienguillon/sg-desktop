@@ -9,13 +9,12 @@ import {
   LOCALE_ID,
   viewChild,
 } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { focusLost, formatFileSize, Icon } from '@sg/ui';
 import type { ImpersonateTarget, InstallProgress, YtDlpInfo } from '@shared/model';
 import { IMPERSONATE_TARGETS } from '@shared/model';
 import { YT_DLP_PAGE } from '@shared/yt-dlp-version';
 import { DESKTOP } from '../../core/desktop';
 import { YtDlpStore } from '../../core/yt-dlp-store';
-import { formatFileSize } from '../../ui/format/file-size-pipe';
 import { YtDlpUpdate } from '../yt-dlp-update/yt-dlp-update';
 
 /** The browsers yt-dlp can pass for, as people name them. */
@@ -135,8 +134,7 @@ export class YtDlpSettings {
     }
     afterNextRender(
       () => {
-        const active = this.document.activeElement;
-        if (active === null || active === this.document.body) {
+        if (focusLost(this.document)) {
           this.update()?.focus();
         }
       },

@@ -1,14 +1,5 @@
-import {
-  Component,
-  computed,
-  DOCUMENT,
-  ElementRef,
-  inject,
-  input,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { Icon } from '@sg/ui';
+import { Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { Icon, keepFocusIn } from '@sg/ui';
 import { downloadOptionsIssue, normalizeUrl } from '@shared/download';
 import { DownloadsStore } from '../../core/downloads-store';
 import { SettingsStore } from '../../core/settings-store';
@@ -32,7 +23,6 @@ export class LinkForm {
   private readonly downloads = inject(DownloadsStore);
   private readonly settings = inject(SettingsStore);
   private readonly ytDlp = inject(YtDlpStore);
-  private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
@@ -104,10 +94,7 @@ export class LinkForm {
       if (this.draft() === typed) {
         this.draft.set('');
       }
-      const active = this.document.activeElement;
-      if (active === null || active === this.document.body || this.host.contains(active)) {
-        this.focus();
-      }
+      keepFocusIn(this.host, this);
     } catch (error) {
       this.showError(error instanceof Error ? error.message : String(error), false);
     } finally {

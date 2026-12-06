@@ -1,8 +1,9 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { ipcErrorMessage } from '@sg/ui';
 import type { ClearScope } from '@shared/desktop-api';
 import { createLogger } from '@shared/log';
 import type { DownloadItem, DownloadState, DownloadStateKind } from '@shared/model';
-import { DESKTOP, ipcErrorMessage } from './desktop';
+import { DESKTOP } from './desktop';
 import { NoticeBoard } from './notice';
 import { SettingsStore } from './settings-store';
 

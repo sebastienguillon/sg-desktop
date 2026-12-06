@@ -1,6 +1,6 @@
+import { formatFileSize } from '@sg/ui';
 import type { DownloadState } from '@shared/model';
 import { formatDuration } from '@shared/time';
-import { formatFileSize } from '../ui/format/file-size-pipe';
 
 type Running = Extract<DownloadState, { kind: 'running' }>;
 

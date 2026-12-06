@@ -1,8 +1,9 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { ipcErrorMessage } from '@sg/ui';
 import type { ClearScope, ItemFile } from '@shared/desktop-api';
 import { createLogger } from '@shared/log';
 import type { AddResult, ItemStateKind, QueueItem, Recipe } from '@shared/model';
-import { DESKTOP, ipcErrorMessage } from './desktop';
+import { DESKTOP } from './desktop';
 import { describeAdd, NoticeBoard } from './notice';
 
 const log = createLogger('items');

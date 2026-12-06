@@ -1,8 +1,9 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { ipcErrorMessage } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { FileSummary, IndexStatus, SearchRequest, SearchResult } from '@shared/model';
 import { holdsFreeText, holdsTagOrText } from '../browser/query-terms';
-import { DESKTOP, ipcErrorMessage } from './desktop';
+import { DESKTOP } from './desktop';
 import { PreferencesStore } from './preferences-store';
 import { WorkerClient } from './worker-client';
 

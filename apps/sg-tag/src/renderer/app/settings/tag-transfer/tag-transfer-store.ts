@@ -1,4 +1,5 @@
 import { computed, effect, inject, Injectable, resource, signal, untracked } from '@angular/core';
+import { ipcErrorMessage } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type {
   CatalogFilters,
@@ -8,7 +9,7 @@ import type {
   TagImportResult,
   TagImportSource,
 } from '@shared/model';
-import { DESKTOP, ipcErrorMessage } from '../../core/desktop';
+import { DESKTOP } from '../../core/desktop';
 import { LibraryStore } from '../../core/library-store';
 import { WorkerClient } from '../../core/worker-client';
 

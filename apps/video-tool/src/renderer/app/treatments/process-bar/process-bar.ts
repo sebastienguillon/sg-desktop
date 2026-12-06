@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { focusLost, Icon } from '@sg/ui';
 import { PROCESSABLE_STATES } from '@shared/model';
 import { recipeIssue, videoIssue } from '@shared/recipe';
 import { EnvironmentStore } from '../../core/environment-store';
@@ -84,12 +84,7 @@ export class ProcessBar {
     let wasBusy: boolean | null = null;
     afterRenderEffect(() => {
       const busy = this.progress() !== null;
-      const active = this.document.activeElement;
-      if (
-        wasBusy !== null &&
-        busy !== wasBusy &&
-        (active === null || active === this.document.body)
-      ) {
+      if (wasBusy !== null && busy !== wasBusy && focusLost(this.document)) {
         this.mainButton().nativeElement.focus();
       }
       wasBusy = busy;

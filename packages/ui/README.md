@@ -2,8 +2,9 @@
 
 `@sg/ui`: the look and the interface pieces that SG Tag and Video Tool share, so that the two apps,
 and the apps after them, stay alike. So far it holds the design tokens, `src/tokens.css`, the base
-and control CSS, `src/base.css`, and the icons, `src/icon` (Lucide's, under the ISC license); the
-other pieces move here from the apps one at a time.
+and control CSS, `src/base.css`, the icons, `src/icon` (Lucide's, under the ISC license), and small
+renderer helpers: where the focus goes after a change, `src/focus`, file sizes, `src/file-size`, and
+the desktop bridge token, `src/desktop`. The other pieces move here from the apps one at a time.
 
 The kit is TypeScript and CSS source with no build step. An app lists it as a devDependency,
 `"@sg/ui": "workspace:*"`, maps `@sg/ui` in its `tsconfig.base.json`, and compiles the pieces it

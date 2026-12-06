@@ -1,9 +1,10 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { ipcErrorMessage } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { InstallProgress, YtDlpRelease, YtDlpStatus } from '@shared/model';
 import type { ReleaseComparison } from '@shared/release';
 import { compareWithRelease } from '@shared/yt-dlp-version';
-import { DESKTOP, ipcErrorMessage } from './desktop';
+import { DESKTOP } from './desktop';
 
 const log = createLogger('yt-dlp');
 

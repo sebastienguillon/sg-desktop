@@ -1,6 +1,6 @@
+import { formatFileSize } from '@sg/ui';
 import { formatDuration, formatFrameRate } from '@shared/time';
 import type { VideoInfo } from '@shared/model';
-import { formatFileSize } from './file-size-pipe';
 
 /** Names people know, for the ffprobe codec names that come up most. */
 const CODEC_NAMES: Readonly<Record<string, string>> = {

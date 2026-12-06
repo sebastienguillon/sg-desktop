@@ -1,14 +1,6 @@
 import type { ElementRef } from '@angular/core';
-import {
-  afterNextRender,
-  Component,
-  computed,
-  inject,
-  Injector,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { Icon } from '@sg/ui';
+import { Component, computed, inject, Injector, signal, viewChild } from '@angular/core';
+import { focusAfterRender, Icon } from '@sg/ui';
 import { DESKTOP } from '../core/desktop';
 import { ItemsStore } from '../core/items-store';
 
@@ -42,7 +34,7 @@ export class Toolbar {
     void this.items.clear('finished');
     // Clear finished is about to be disabled: the focus goes to the next thing to do, as after
     // Clear all. Not to Clear all itself, which a second Enter would then press.
-    this.afterRender(() => this.addButton().nativeElement.focus());
+    focusAfterRender(this.injector, () => this.addButton().nativeElement);
   }
 
   protected askClearAll(): void {
@@ -52,24 +44,20 @@ export class Toolbar {
     }
     this.confirmingClear.set(true);
     // Cancel is the safe default for a destructive action.
-    this.afterRender(() => this.cancelButton()?.nativeElement.focus());
+    focusAfterRender(this.injector, () => this.cancelButton()?.nativeElement);
   }
 
   /** Cancel or Escape: nothing is cleared, and the focus goes back to Clear all. */
   protected cancelClear(event?: Event): void {
     event?.preventDefault();
     this.confirmingClear.set(false);
-    this.afterRender(() => this.clearAllButton()?.nativeElement.focus());
+    focusAfterRender(this.injector, () => this.clearAllButton()?.nativeElement);
   }
 
   protected clearAll(): void {
     this.confirmingClear.set(false);
     void this.items.clear('all');
     // Clear all is about to be disabled: the focus goes to the next thing to do.
-    this.afterRender(() => this.addButton().nativeElement.focus());
-  }
-
-  private afterRender(callback: () => void): void {
-    afterNextRender(callback, { injector: this.injector });
+    focusAfterRender(this.injector, () => this.addButton().nativeElement);
   }
 }

@@ -6,7 +6,6 @@ import {
 import { DecimalPipe, formatNumber } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import {
-  afterNextRender,
   afterRenderEffect,
   Component,
   computed,
@@ -17,13 +16,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Icon } from '@sg/ui';
+import { focusAfterRender, Icon, ipcErrorMessage } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { Tag, TagRef } from '@shared/model';
 import { describeTagNameProblem, normalizeTagName } from '@shared/tag-names';
 import { TagEditor } from '../browser/tag-editor/tag-editor';
 import { counted, describeTagEditError } from '../browser/tag-editor/tag-edit-words';
-import { ipcErrorMessage } from '../core/desktop';
 import { LibraryStore } from '../core/library-store';
 import { TagsStore } from '../core/tags-store';
 import { WorkerClient } from '../core/worker-client';
@@ -165,9 +163,7 @@ export class TagsPage {
 
   constructor() {
     // The arrival is to find a tag: the filter box takes the focus.
-    afterNextRender(() => {
-      this.filterField().nativeElement.focus();
-    });
+    focusAfterRender(this.injector, () => this.filterField().nativeElement);
     // The selected row stays in view: moved to by the keyboard, renamed to another place, made by
     // New tag, or shown again once the filters let it through.
     afterRenderEffect({
@@ -307,12 +303,7 @@ export class TagsPage {
   /** Opens the field that asks for the name of a new tag, and puts the focus in it. */
   protected openNewTag(): void {
     this.creating.set(true);
-    afterNextRender(
-      () => {
-        this.newTagField()?.nativeElement.focus();
-      },
-      { injector: this.injector },
-    );
+    focusAfterRender(this.injector, () => this.newTagField()?.nativeElement);
   }
 
   protected onNewNameInput(event: Event): void {
@@ -419,12 +410,7 @@ export class TagsPage {
       return;
     }
     // The editor may only be made by this change, and it reads the tag before showing it.
-    afterNextRender(
-      () => {
-        this.editor()?.focus();
-      },
-      { injector: this.injector },
-    );
+    focusAfterRender(this.injector, () => this.editor());
   }
 
   private backToLibrary(): void {

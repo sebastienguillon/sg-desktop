@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   afterRenderEffect,
   Component,
   computed,
@@ -10,7 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { focusAfterRender, focusLost, Icon } from '@sg/ui';
 import { normalizeUrl } from '@shared/download';
 import { DownloadsStore } from '../../core/downloads-store';
 import { EnvironmentStore } from '../../core/environment-store';
@@ -79,8 +78,7 @@ export class DownloadTool {
     afterRenderEffect(() => {
       this.ytDlp.missing();
       this.empty();
-      const active = this.document.activeElement;
-      if (active === null || active === this.document.body) {
+      if (focusLost(this.document)) {
         this.linkForm().focus();
       }
     });
@@ -93,7 +91,7 @@ export class DownloadTool {
   protected clearFinished(): void {
     void this.downloads.clear('finished');
     // Clear finished is about to be disabled: the focus goes to the next thing to do.
-    afterNextRender(() => this.linkForm().focus(), { injector: this.injector });
+    focusAfterRender(this.injector, () => this.linkForm());
   }
 
   /**

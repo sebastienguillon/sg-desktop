@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { focusLost, Icon, keepFocusIn } from '@sg/ui';
 import type { TagImportKind } from '@shared/model';
 import { CatalogStore } from '../../core/catalog-store';
 import { TagsStore } from '../../core/tags-store';
@@ -204,24 +204,23 @@ export class TagTransfer {
 
   /**
    * After the import moved on: a new preview gets the focus, and so does the button that opened it
-   * (Import tags… or Import from TagStudio…) once the outcome is known. Either only if the focus is still in this section, or was lost with the
-   * control that had it: the user may have gone elsewhere in the meantime.
+   * (Import tags… or Import from TagStudio…) once the outcome is known. Either only if the focus is
+   * still in this section, or was lost with the control that had it: the user may have gone
+   * elsewhere in the meantime.
    */
   private placeFocus(state: ImportState): void {
-    const active = this.document.activeElement;
-    const lost = active === null || active === this.document.body;
-    const here = lost || this.host.nativeElement.contains(active);
+    const host = this.host.nativeElement;
     switch (state.step) {
-      case 'preview':
-        if (here) {
-          this.preview()?.focus();
+      case 'preview': {
+        const preview = this.preview();
+        if (preview) {
+          keepFocusIn(host, preview);
         }
         break;
+      }
       case 'done':
       case 'error':
-        if (here) {
-          this.openButton().focus();
-        }
+        keepFocusIn(host, this.openButton());
         break;
       case 'applying':
         break;
@@ -229,7 +228,7 @@ export class TagTransfer {
       case 'opening':
       case 'planning':
         // Check again or Add as library folder went with the preview, say.
-        if (lost) {
+        if (focusLost(this.document)) {
           this.openButton().focus();
         }
         break;

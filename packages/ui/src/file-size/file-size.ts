@@ -22,7 +22,8 @@ export function formatFileSize(bytes: number, locale: string): string {
   return `${formatter.format(value)} ${UNITS[unit] ?? 'B'}`;
 }
 
-@Pipe({ name: 'fileSize' })
+/** `formatFileSize` in a template, in the app's locale: `{{ file.size | kitFileSize }}`. */
+@Pipe({ name: 'kitFileSize' })
 export class FileSizePipe implements PipeTransform {
   private readonly locale = inject(LOCALE_ID);
 

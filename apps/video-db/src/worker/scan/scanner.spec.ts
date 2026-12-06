@@ -501,10 +501,12 @@ describe('scan', () => {
     it('keeps what it read, and leaves the files it did not reach as they were', async () => {
       catalogue.write('gone.mkv');
       await catalogue.scan();
-      catalogue.remove('gone.mkv');
+      // Written before removing `gone.mkv`: Linux can reuse a freed inode immediately, and with
+      // the same 1 KiB size and close mtime the scan would see the new file as a rename.
       catalogue.write('new 1.mkv');
       catalogue.write('new 2.mkv');
       catalogue.write('new 3.mkv');
+      catalogue.remove('gone.mkv');
       const controller = new AbortController();
       catalogue.disk.signatureOf = async (filePath, size) => {
         const signature = await DISK.signatureOf(filePath, size);

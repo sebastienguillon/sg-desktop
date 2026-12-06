@@ -1,9 +1,9 @@
 name: Owner gate
 
-# A pull request that changes a check (lint, format, type or test configuration, a check script,
-# the hooks, the workflows, tests/, .claude/settings.json and .claude/hooks/) or adds a comment
-# that turns one off fails here until the owner adds the `owner-approved` label. Agents never add
-# it.
+# A pull request that changes a check (lint, format, type or test configuration, a check or
+# lifecycle script, the hooks, the workflows, pnpm-workspace.yaml, tests/, .impeccable/config.json,
+# .claude/settings*.json and .claude/hooks/) or adds a comment or call that turns one off fails
+# here until the owner adds the `owner-approved` label. Agents never add it.
 #
 # pull_request_target runs this file and .github/scripts/owner-gate.js as they are on master, so a
 # pull request cannot change its own gate. The pull request's commits are fetched and read with
@@ -14,6 +14,8 @@ on:
 
 permissions:
   contents: read
+  # Needed only to remove `owner-approved` when a later push changes check-related files.
+  pull-requests: write
 
 concurrency:
   group: owner-gate-${{ github.event.pull_request.number }}
@@ -32,12 +34,36 @@ jobs:
           persist-credentials: false
       - name: Fetch the pull request's commits
         env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: git fetch --no-tags origin "${HEAD_SHA}"
+          BEFORE_SHA: ${{ github.event.before }}
+          EVENT_ACTION: ${{ github.event.action }}
+        run: |
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          git cat-file -e "${HEAD_SHA}^{commit}" || git fetch --no-tags origin "${HEAD_SHA}"
+          if [ "${EVENT_ACTION}" = synchronize ] && [ -n "${BEFORE_SHA}" ]; then
+            git cat-file -e "${BEFORE_SHA}^{commit}" || git fetch --no-tags origin "${BEFORE_SHA}" || true
+          fi
+      - name: Invalidate approval if this push changed checks
+        id: stale
+        if: github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'owner-approved')
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          result="$(node .github/scripts/owner-gate.js --check-stale)"
+          echo "${result}" >> "$GITHUB_OUTPUT"
+          if [ "${result}" = 'stale=true' ]; then
+            gh api -X DELETE "repos/${GH_REPO}/issues/${PR_NUMBER}/labels/owner-approved"
+          fi
       # With the runner's Node.js: the script needs nothing installed.
       - name: Review the changes to the checks
         env:
           BASE_SHA: ${{ github.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          STALE_APPROVAL: ${{ steps.stale.outputs.stale }}
         run: node .github/scripts/owner-gate.js

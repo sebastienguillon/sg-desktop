@@ -24,3 +24,6 @@ Thumbs.db
 # Impeccable design skill: session scratch files; only its shared config belongs in the repo
 /.impeccable/*
 !/.impeccable/config.json
+
+# Local Claude Code settings override (never committed)
+/.claude/settings.local.json

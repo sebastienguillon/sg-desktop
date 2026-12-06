@@ -11,13 +11,18 @@ export const APPROVAL_LABEL = 'owner-approved';
 
 /** Files that define a check, at any depth unless anchored to the root. */
 const CHECK_FILES = [
-  /^\.claude\/(?:settings\.json$|hooks\/)/,
+  /^\.claude\/(?:settings(?:\.local)?\.json$|hooks\/)/,
   /^\.github\//,
+  /^\.impeccable\/config\.json$/,
   /^tests\//,
-  /^lefthook\.ya?ml$/,
+  /^pnpm-workspace\.yaml$/,
+  /^scripts\/design-tokens\.ts$/,
+  /^apps\/[^/]+\/scripts\/electron-node\.ts$/,
+  /^\.?lefthook(?:-local)?\.ya?ml$/,
   /^commitlint\.config\.[cm]?[jt]s$/,
   /(^|\/)eslint\.config\.[cm]?[jt]s$/,
   /(^|\/)stylelint\.config\.[cm]?[jt]s$/,
+  /(^|\/)\.stylelintignore$/,
   /(^|\/)\.prettierrc(\.\w+)?$/,
   /(^|\/)prettier\.config\.[cm]?[jt]s$/,
   /(^|\/)\.prettierignore$/,
@@ -27,11 +32,15 @@ const CHECK_FILES = [
   /(^|\/)angular\.json$/,
 ];
 
-/** The package.json scripts that run a check. */
-const CHECK_SCRIPT = /^(?:format:check|lint|typecheck|test(?::.+)?)$/;
+/** The package.json scripts that run a check or a package lifecycle hook. */
+const CHECK_SCRIPT =
+  /^(?:(?:pre|post)?(?:build|format:check|lint|typecheck|test(?::.+)?)|(?:pre|post)?(?:install|prepare|pack|publish)|prepublishOnly)$/;
 
 /** Files whose added lines are searched for the comments below; not Markdown, which quotes them. */
 const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx|css|html)$/;
+
+/** JavaScript files checked with `// @ts-check`. */
+const JS_FILE = /\.[cm]?js$/;
 
 /** What turns a check off from inside the code. */
 const DISABLES = [
@@ -42,8 +51,14 @@ const DISABLES = [
   { name: '@ts-nocheck', pattern: /@ts-nocheck/ },
   { name: '@ts-expect-error', pattern: /@ts-expect-error/ },
   { name: 'prettier-ignore', pattern: /prettier-ignore/ },
-  { name: 'a skipped or focused test', pattern: /\b(?:describe|it|test|suite)\.(?:skip|only)\b/ },
+  {
+    name: 'a skipped or focused test',
+    pattern:
+      /\b(?:describe|it|test|suite)\.(?:skip|only|todo)\b|\b(?:x|f)(?:describe|it|test)(?:\.\w+)*\s*\(|\b(?:describe|it|test|suite)\.(?:skipIf\s*\(\s*(?:true|!false|1)\s*\)|runIf\s*\(\s*(?:false|!true|0)\s*\))|\b(?:describe|it|test|suite)\s*\([^)]*\{[^}]*\b(?:skip|only|todo)\s*:\s*(?:true\b|['"`])/,
+  },
 ];
+
+const TS_CHECK_DIRECTIVE = /^\s*\/\/\s*@ts-check\b/;
 
 /**
  * The changed paths that define a check.
@@ -70,8 +85,70 @@ export function changedCheckScripts(before, after) {
  */
 function scriptsOf(json) {
   if (json.trim() === '') return {};
-  const scripts = JSON.parse(json).scripts;
-  return typeof scripts === 'object' && scripts !== null ? scripts : {};
+  /** @type {{ scripts?: unknown }} */
+  const parsed = JSON.parse(json);
+  const scripts = parsed.scripts;
+  return typeof scripts === 'object' && scripts !== null
+    ? /** @type {Record<string, unknown>} */ (scripts)
+    : {};
+}
+
+/**
+ * @typedef {{ file: string; line: number; text: string }} DiffLine
+ */
+
+/**
+ * The added and removed lines of a diff, with their line numbers.
+ * @param {string} diff Output of `git diff --unified=0` with `a/` and `b/` prefixes.
+ * @returns {{ added: DiffLine[]; removed: DiffLine[] }}
+ */
+function parseDiff(diff) {
+  /** @type {DiffLine[]} */
+  const added = [];
+  /** @type {DiffLine[]} */
+  const removed = [];
+  /** @type {string | null} */
+  let oldFile = null;
+  /** @type {string | null} */
+  let newFile = null;
+  let oldLine = 0;
+  let newLine = 0;
+  let oldLeft = 0;
+  let newLeft = 0;
+  for (const row of diff.split('\n')) {
+    if (oldLeft > 0 || newLeft > 0) {
+      if (row.startsWith('+')) {
+        if (newFile !== null) added.push({ file: newFile, line: newLine, text: row.slice(1) });
+        newLine += 1;
+        newLeft -= 1;
+      } else if (row.startsWith('-')) {
+        // Track removed lines only when the file still exists (deleting a file is not disabling a check).
+        if (newFile !== null && oldFile !== null) {
+          removed.push({ file: newFile, line: oldLine, text: row.slice(1) });
+        }
+        oldLine += 1;
+        oldLeft -= 1;
+      } else if (row.startsWith(' ')) {
+        oldLine += 1;
+        newLine += 1;
+        oldLeft -= 1;
+        newLeft -= 1;
+      }
+      continue;
+    }
+    const hunk = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(row);
+    if (hunk) {
+      oldLine = Number(hunk[1]);
+      oldLeft = Number(hunk[2] ?? 1);
+      newLine = Number(hunk[3]);
+      newLeft = Number(hunk[4] ?? 1);
+    } else if (row.startsWith('--- ')) {
+      oldFile = row.startsWith('--- a/') ? row.slice('--- a/'.length) : null;
+    } else if (row.startsWith('+++ ')) {
+      newFile = row.startsWith('+++ b/') ? row.slice('+++ b/'.length) : null;
+    }
+  }
+  return { added, removed };
 }
 
 /**
@@ -79,68 +156,96 @@ function scriptsOf(json) {
  * @param {string} diff Output of `git diff --unified=0` with the `b/` destination prefix.
  */
 export function addedLines(diff) {
-  /** @type {{ file: string; line: number; text: string }[]} */
-  const added = [];
-  /** @type {string | null} */
-  let file = null;
-  let line = 0;
-  let oldLeft = 0;
-  let newLeft = 0;
-  for (const row of diff.split('\n')) {
-    if (oldLeft > 0 || newLeft > 0) {
-      if (row.startsWith('+')) {
-        if (file !== null) added.push({ file, line, text: row.slice(1) });
-        line += 1;
-        newLeft -= 1;
-      } else if (row.startsWith('-')) {
-        oldLeft -= 1;
-      } else if (row.startsWith(' ')) {
-        line += 1;
-        oldLeft -= 1;
-        newLeft -= 1;
-      }
-      continue;
-    }
-    const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(row);
-    if (hunk) {
-      oldLeft = Number(hunk[1] ?? 1);
-      line = Number(hunk[2]);
-      newLeft = Number(hunk[3] ?? 1);
-    } else if (row.startsWith('+++ ')) {
-      file = row.startsWith('+++ b/') ? row.slice('+++ b/'.length) : null;
-    }
-  }
-  return added;
+  return parseDiff(diff).added;
 }
 
 /**
- * The added lines of code that turn a check off.
+ * The added lines of code that turn a check off, including multi-line ESLint configuration
+ * comments.
  * @param {string} diff Output of `git diff --unified=0` with the `b/` destination prefix.
  */
 export function addedDisables(diff) {
-  return addedLines(diff).flatMap(({ file, line, text }) =>
-    CODE_FILE.test(file)
-      ? DISABLES.filter(({ pattern }) => pattern.test(text)).map(({ name }) => ({
-          file,
-          line,
-          name,
-        }))
-      : [],
-  );
+  const { added } = parseDiff(diff);
+  /** @type {{ file: string; line: number; name: string }[]} */
+  const found = [];
+  /** @type {{ file: string; prevLine: number } | null} */
+  let blockHeader = null;
+
+  for (const { file, line, text } of added) {
+    if (!CODE_FILE.test(file)) {
+      blockHeader = null;
+      continue;
+    }
+    const matches = DISABLES.filter(({ pattern }) => pattern.test(text)).map(({ name }) => ({
+      file,
+      line,
+      name,
+    }));
+    found.push(...matches);
+
+    const alreadyEslint = matches.some(
+      ({ name }) => name === 'eslint-disable' || name === 'an ESLint configuration comment',
+    );
+    if (blockHeader !== null && blockHeader.file === file && line === blockHeader.prevLine + 1) {
+      if (/^[\s*]*$/.test(text)) {
+        blockHeader = { file, prevLine: line };
+        continue;
+      }
+      if (!alreadyEslint && /^[\s*]*eslint(?:\s|$)/.test(text)) {
+        found.push({ file, line, name: 'an ESLint configuration comment' });
+      }
+      blockHeader = null;
+    } else {
+      blockHeader = null;
+      if (!alreadyEslint && /^\s*\*\s*eslint\s+[\w/@-]+\s*:/.test(text)) {
+        found.push({ file, line, name: 'an ESLint configuration comment' });
+      }
+    }
+
+    if (/\/\*[\s*]*$/.test(text) && !/\*\//.test(text.slice(text.lastIndexOf('/*') + 2))) {
+      blockHeader = { file, prevLine: line };
+    }
+  }
+  return found;
 }
 
 /**
- * What a pull request changes in the checks, from the commits in a local clone.
- * @param {{ base: string; head: string; cwd?: string }} range The base branch and the pull request.
+ * JavaScript files that remove `// @ts-check` without adding it back.
+ * @param {string} diff Output of `git diff --unified=0` with `a/` and `b/` prefixes.
  */
-export function review({ base, head, cwd = process.cwd() }) {
+export function removedTsChecks(diff) {
+  const { added, removed } = parseDiff(diff);
+  const readded = new Set(
+    added
+      .filter(({ file, text }) => JS_FILE.test(file) && TS_CHECK_DIRECTIVE.test(text))
+      .map(({ file }) => file),
+  );
+  return removed
+    .filter(
+      ({ file, text }) => JS_FILE.test(file) && !readded.has(file) && TS_CHECK_DIRECTIVE.test(text),
+    )
+    .map(({ file, line }) => ({ file, line, name: 'Removes @ts-check' }));
+}
+
+/**
+ * @param {string} cwd
+ */
+function gitRunner(cwd) {
   /** @param {string[]} args */
-  const git = (...args) =>
+  return (...args) =>
     execFileSync('git', ['-c', 'core.quotePath=false', ...args], {
       cwd,
       encoding: 'utf8',
       maxBuffer: 256 * 1024 * 1024,
     });
+}
+
+/**
+ * What a git range `from..head` changes in the checks.
+ * @param {{ from: string; head: string; cwd?: string }} range
+ */
+function reviewRange({ from, head, cwd = process.cwd() }) {
+  const git = gitRunner(cwd);
   /** @param {string} rev @param {string} path */
   const show = (rev, path) => {
     try {
@@ -149,7 +254,6 @@ export function review({ base, head, cwd = process.cwd() }) {
       return '';
     }
   };
-  const from = git('merge-base', base, head).trim();
   // Without rename detection, a check file moved away shows as deleted.
   const paths = git('diff', '--name-only', '--no-renames', '-z', from, head)
     .split('\0')
@@ -176,7 +280,29 @@ export function review({ base, head, cwd = process.cwd() }) {
     from,
     head,
   );
-  return { files: checkFiles(paths), scripts, disables: addedDisables(diff) };
+  return {
+    files: checkFiles(paths),
+    scripts,
+    disables: [...addedDisables(diff), ...removedTsChecks(diff)],
+  };
+}
+
+/**
+ * What a pull request changes in the checks, from the commits in a local clone.
+ * @param {{ base: string; head: string; cwd?: string }} range The base branch and the pull request.
+ */
+export function review({ base, head, cwd = process.cwd() }) {
+  const from = gitRunner(cwd)('merge-base', base, head).trim();
+  return reviewRange({ from, head, cwd });
+}
+
+/**
+ * What changed in the checks between a previously approved head (`before`) and the new `head`.
+ * Uses a direct two-dot diff so force-pushed amends to check files are caught too.
+ * @param {{ before: string; head: string; cwd?: string }} range
+ */
+export function reviewDelta({ before, head, cwd = process.cwd() }) {
+  return reviewRange({ from: before, head, cwd });
 }
 
 /**
@@ -195,7 +321,9 @@ export function verdict(found, labels) {
     ...found.disables.map(({ file, line, name }) => ({
       file,
       line,
-      text: `Adds ${name} at ${file}:${line}`,
+      text: name.startsWith('Removes ')
+        ? `${name} at ${file}:${line}`
+        : `Adds ${name} at ${file}:${line}`,
     })),
   ];
   return { reasons, approved: labels.includes(APPROVAL_LABEL) };
@@ -207,18 +335,45 @@ const escapeData = (text) =>
 /** @param {string} text */
 const escapeProperty = (text) => escapeData(text).replaceAll(':', '%3A').replaceAll(',', '%2C');
 
+function checkStale() {
+  const { BEFORE_SHA, HEAD_SHA } = process.env;
+  if (!BEFORE_SHA || !HEAD_SHA) {
+    console.log('stale=true');
+    return;
+  }
+  try {
+    execFileSync('git', ['cat-file', '-e', `${BEFORE_SHA}^{commit}`], {
+      cwd: process.cwd(),
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    // Fail closed if the previously approved commit cannot be inspected (e.g. force-pushed and GC'd).
+    console.log('stale=true');
+    return;
+  }
+  const delta = reviewDelta({ before: BEFORE_SHA, head: HEAD_SHA });
+  const stale = delta.files.length > 0 || delta.scripts.length > 0 || delta.disables.length > 0;
+  console.log(`stale=${stale}`);
+}
+
 function main() {
-  const { BASE_SHA, HEAD_SHA, LABELS, GITHUB_STEP_SUMMARY } = process.env;
+  if (process.argv.includes('--check-stale')) {
+    checkStale();
+    return;
+  }
+  const { BASE_SHA, HEAD_SHA, LABELS, STALE_APPROVAL, GITHUB_STEP_SUMMARY } = process.env;
   if (!BASE_SHA || !HEAD_SHA) {
     console.error('BASE_SHA and HEAD_SHA name the base branch and the pull request.');
     process.exit(2);
   }
   /** @type {unknown} */
-  const labels = JSON.parse(LABELS || '[]');
-  if (!Array.isArray(labels) || labels.some((label) => typeof label !== 'string')) {
+  const parsedLabels = JSON.parse(LABELS || '[]');
+  if (!Array.isArray(parsedLabels) || parsedLabels.some((label) => typeof label !== 'string')) {
     console.error('LABELS is a JSON array of label names.');
     process.exit(2);
   }
+  const stale = STALE_APPROVAL === 'true';
+  const labels = stale ? parsedLabels.filter((label) => label !== APPROVAL_LABEL) : parsedLabels;
   const { reasons, approved } = verdict(review({ base: BASE_SHA, head: HEAD_SHA }), labels);
   const failed = reasons.length > 0 && !approved;
   const label = `\`${APPROVAL_LABEL}\``;
@@ -227,7 +382,9 @@ function main() {
       ? 'Nothing here changes the checks: no approval needed.'
       : approved
         ? `Changes the checks, approved by the owner's ${label} label.`
-        : `Changes the checks: needs the owner's ${label} label, which agents never add.`;
+        : stale
+          ? `Changes the checks after ${label} was added: approval removed; needs the owner's ${label} label again.`
+          : `Changes the checks: needs the owner's ${label} label, which agents never add.`;
   for (const { file, line, text } of reasons) {
     const where = `file=${escapeProperty(file)}${line === undefined ? '' : `,line=${line}`}`;
     console.log(`::${failed ? 'error' : 'notice'} ${where}::${escapeData(text)}`);

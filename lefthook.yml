@@ -10,7 +10,7 @@ pre-commit:
   jobs:
     - name: sg-tag eslint
       root: apps/sg-tag/
-      glob: '**/*.{ts,js,html}'
+      glob: '**/*.{ts,js,cjs,mjs,html}'
       run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
       stage_fixed: true
     - name: sg-tag stylelint
@@ -19,12 +19,12 @@ pre-commit:
       run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
     - name: sg-tag prettier
       root: apps/sg-tag/
-      glob: '**/*.{ts,js,html,css,json,md,yml,yaml}'
+      glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
     - name: video-tool eslint
       root: apps/video-tool/
-      glob: '**/*.{ts,js,html}'
+      glob: '**/*.{ts,js,cjs,mjs,html}'
       run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
       stage_fixed: true
     - name: video-tool stylelint
@@ -33,12 +33,12 @@ pre-commit:
       run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
     - name: video-tool prettier
       root: apps/video-tool/
-      glob: '**/*.{ts,js,html,css,json,md,yml,yaml}'
+      glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
     - name: gallery eslint
       root: apps/gallery/
-      glob: '**/*.{ts,js,html}'
+      glob: '**/*.{ts,js,cjs,mjs,html}'
       run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
       stage_fixed: true
     - name: gallery stylelint
@@ -47,21 +47,29 @@ pre-commit:
       run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
     - name: gallery prettier
       root: apps/gallery/
-      glob: '**/*.{ts,js,html,css,json,md,yml,yaml}'
+      glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
     - name: ui eslint
       root: packages/ui/
-      glob: '**/*.{ts,js,html}'
+      glob: '**/*.{ts,js,cjs,mjs,html}'
       run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
       stage_fixed: true
     - name: ui stylelint
       root: packages/ui/
       glob: '**/*.css'
       run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
+    # The root scripts, hooks and tests, with the root ESLint settings.
+    - name: root eslint
+      glob: '**/*.{ts,js,cjs,mjs}'
+      exclude:
+        - 'apps/**'
+        - 'packages/**'
+      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
+      stage_fixed: true
     # The root files and packages/, with the root settings.
     - name: prettier
-      glob: '**/*.{ts,js,html,css,json,md,yml,yaml}'
+      glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'
       exclude:
         - 'apps/**'
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
@@ -72,11 +80,23 @@ commit-msg:
     - name: commitlint
       run: pnpm exec commitlint --edit {1}
 
-# Checks the apps and the kit that the pushed commits touch; all of them when they touch anything
-# outside apps/. The gallery runs the kit's specs. One after the other: the two apps'
-# Electron-side suites must not run at the same time.
+# Checks the repository and the apps and kits that the pushed commits touch; all of them when they
+# touch anything outside apps/. The gallery runs the kit's specs. One after the other: the two
+# apps' Electron-side suites must not run at the same time.
 pre-push:
   jobs:
+    - name: root lint
+      exclude:
+        - 'apps/**'
+        - 'packages/**'
+      run: pnpm lint
+    - name: root typecheck
+      exclude:
+        - 'apps/**'
+        - 'packages/**'
+      run: pnpm typecheck
+    - name: root test
+      run: pnpm test
     - name: sg-tag typecheck
       exclude:
         - 'apps/video-tool/**'

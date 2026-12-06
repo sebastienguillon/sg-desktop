@@ -84,7 +84,9 @@ export function changedCheckScripts(before, after) {
  * @returns {Record<string, unknown>}
  */
 function scriptsOf(json) {
-  if (json.trim() === '') return {};
+  if (json.trim() === '') {
+    return {};
+  }
   /** @type {{ scripts?: unknown }} */
   const parsed = JSON.parse(json);
   const scripts = parsed.scripts;
@@ -118,7 +120,9 @@ function parseDiff(diff) {
   for (const row of diff.split('\n')) {
     if (oldLeft > 0 || newLeft > 0) {
       if (row.startsWith('+')) {
-        if (newFile !== null) added.push({ file: newFile, line: newLine, text: row.slice(1) });
+        if (newFile !== null) {
+          added.push({ file: newFile, line: newLine, text: row.slice(1) });
+        }
         newLine += 1;
         newLeft -= 1;
       } else if (row.startsWith('-')) {
@@ -377,14 +381,16 @@ function main() {
   const { reasons, approved } = verdict(review({ base: BASE_SHA, head: HEAD_SHA }), labels);
   const failed = reasons.length > 0 && !approved;
   const label = `\`${APPROVAL_LABEL}\``;
-  const outcome =
-    reasons.length === 0
-      ? 'Nothing here changes the checks: no approval needed.'
-      : approved
-        ? `Changes the checks, approved by the owner's ${label} label.`
-        : stale
-          ? `Changes the checks after ${label} was added: approval removed; needs the owner's ${label} label again.`
-          : `Changes the checks: needs the owner's ${label} label, which agents never add.`;
+  let outcome;
+  if (reasons.length === 0) {
+    outcome = 'Nothing here changes the checks: no approval needed.';
+  } else if (approved) {
+    outcome = `Changes the checks, approved by the owner's ${label} label.`;
+  } else if (stale) {
+    outcome = `Changes the checks after ${label} was added: approval removed; needs the owner's ${label} label again.`;
+  } else {
+    outcome = `Changes the checks: needs the owner's ${label} label, which agents never add.`;
+  }
   for (const { file, line, text } of reasons) {
     const where = `file=${escapeProperty(file)}${line === undefined ? '' : `,line=${line}`}`;
     console.log(`::${failed ? 'error' : 'notice'} ${where}::${escapeData(text)}`);
@@ -394,7 +400,11 @@ function main() {
     const list = reasons.map(({ text }) => `- ${text}\n`).join('');
     appendFileSync(GITHUB_STEP_SUMMARY, `## Owner gate\n\n${outcome}\n\n${list}`);
   }
-  if (failed) process.exit(1);
+  if (failed) {
+    process.exit(1);
+  }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}

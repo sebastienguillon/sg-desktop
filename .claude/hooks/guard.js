@@ -80,7 +80,9 @@ const GH_LABEL_FLAGS = new Set(['-l', '--label', '--add-label', '--remove-label'
 export function refusal(input, branchOf = currentBranch) {
   const tool = input.tool_name ?? '';
   const args = input.tool_input ?? {};
-  if (/(?:^|__)pull_request_merge$/.test(tool)) return REASONS.merge;
+  if (/(?:^|__)pull_request_merge$/.test(tool)) {
+    return REASONS.merge;
+  }
   if (/(?:^|__)pull_request_update$/.test(tool)) {
     const labels = [args['addLabels'], args['removeLabels']].flatMap((list) =>
       Array.isArray(list) ? list : [],
@@ -107,22 +109,32 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  */
 export function commandRefusal(command, cwd, branchOf) {
   // PowerShell `$env:LEFTHOOK = '0'` or `Env:LEFTHOOK`.
-  if (/(?:\$env:|Env:)LEFTHOOK(?:_EXCLUDE)?\b/i.test(command)) return REASONS.hooks;
+  if (/(?:\$env:|Env:)LEFTHOOK(?:_EXCLUDE)?\b/i.test(command)) {
+    return REASONS.hooks;
+  }
   // Bash `LEFTHOOK=0 git commit`, `export LEFTHOOK=0`, cmd `set LEFTHOOK=0`.
   for (const match of command.matchAll(LEFTHOOK_ENV)) {
-    if (commandStart(command.slice(0, match.index)) !== undefined) return REASONS.hooks;
+    if (commandStart(command.slice(0, match.index)) !== undefined) {
+      return REASONS.hooks;
+    }
   }
   for (const match of command.matchAll(LEFTHOOK_UNINSTALL)) {
-    if (commandStart(command.slice(0, match.index)) !== undefined) return REASONS.hooks;
+    if (commandStart(command.slice(0, match.index)) !== undefined) {
+      return REASONS.hooks;
+    }
   }
   for (const match of command.matchAll(PROGRAM)) {
     const start = commandStart(command.slice(0, match.index));
-    if (start === undefined) continue;
+    if (start === undefined) {
+      continue;
+    }
     const words = wordsFrom(command, match.index + match[0].length, start);
     const dir = folderAt(command, match.index, cwd);
     const program = (match[1] ?? '').toLowerCase();
     const reason = program === 'git' ? gitRefusal(words, dir, branchOf) : ghRefusal(words);
-    if (reason) return reason;
+    if (reason) {
+      return reason;
+    }
   }
   return null;
 }
@@ -135,9 +147,13 @@ export function commandRefusal(command, cwd, branchOf) {
  */
 function commandStart(before) {
   const wrapped = /(?:^|\s)(?:-c|-lc|-ic|-Command|\/c|eval)\s+(['"])$/i.exec(before);
-  if (wrapped) return wrapped[1] ?? null;
+  if (wrapped) {
+    return wrapped[1] ?? null;
+  }
   const text = before.replace(/[ \t]+$/, '');
-  if (text === '' || /[;&|(){}\n]$/.test(text)) return null;
+  if (text === '' || /[;&|(){}\n]$/.test(text)) {
+    return null;
+  }
   if (
     /(?:^|\s)(?:then|do|else|sudo|env|command|exec|nohup|time|xargs|export|declare|local|typeset|set|-c|-lc|\/c)(?:\s+-\w+)*$/i.test(
       text,
@@ -145,9 +161,13 @@ function commandStart(before) {
   ) {
     return null;
   }
-  if (/(?:^|\s)timeout\s+\S+$/i.test(text)) return null;
+  if (/(?:^|\s)timeout\s+\S+$/i.test(text)) {
+    return null;
+  }
   // After environment assignments: `LANG=C git push`.
-  if (/(?:^|[\s;&|])[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)$/.test(text)) return null;
+  if (/(?:^|[\s;&|])[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)$/.test(text)) {
+    return null;
+  }
   return undefined;
 }
 
@@ -166,16 +186,23 @@ function wordsFrom(text, from, outer) {
   let quote = null;
   for (const char of text.slice(from)) {
     if (quote !== null) {
-      if (char === quote) quote = null;
-      else word += char;
+      if (char === quote) {
+        quote = null;
+      } else {
+        word += char;
+      }
       continue;
     }
-    if (char === outer) break;
+    if (char === outer) {
+      break;
+    }
     if (char === "'" || char === '"') {
       quote = char;
       started = true;
     } else if (char === ' ' || char === '\t') {
-      if (started) words.push(word);
+      if (started) {
+        words.push(word);
+      }
       word = '';
       started = false;
     } else if (';&|\n)`'.includes(char)) {
@@ -185,7 +212,9 @@ function wordsFrom(text, from, outer) {
       started = true;
     }
   }
-  if (started) words.push(word);
+  if (started) {
+    words.push(word);
+  }
   return words;
 }
 
@@ -198,7 +227,9 @@ function wordsFrom(text, from, outer) {
 function folderAt(command, position, cwd) {
   let dir = cwd;
   for (const move of command.matchAll(MOVE)) {
-    if (move.index >= position) break;
+    if (move.index >= position) {
+      break;
+    }
     dir = toPath(move[1] ?? '', dir);
   }
   return dir;
@@ -210,10 +241,14 @@ function folderAt(command, position, cwd) {
  */
 function toPath(text, base) {
   let dir = text.replace(/^(["'])(.*)\1$/, '$2');
-  if (dir === '~' || dir.startsWith('~/')) dir = homedir() + dir.slice(1);
+  if (dir === '~' || dir.startsWith('~/')) {
+    dir = homedir() + dir.slice(1);
+  }
   // Git Bash names D:\dev as /d/dev.
   const drive = process.platform === 'win32' ? /^\/([A-Za-z])(\/.*)?$/.exec(dir) : null;
-  if (drive) dir = `${(drive[1] ?? '').toUpperCase()}:${drive[2] ?? '/'}`;
+  if (drive) {
+    dir = `${(drive[1] ?? '').toUpperCase()}:${drive[2] ?? '/'}`;
+  }
   return resolve(base, dir);
 }
 
@@ -227,40 +262,60 @@ function gitRefusal(words, cwd, branchOf) {
   let index = 0;
   for (; index < words.length; index += 1) {
     const option = words[index] ?? '';
-    if (!option.startsWith('-')) break;
+    if (!option.startsWith('-')) {
+      break;
+    }
     if (option.startsWith('-C') && option.length > 2) {
       dir = toPath(option.slice(2), dir);
       continue;
     }
     if (option.startsWith('-c') && option.length > 2) {
-      if (/^core\.hooksPath=/i.test(option.slice(2))) return REASONS.hooks;
+      if (/^core\.hooksPath=/i.test(option.slice(2))) {
+        return REASONS.hooks;
+      }
       continue;
     }
     if (option.startsWith('--config-env=')) {
-      if (/^core\.hooksPath=/i.test(option.slice('--config-env='.length))) return REASONS.hooks;
+      if (/^core\.hooksPath=/i.test(option.slice('--config-env='.length))) {
+        return REASONS.hooks;
+      }
       continue;
     }
     if (option.startsWith('--git-dir=')) {
       dir = toPath(option.slice('--git-dir='.length).replace(/[\\/]\.git[\\/]?$/, ''), dir);
       continue;
     }
-    if (!GIT_VALUE_OPTIONS.has(option)) continue;
+    if (!GIT_VALUE_OPTIONS.has(option)) {
+      continue;
+    }
     const value = words[index + 1] ?? '';
-    if (option === '-C') dir = toPath(value, dir);
-    if (option === '--git-dir') dir = toPath(value.replace(/[\\/]\.git[\\/]?$/, ''), dir);
+    if (option === '-C') {
+      dir = toPath(value, dir);
+    }
+    if (option === '--git-dir') {
+      dir = toPath(value.replace(/[\\/]\.git[\\/]?$/, ''), dir);
+    }
     if ((option === '-c' || option === '--config-env') && /^core\.hooksPath=/i.test(value)) {
       return REASONS.hooks;
     }
     index += 1;
   }
   const [subcommand, ...rest] = words.slice(index);
-  if (rest.includes('--no-verify')) return REASONS.hooks;
-  if (subcommand === 'commit') return commitRefusal(rest);
-  if (subcommand === 'push') return pushRefusal(rest, dir, branchOf);
+  if (rest.includes('--no-verify')) {
+    return REASONS.hooks;
+  }
+  if (subcommand === 'commit') {
+    return commitRefusal(rest);
+  }
+  if (subcommand === 'push') {
+    return pushRefusal(rest, dir, branchOf);
+  }
   if (subcommand === 'config') {
     // Setting it, not reading it: `git config core.hooksPath <folder>`.
     const key = rest.findIndex((word) => /^core\.hooksPath$/i.test(word));
-    if (key !== -1 && key + 1 < rest.length) return REASONS.hooks;
+    if (key !== -1 && key + 1 < rest.length) {
+      return REASONS.hooks;
+    }
   }
   return null;
 }
@@ -269,17 +324,27 @@ function gitRefusal(words, cwd, branchOf) {
 function commitRefusal(words) {
   for (let index = 0; index < words.length; index += 1) {
     const word = words[index] ?? '';
-    if (word === '--') break;
+    if (word === '--') {
+      break;
+    }
     if (word.startsWith('--')) {
-      if (COMMIT_VALUE_LONG.has(word)) index += 1;
+      if (COMMIT_VALUE_LONG.has(word)) {
+        index += 1;
+      }
     } else if (word.startsWith('-')) {
       for (const [at, letter] of [...word.slice(1)].entries()) {
-        if (letter === 'n') return REASONS.hooks;
+        if (letter === 'n') {
+          return REASONS.hooks;
+        }
         if (COMMIT_VALUE_SHORT.includes(letter)) {
-          if (at === word.length - 2) index += 1;
+          if (at === word.length - 2) {
+            index += 1;
+          }
           break;
         }
-        if (letter === 'S' || letter === 'u') break;
+        if (letter === 'S' || letter === 'u') {
+          break;
+        }
       }
     }
   }
@@ -320,7 +385,9 @@ function pushRefusal(words, dir, branchOf) {
     } else if (word.startsWith('--repo=')) {
       hasRepo = true;
     } else if (PUSH_VALUE_OPTIONS.has(word)) {
-      if (word === '--repo') hasRepo = true;
+      if (word === '--repo') {
+        hasRepo = true;
+      }
       index += 1;
     }
   }
@@ -328,15 +395,21 @@ function pushRefusal(words, dir, branchOf) {
   let current = refspecs.length === 0 && !tags;
   for (const refspec of refspecs) {
     const spec = refspec.replace(/^\+/, '');
-    if (spec === ':') return REASONS.pushAll;
+    if (spec === ':') {
+      return REASONS.pushAll;
+    }
     const [source = '', destination] = spec.split(':');
     const rawTarget = destination !== undefined && destination !== '' ? destination : source;
     const target = rawTarget.replace(/^refs\/heads\//, '');
-    if (target === PROTECTED_BRANCH) return REASONS.push;
+    if (target === PROTECTED_BRANCH) {
+      return REASONS.push;
+    }
     if (target.includes('*') && globMatchesProtected(target)) {
       return target === '*' ? REASONS.pushAll : REASONS.push;
     }
-    if (target === 'HEAD' || target === '@') current = true;
+    if (target === 'HEAD' || target === '@') {
+      current = true;
+    }
   }
   return current && branchOf(dir) === PROTECTED_BRANCH ? REASONS.pushCurrent : null;
 }
@@ -349,17 +422,23 @@ function mutatesApprovalLabel(words) {
   for (let index = 0; index < words.length; index += 1) {
     const word = words[index] ?? '';
     if (GH_LABEL_FLAGS.has(word)) {
-      if (isApprovalLabel(words[index + 1] ?? '')) return true;
+      if (isApprovalLabel(words[index + 1] ?? '')) {
+        return true;
+      }
       index += 1;
       continue;
     }
     if (word.startsWith('-l') && word.length > 2) {
-      if (isApprovalLabel(word.slice(2))) return true;
+      if (isApprovalLabel(word.slice(2))) {
+        return true;
+      }
       continue;
     }
     const equal = word.indexOf('=');
     if (equal !== -1 && GH_LABEL_FLAGS.has(word.slice(0, equal))) {
-      if (isApprovalLabel(word.slice(equal + 1))) return true;
+      if (isApprovalLabel(word.slice(equal + 1))) {
+        return true;
+      }
     }
   }
   return false;
@@ -371,11 +450,16 @@ function ghRefusal(words) {
   const positional = [];
   for (let index = 0; index < words.length; index += 1) {
     const word = words[index] ?? '';
-    if (word === '-R' || word === '--repo') index += 1;
-    else if (!word.startsWith('-')) positional.push(word);
+    if (word === '-R' || word === '--repo') {
+      index += 1;
+    } else if (!word.startsWith('-')) {
+      positional.push(word);
+    }
   }
   const [group, action] = positional;
-  if (group === 'pr' && action === 'merge') return REASONS.merge;
+  if (group === 'pr' && action === 'merge') {
+    return REASONS.merge;
+  }
   if (
     group === 'api' &&
     words.some((word) =>
@@ -384,8 +468,12 @@ function ghRefusal(words) {
   ) {
     return REASONS.merge;
   }
-  if (group === 'api' && words.some(isApprovalLabel)) return REASONS.label;
-  if (group === 'label' && action !== 'list' && words.some(isApprovalLabel)) return REASONS.label;
+  if (group === 'api' && words.some(isApprovalLabel)) {
+    return REASONS.label;
+  }
+  if (group === 'label' && action !== 'list' && words.some(isApprovalLabel)) {
+    return REASONS.label;
+  }
   if (
     (group === 'pr' || group === 'issue') &&
     (action === 'edit' || action === 'create') &&
@@ -411,7 +499,7 @@ function currentBranch(dir) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   /** @type {string | null} */
-  let reason = null;
+  let reason;
   try {
     reason = refusal(JSON.parse(readFileSync(0, 'utf8')));
   } catch {

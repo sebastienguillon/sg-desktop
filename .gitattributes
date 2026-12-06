@@ -1,0 +1,10 @@
+# Normalize text files to LF across platforms; binary assets stay untouched.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.mp4 binary

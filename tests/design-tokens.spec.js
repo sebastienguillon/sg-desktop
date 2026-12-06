@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import { blocks, declarations, designMarkdown } from '../scripts/design-tokens.ts';
 
 /** @param {string} file Path from the repository root. */
-const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+const read = (file) =>
+  readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
 const TOKENS = read('packages/ui/src/tokens.css');
 const DESIGN = read('DESIGN.md');
@@ -20,9 +21,13 @@ function frontMatterKeys() {
   let group = '';
   for (const line of lines.slice(1, lines.indexOf('---', 1))) {
     const top = /^([a-z]+):/.exec(line);
-    if (top) keys.set((group = top[1] ?? ''), new Set());
+    if (top) {
+      keys.set((group = top[1] ?? ''), new Set());
+    }
     const [, key] = /^ {2}([a-z0-9-]+):/.exec(line) ?? [];
-    if (key) keys.get(group)?.add(key);
+    if (key) {
+      keys.get(group)?.add(key);
+    }
   }
   return keys;
 }
@@ -51,7 +56,9 @@ test("each font of DESIGN.md is the kit's --font or --font-mono", () => {
     ([, , family]) => family,
   );
   assert.ok(families.length > 0, 'DESIGN.md names no font');
-  for (const family of families) assert.ok(fonts.includes(family), `${family} is not a kit font`);
+  for (const family of families) {
+    assert.ok(fonts.includes(family), `${family} is not a kit font`);
+  }
 });
 
 test('a tint is written as its base color with the mix as alpha', () => {
@@ -74,4 +81,9 @@ test('a tint is written as its base color with the mix as alpha', () => {
 test('a color DESIGN.md cannot hold stops the script instead of being left out', () => {
   const sheet = ':root { --odd: light-dark(oklch(60% 0.2 0), #000000); --radius-s: 6px; }';
   assert.throws(() => blocks(sheet), /--odd: DESIGN\.md cannot hold oklch/);
+});
+
+test('handles CRLF line endings in DESIGN.md without failing front-matter detection', () => {
+  const crlf = DESIGN.replaceAll('\n', '\r\n');
+  assert.equal(designMarkdown(crlf, TOKENS), DESIGN);
 });

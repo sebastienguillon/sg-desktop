@@ -1,0 +1,69 @@
+/* What the pages share: the toolbar that is also the title bar, and what stands in for no content. */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--toolbar-height);
+  padding: 0 12px 0 calc(12px + var(--titlebar-inset));
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome-bg);
+  -webkit-app-region: drag;
+}
+
+.search {
+  flex: 1;
+  max-width: 640px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}
+
+a.button {
+  text-decoration: none;
+}
+
+.empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.empty h2 {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.empty .button {
+  margin-top: 12px;
+}
+
+.empty-icon {
+  font-size: 40px;
+  color: var(--text-faint);
+}
+
+.error {
+  color: var(--danger);
+}
+
+kbd {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font: inherit;
+}

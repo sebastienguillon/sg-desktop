@@ -1,0 +1,386 @@
+@if (film(); as film) {
+  @if (poster(); as address) {
+    <img class="poster" alt="" [src]="address" />
+  }
+  <header class="head">
+    <input
+      class="title"
+      aria-label="Title"
+      spellcheck="false"
+      [appSavedValue]="film.name"
+      [savedIn]="film"
+      (change)="rename($event, film)"
+      (keydown.enter)="leave($event)"
+    />
+    <input
+      class="year"
+      aria-label="Year"
+      inputmode="numeric"
+      placeholder="Year"
+      maxlength="4"
+      [appSavedValue]="film.year === null ? '' : `${film.year}`"
+      [savedIn]="film"
+      (change)="setYear($event, film)"
+      (keydown.enter)="leave($event)"
+    />
+  </header>
+
+  <div class="state">
+    @if (film.status === 'proposed') {
+      <span class="proposed">
+        <span class="mark"></span>
+        @if (film.lookedUpAt !== null) {
+          Found on TMDb by its title and year
+        } @else {
+          Proposed from the {{ film.nameSource === 'folder' ? 'folder' : 'file' }} name
+        }
+      </span>
+      <button type="button" class="button small" (click)="confirm(film)">
+        <app-icon name="check" /> Confirm
+      </button>
+    }
+    <label class="seen">
+      <input type="checkbox" [checked]="film.seen" (change)="setSeen($event, film)" />
+      Seen
+    </label>
+    <span class="rating" role="group" aria-label="Rating">
+      @for (rating of ratings; track rating) {
+        <button
+          type="button"
+          class="star"
+          [attr.aria-label]="`${rating} out of 5`"
+          [attr.aria-pressed]="film.rating === rating"
+          [class.on]="(film.rating ?? 0) >= rating"
+          (click)="rate(film, rating)"
+        >
+          <app-icon [name]="(film.rating ?? 0) >= rating ? 'star-filled' : 'star'" />
+        </button>
+      }
+    </span>
+  </div>
+
+  <div class="lookup">
+    <button type="button" class="button small" (click)="lookUp(film)">
+      <app-icon name="search" />
+      {{ film.tmdbId === null ? 'Look up on TMDb…' : 'Look up again…' }}
+    </button>
+    @if (film.tmdbId; as tmdbId) {
+      <a target="_blank" rel="noopener" [href]="`https://www.themoviedb.org/movie/${tmdbId}`"
+        >TMDb</a
+      >
+      @if (film.imdbId; as imdbId) {
+        <a target="_blank" rel="noopener" [href]="`https://www.imdb.com/title/${imdbId}/`">IMDb</a>
+      }
+      <span class="looked-up">
+        @if (film.runtimeMin; as minutes) {
+          {{ minutes }} min ·
+        }
+        looked up {{ film.lookedUpAt | date: 'yyyy-MM-dd' }}
+      </span>
+    }
+  </div>
+  @if (film.lookupMiss; as miss) {
+    <p class="miss">{{ missWords(miss) }}</p>
+  }
+
+  <section>
+    <h3>Directed by</h3>
+    <ul class="credits">
+      @for (credit of directors(); track $index) {
+        <li class="credit">
+          <input
+            class="person"
+            aria-label="Director"
+            list="people"
+            spellcheck="false"
+            [appSavedValue]="credit.name"
+            [savedIn]="film"
+            (input)="suggest($event)"
+            (change)="renameCredit($event, film, credit)"
+          />
+          <button
+            type="button"
+            class="icon-button small"
+            title="Remove"
+            [attr.aria-label]="`Remove ${credit.name}`"
+            (click)="removeCredit(film, credit)"
+          >
+            <app-icon name="x" />
+          </button>
+        </li>
+      }
+      <li class="credit add">
+        <input
+          #director
+          class="person"
+          aria-label="Add a director"
+          placeholder="Add a director…"
+          list="people"
+          spellcheck="false"
+          (input)="suggest($event)"
+          (keydown.enter)="addCredit(film, 'director', director)"
+        />
+        <button
+          type="button"
+          class="icon-button small"
+          aria-label="Add this director"
+          title="Add"
+          (click)="addCredit(film, 'director', director)"
+        >
+          <app-icon name="plus" />
+        </button>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h3>
+      Cast <span class="count">{{ cast().length }} of {{ maxCast }}</span>
+    </h3>
+    <ul class="credits">
+      @for (credit of cast(); track $index) {
+        <li class="credit">
+          <input
+            class="person"
+            aria-label="Actor"
+            list="people"
+            spellcheck="false"
+            [appSavedValue]="credit.name"
+            [savedIn]="film"
+            (input)="suggest($event)"
+            (change)="renameCredit($event, film, credit)"
+          />
+          <input
+            class="character"
+            aria-label="Character"
+            placeholder="as…"
+            spellcheck="false"
+            [appSavedValue]="credit.character"
+            [savedIn]="film"
+            (change)="setCharacter($event, film, credit)"
+          />
+          <button
+            type="button"
+            class="icon-button small"
+            title="Move up"
+            [attr.aria-label]="`Move ${credit.name} up`"
+            [disabled]="$first"
+            (click)="moveActor(film, credit, -1)"
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            class="icon-button small"
+            title="Move down"
+            [attr.aria-label]="`Move ${credit.name} down`"
+            [disabled]="$last"
+            (click)="moveActor(film, credit, 1)"
+          >
+            ↓
+          </button>
+          <button
+            type="button"
+            class="icon-button small"
+            title="Remove"
+            [attr.aria-label]="`Remove ${credit.name}`"
+            (click)="removeCredit(film, credit)"
+          >
+            <app-icon name="x" />
+          </button>
+        </li>
+      }
+      @if (cast().length < maxCast) {
+        <li class="credit add">
+          <input
+            #actor
+            class="person"
+            aria-label="Add an actor"
+            placeholder="Add an actor…"
+            list="people"
+            spellcheck="false"
+            (input)="suggest($event)"
+            (keydown.enter)="role.focus()"
+          />
+          <input
+            #role
+            class="character"
+            aria-label="Character of the actor to add"
+            placeholder="as…"
+            spellcheck="false"
+            (keydown.enter)="addCredit(film, 'actor', actor, role)"
+          />
+          <button
+            type="button"
+            class="icon-button small"
+            aria-label="Add this actor"
+            title="Add"
+            (click)="addCredit(film, 'actor', actor, role)"
+          >
+            <app-icon name="plus" />
+          </button>
+        </li>
+      }
+    </ul>
+    <datalist id="people">
+      @for (name of suggestions(); track name) {
+        <option [value]="name"></option>
+      }
+    </datalist>
+  </section>
+
+  <section>
+    <h3>Files</h3>
+    <ul class="files">
+      @for (entry of film.files; track entry.file.id) {
+        @let frame = frameOf(entry);
+        <li class="file" [class.gone]="entry.file.state === 'missing'">
+          @if (frame !== null) {
+            <img class="frame" alt="A frame of this file" [src]="frame" />
+          }
+          <div class="file-name" [title]="entry.file.name">{{ entry.file.name }}</div>
+          <div class="file-facts">
+            @if (entry.file.state === 'missing') {
+              <span class="badge warning">Missing</span>
+            }
+            {{ facts(entry) }}
+            @if (entry.file.dir !== '') {
+              <span class="file-dir" [title]="entry.file.dir">· {{ entry.file.dir }}</span>
+            }
+          </div>
+          <div class="file-controls">
+            <select aria-label="What this file is" (change)="setKind($event, film, entry)">
+              <option value="copy" [selected]="kindOf(entry) === 'copy'">Copy</option>
+              @for (part of parts; track part) {
+                <option [value]="`part-${part}`" [selected]="entry.part === part && !entry.extra">
+                  Part {{ part }}
+                </option>
+              }
+              <option value="extra" [selected]="entry.extra">Extra</option>
+            </select>
+            @if (!entry.extra) {
+              <input
+                class="version"
+                aria-label="What tells this copy from the others"
+                placeholder="Version…"
+                spellcheck="false"
+                [appSavedValue]="entry.version"
+                [savedIn]="film"
+                (change)="setVersion($event, film, entry)"
+              />
+            }
+            <span class="spacer"></span>
+            @if (frame === null) {
+              <button
+                type="button"
+                class="icon-button small"
+                aria-label="Show a frame"
+                title="Show a frame of this file"
+                [disabled]="entry.file.state !== 'present' || taking().has(entry.file.id)"
+                (click)="takeFrame(entry)"
+              >
+                <app-icon name="image" />
+              </button>
+            }
+            <button
+              type="button"
+              class="icon-button small"
+              aria-label="Open in the system player"
+              title="Open in the system player"
+              [disabled]="entry.file.state === 'missing'"
+              (click)="open(entry)"
+            >
+              <app-icon name="play" />
+            </button>
+            <button
+              type="button"
+              class="icon-button small"
+              aria-label="Show in its folder"
+              title="Show in its folder"
+              [disabled]="entry.file.state === 'missing'"
+              (click)="reveal(entry)"
+            >
+              <app-icon name="folder-open" />
+            </button>
+            <button
+              type="button"
+              class="icon-button small"
+              aria-label="Move to another film"
+              title="This file is of another film…"
+              (click)="moveFile(film, entry)"
+            >
+              <app-icon name="external-link" />
+            </button>
+            @if ($count > 1) {
+              <button
+                type="button"
+                class="icon-button small"
+                aria-label="Make a film of this file alone"
+                title="Make a film of this file alone"
+                (click)="ownFilm(film, entry)"
+              >
+                <app-icon name="copy" />
+              </button>
+            }
+          </div>
+        </li>
+      } @empty {
+        <li class="none">No file of the catalogue is a file of this film.</li>
+      }
+    </ul>
+  </section>
+
+  <section>
+    <h3>Other titles</h3>
+    <input
+      class="wide"
+      aria-label="Original title"
+      placeholder="Original title, when it differs"
+      spellcheck="false"
+      [appSavedValue]="film.originalName"
+      [savedIn]="film"
+      (change)="setOriginalName($event, film)"
+    />
+    <textarea
+      class="wide"
+      rows="2"
+      aria-label="Other titles, one per line"
+      placeholder="Other titles it is found by, one per line"
+      spellcheck="false"
+      [appSavedValue]="film.otherNames.join('\n')"
+      [savedIn]="film"
+      (change)="setOtherNames($event, film)"
+    ></textarea>
+  </section>
+
+  <section>
+    <h3>Note</h3>
+    <textarea
+      class="wide"
+      rows="3"
+      aria-label="Note"
+      placeholder="Anything worth remembering"
+      [appSavedValue]="film.note"
+      [savedIn]="film"
+      (change)="setNote($event, film)"
+    ></textarea>
+  </section>
+
+  <footer class="foot">
+    @if (deleting()) {
+      <span class="ask">
+        Take this film out of the catalogue? Its files stay listed, and nothing is deleted on disk.
+      </span>
+      <button type="button" class="button danger" (click)="remove(film)">Remove the film</button>
+      <button type="button" class="button" (click)="deleting.set(false)">Keep</button>
+    } @else {
+      <button type="button" class="button" (click)="merge(film)">Same film as another…</button>
+      <button type="button" class="button" (click)="deleting.set(true)">
+        <app-icon name="trash" /> Remove…
+      </button>
+    }
+  </footer>
+}
+
+<app-film-picker />
+<app-title-lookup />

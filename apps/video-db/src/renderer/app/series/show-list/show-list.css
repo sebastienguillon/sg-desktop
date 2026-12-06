@@ -1,0 +1,11 @@
+:host {
+  --columns: minmax(240px, 6fr) 44px 64px 48px 84px;
+}
+
+.done {
+  color: var(--accent);
+}
+
+.row.focused .done {
+  color: inherit;
+}

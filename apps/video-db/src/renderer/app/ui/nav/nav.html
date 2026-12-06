@@ -1,0 +1,25 @@
+<nav aria-label="Pages">
+  <a
+    routerLink="/"
+    routerLinkActive="active"
+    ariaCurrentWhenActive="page"
+    [routerLinkActiveOptions]="{ exact: true }"
+  >
+    <app-icon name="film" /> Films
+  </a>
+  <a routerLink="/series" routerLinkActive="active" ariaCurrentWhenActive="page">
+    <app-icon name="tv" /> Series
+  </a>
+  <a routerLink="/people" routerLinkActive="active" ariaCurrentWhenActive="page">
+    <app-icon name="users" /> People
+  </a>
+  <a routerLink="/files" routerLinkActive="active" ariaCurrentWhenActive="page">
+    <app-icon name="copy" /> Files
+  </a>
+  <a routerLink="/folders" routerLinkActive="active" ariaCurrentWhenActive="page">
+    <app-icon name="hard-drive" /> Folders
+  </a>
+  <a routerLink="/settings" routerLinkActive="active" ariaCurrentWhenActive="page">
+    <app-icon name="settings" /> Settings
+  </a>
+</nav>

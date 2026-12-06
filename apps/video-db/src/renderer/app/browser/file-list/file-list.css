@@ -1,0 +1,9 @@
+:host {
+  --columns: minmax(220px, 5fr) minmax(140px, 3fr) minmax(100px, 2fr) 84px 96px;
+  /* Must equal ROW_HEIGHT in file-list.ts. */
+  --row-height: 30px;
+}
+
+.date {
+  font-variant-numeric: tabular-nums;
+}

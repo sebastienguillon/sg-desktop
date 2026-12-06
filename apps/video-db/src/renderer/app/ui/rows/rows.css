@@ -1,0 +1,135 @@
+/*
+ * A virtualised list of rows under a header of sortable columns: what the list of files and the
+ * list of films share. A list sets `--columns` (its grid) and `--row-height`, which must equal the
+ * row height it gives to the virtual scroll.
+ */
+:host {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.header,
+.row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+}
+
+.header {
+  height: 28px;
+  /* The rows scroll under a scrollbar that the header does not have. */
+  padding-right: calc(16px + var(--scrollbar, 0px));
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.column {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.column:hover {
+  color: var(--text);
+}
+
+.column.numeric {
+  justify-content: flex-end;
+}
+
+.viewport {
+  height: 100%;
+  outline: none;
+}
+
+.viewport:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.row {
+  height: var(--row-height);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  white-space: nowrap;
+}
+
+.row:hover {
+  background: var(--hover);
+}
+
+.row.focused {
+  background: var(--chip-bg);
+  color: var(--chip-text);
+}
+
+.row > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.name .text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name.gone .text {
+  color: var(--text-muted);
+}
+
+.kind {
+  color: var(--text-faint);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.row.focused .muted,
+.row.focused .kind {
+  color: inherit;
+}
+
+.numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--tile-bg);
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.badge.warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.badge.danger {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}

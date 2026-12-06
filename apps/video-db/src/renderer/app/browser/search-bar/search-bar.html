@@ -1,0 +1,37 @@
+<div class="field">
+  <app-icon class="search-icon" name="search" />
+  <input
+    #input
+    type="search"
+    spellcheck="false"
+    autocomplete="off"
+    [attr.aria-label]="label()"
+    [placeholder]="placeholder()"
+    [value]="query()"
+    (input)="onInput($event)"
+    (keydown)="onKeydown($event)"
+  />
+  @if (query() !== '') {
+    <button type="button" class="icon-button" aria-label="Clear search" (click)="clear()">
+      <app-icon name="x" />
+    </button>
+  }
+  <button
+    type="button"
+    class="icon-button help-button"
+    aria-label="Search syntax"
+    popovertarget="search-help"
+  >
+    ?
+  </button>
+</div>
+
+<div id="search-help" class="help" popover>
+  <h2>Search syntax</h2>
+  <dl>
+    @for (line of help(); track line.example) {
+      <dt>{{ line.example }}</dt>
+      <dd>{{ line.meaning }}</dd>
+    }
+  </dl>
+</div>

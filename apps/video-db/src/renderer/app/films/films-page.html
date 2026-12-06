@@ -1,0 +1,225 @@
+<header class="toolbar">
+  <app-nav />
+  <app-search-bar
+    class="search"
+    label="Search films"
+    placeholder="Search titles, directors, actors, characters…"
+    [help]="help"
+    [(query)]="query"
+    (leave)="focusList()"
+  />
+  <div class="controls">
+    <div class="views" role="group" aria-label="Show films">
+      @for (each of views; track each.view) {
+        <button
+          type="button"
+          class="icon-button"
+          [class.active]="view() === each.view"
+          [attr.aria-label]="each.label"
+          [attr.aria-pressed]="view() === each.view"
+          [title]="each.hint"
+          (click)="view.set(each.view)"
+        >
+          <app-icon [name]="each.icon" />
+        </button>
+      }
+    </div>
+    @if ((filmFolders() ?? 0) > 0) {
+      @if (rescanning()) {
+        <button
+          type="button"
+          class="button"
+          title="Stop the rescan: the files it did not reach stay as they were"
+          (click)="stopRescan()"
+        >
+          <app-icon name="x" /> Stop rescan
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="button"
+          [title]="
+            scanBusy()
+              ? 'A scan is under way'
+              : 'Scan all the film folders again, for new, changed, moved and missing files'
+          "
+          [disabled]="scanBusy()"
+          (click)="rescan()"
+        >
+          <app-icon name="refresh" /> Rescan
+        </button>
+      }
+    }
+    @if (lookingUp()) {
+      <button
+        type="button"
+        class="button"
+        title="Stop the lookups: the films not reached stay as they are"
+        (click)="stopLookups()"
+      >
+        <app-icon name="x" /> Stop lookups
+      </button>
+    } @else {
+      <button
+        type="button"
+        class="button"
+        [title]="
+          showsLookedUp()
+            ? 'Shows are being looked up: one lookup of many runs at a time'
+            : 'Look up on TMDb the films shown that were never looked up'
+        "
+        [disabled]="shown() === 0 || showsLookedUp()"
+        (click)="lookUpShown()"
+      >
+        <app-icon name="search" /> Look up…
+      </button>
+    }
+    <button
+      type="button"
+      class="button"
+      title="Write all of the catalogue to a file"
+      (click)="export()"
+    >
+      <app-icon name="external-link" /> Export…
+    </button>
+  </div>
+</header>
+
+<div class="news-slot" role="status">
+  @if (rescanError(); as message) {
+    <div class="news problem" role="alert">
+      <app-icon class="news-icon" name="alert" />
+      <p class="news-text">The film folders could not be scanned again: {{ message }}</p>
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Dismiss"
+        title="Dismiss"
+        (click)="dismissError()"
+      >
+        <app-icon name="x" />
+      </button>
+    </div>
+  } @else if (news(); as shown) {
+    <div class="news" [class.problem]="heldFolders()">
+      <app-icon class="news-icon" [name]="shown.type === 'rescanned' ? 'check' : 'refresh'" />
+      <div class="news-text">
+        @for (sentence of newsWords(); track $index) {
+          <p>{{ sentence }}</p>
+        }
+      </div>
+      @if (showNew(); as label) {
+        <button type="button" class="button primary" (click)="showNewFilms()">{{ label }}</button>
+      }
+      @if (heldFolders()) {
+        <a class="button" routerLink="/folders"><app-icon name="hard-drive" /> Go to Folders</a>
+      }
+      @if (shown.type === 'changed') {
+        <button type="button" class="button primary" [disabled]="scanBusy()" (click)="rescan()">
+          <app-icon name="refresh" /> Rescan
+        </button>
+      }
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Dismiss"
+        title="Dismiss"
+        (click)="dismiss(shown)"
+      >
+        <app-icon name="x" />
+      </button>
+    </div>
+  }
+  @if (lookupError(); as message) {
+    <div class="news problem lookups" role="alert">
+      <app-icon class="news-icon" name="alert" />
+      <p class="news-text">The films could not be looked up: {{ message }}</p>
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Dismiss"
+        title="Dismiss"
+        (click)="dismissLookupError()"
+      >
+        <app-icon name="x" />
+      </button>
+    </div>
+  } @else if (lookupReport(); as report) {
+    <div class="news lookups" [class.problem]="report.outcome === 'failed'">
+      <app-icon class="news-icon" [name]="report.outcome === 'failed' ? 'alert' : 'check'" />
+      <div class="news-text">
+        @for (sentence of lookupSentences(); track $index) {
+          <p>{{ sentence }}</p>
+        }
+      </div>
+      @if (showToReview(); as label) {
+        <button type="button" class="button primary" (click)="showToReviewFilms()">
+          {{ label }}
+        </button>
+      }
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Dismiss"
+        title="Dismiss"
+        (click)="dismissLookups(report)"
+      >
+        <app-icon name="x" />
+      </button>
+    </div>
+  }
+</div>
+
+<app-many-lookups />
+
+<main class="content" [class.with-detail]="focusedId() !== undefined && emptyState() === null">
+  @switch (emptyState()) {
+    @case (null) {
+      @if (view() === 'grid') {
+        <app-film-grid class="list" />
+      } @else {
+        <app-film-list class="list" />
+      }
+      @if (focusedId(); as id) {
+        <app-film-detail class="detail" [titleId]="id" />
+      }
+    }
+    @case ('loading') {
+      <div class="empty"></div>
+    }
+    @case ('no-folders') {
+      <div class="empty">
+        <app-icon class="empty-icon" name="folder-plus" />
+        <h2>List the folders that hold your films</h2>
+        <p>
+          Only these folders are ever read. Their files are opened only when you ask for a scan.
+        </p>
+        <button type="button" class="button primary" (click)="addFolder()">
+          <app-icon name="plus" /> Add folder…
+        </button>
+        @if (addError(); as error) {
+          <p class="error">{{ error }}</p>
+        }
+      </div>
+    }
+    @case ('no-films') {
+      <div class="empty">
+        <app-icon class="empty-icon" name="film" />
+        <h2>No films yet</h2>
+        <p>Scan a folder: a film is proposed for each video file below it.</p>
+        <a class="button primary" routerLink="/folders">
+          <app-icon name="hard-drive" /> Go to Folders
+        </a>
+      </div>
+    }
+    @case ('no-match') {
+      <div class="empty">
+        <app-icon class="empty-icon" name="search" />
+        <h2>No films match “{{ query() }}”</h2>
+        <p>Press <kbd>?</kbd> in the search field for the syntax.</p>
+      </div>
+    }
+  }
+</main>
+
+<app-status-bar [listed]="listed()" [note]="note()" />

@@ -1,0 +1,37 @@
+<dialog #dialog aria-labelledby="show-picker-heading" (close)="onClose()">
+  <h2 id="show-picker-heading">{{ heading() }}</h2>
+  <input
+    type="search"
+    aria-label="Search shows, or name a new one"
+    placeholder="Type a few letters of its name…"
+    spellcheck="false"
+    autocomplete="off"
+    autofocus
+    [value]="query()"
+    (input)="onInput($event)"
+  />
+  <ul>
+    @if (query().trim(); as name) {
+      <li>
+        <button type="button" class="film new" (click)="choose(name)">
+          <span class="name">A new show called “{{ name }}”</span>
+        </button>
+      </li>
+    }
+    @for (show of shows(); track show.id) {
+      <li>
+        <button type="button" class="film" (click)="choose(show.id)">
+          <span class="name">{{ show.name }}</span>
+          <span class="facts">{{ facts(show) }}</span>
+        </button>
+      </li>
+    } @empty {
+      @if (query().trim() === '') {
+        <li class="none">No show yet.</li>
+      }
+    }
+  </ul>
+  <div class="actions">
+    <button type="button" class="button" (click)="cancel()">Cancel</button>
+  </div>
+</dialog>

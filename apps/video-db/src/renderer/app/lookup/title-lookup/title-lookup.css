@@ -1,0 +1,173 @@
+dialog {
+  width: min(640px, calc(100vw - 48px));
+  max-height: min(680px, calc(100vh - 48px));
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  user-select: text;
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+
+h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+p {
+  margin: 0;
+}
+
+.query {
+  display: flex;
+  gap: 8px;
+}
+
+input {
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--field-bg);
+  color: inherit;
+  font: inherit;
+}
+
+input:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-halo);
+}
+
+.name {
+  flex: 1;
+}
+
+.year {
+  width: 72px;
+  font-variant-numeric: tabular-nums;
+}
+
+.query .button {
+  height: 32px;
+}
+
+.sent,
+.applying,
+.credit {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.error {
+  color: var(--danger);
+}
+
+ul {
+  flex: 1;
+  min-height: 140px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.candidate {
+  display: flex;
+  gap: 12px;
+  padding: 8px 4px;
+}
+
+.candidate + .candidate {
+  border-top: 1px solid var(--border);
+}
+
+/* As wide as the small pictures TMDb serves, at the proportions of a poster. */
+.poster {
+  flex: none;
+  width: 60px;
+  height: 90px;
+  border-radius: 3px;
+  background: var(--tile-bg);
+  object-fit: cover;
+}
+
+.about {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.when {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.original {
+  color: var(--text-muted);
+}
+
+.overview {
+  display: -webkit-box;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.choice {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.choice .button {
+  justify-content: center;
+}
+
+.none {
+  padding: 8px 4px;
+  color: var(--text-muted);
+}
+
+li.none {
+  list-style: none;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.credit {
+  margin-right: auto;
+}
+
+a.button {
+  text-decoration: none;
+}

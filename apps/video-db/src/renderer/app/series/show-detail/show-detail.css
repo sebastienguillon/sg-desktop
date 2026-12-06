@@ -1,0 +1,199 @@
+.progress {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What is done to the episodes ticked, at once; below the poster, as the seasons are. */
+.selection {
+  clear: both;
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 12px -16px 0;
+  padding: 8px 16px;
+  border-block: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.ticked {
+  margin-right: 4px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.season-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+}
+
+.season-head h3 {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+}
+
+.season-head .count {
+  font-variant-numeric: tabular-nums;
+}
+
+.episodes {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.episode {
+  border-radius: var(--radius-s);
+}
+
+.episode.open {
+  margin: 4px 0;
+  border: 1px solid var(--border);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 8px;
+}
+
+.summary {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.summary:hover {
+  background: var(--hover);
+}
+
+.summary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-halo);
+}
+
+.code {
+  flex: none;
+  min-width: 52px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.episode-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.episode-name.untitled,
+.episode.gone .episode-name {
+  color: var(--text-muted);
+}
+
+/* No file, Not on TMDb: worth knowing, less than a missing file. */
+.badge:not(.warning) {
+  background: var(--tile-bg);
+  color: var(--text-muted);
+}
+
+.aired-on,
+.minutes {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.names {
+  margin: 0;
+  padding: 0 8px;
+}
+
+.cast .credit {
+  gap: 12px;
+  padding: 1px 8px;
+}
+
+.cast .person,
+.cast .character {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seen-box {
+  flex: none;
+}
+
+.more {
+  padding: 4px 8px 10px 26px;
+}
+
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+}
+
+.place label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.place .number {
+  width: 44px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.place .aired {
+  width: 100px;
+  font-variant-numeric: tabular-nums;
+}
+
+.more .files {
+  margin-top: 8px;
+}
+
+.file-version {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.episode-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}

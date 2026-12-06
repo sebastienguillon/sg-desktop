@@ -1,0 +1,28 @@
+<dialog #dialog aria-labelledby="film-picker-heading" (close)="onClose()">
+  <h2 id="film-picker-heading">{{ heading() }}</h2>
+  <input
+    type="search"
+    aria-label="Search films"
+    placeholder="Type a few letters of its title…"
+    spellcheck="false"
+    autocomplete="off"
+    autofocus
+    [value]="query()"
+    (input)="onInput($event)"
+  />
+  <ul>
+    @for (film of films(); track film.id) {
+      <li>
+        <button type="button" class="film" (click)="choose(film.id)">
+          <span class="name">{{ film.name }}</span>
+          <span class="facts">{{ film.year }} {{ film.directors }}</span>
+        </button>
+      </li>
+    } @empty {
+      <li class="none">No film matches.</li>
+    }
+  </ul>
+  <div class="actions">
+    <button type="button" class="button" (click)="cancel()">Cancel</button>
+  </div>
+</dialog>

@@ -1,0 +1,114 @@
+<header class="toolbar">
+  <app-nav />
+  <app-search-bar
+    class="search"
+    label="Search files"
+    placeholder="Search file names and folders…"
+    [help]="help"
+    [(query)]="query"
+    (leave)="focusList()"
+  />
+</header>
+
+<main class="content">
+  @switch (emptyState()) {
+    @case (null) {
+      <app-file-list class="list" />
+    }
+    @case ('loading') {
+      <div class="empty"></div>
+    }
+    @case ('no-folders') {
+      <div class="empty">
+        <app-icon class="empty-icon" name="folder-plus" />
+        <h2>No folder is listed yet</h2>
+        <p>Only the folders you list are ever read, and only when you ask for a scan.</p>
+        <a class="button primary" routerLink="/folders">
+          <app-icon name="hard-drive" /> Go to Folders
+        </a>
+      </div>
+    }
+    @case ('no-files') {
+      <div class="empty">
+        <app-icon class="empty-icon" name="film" />
+        <h2>No files listed yet</h2>
+        <p>Scan a folder to list the video files below it.</p>
+        <a class="button primary" routerLink="/folders">
+          <app-icon name="hard-drive" /> Go to Folders
+        </a>
+      </div>
+    }
+    @case ('no-match') {
+      <div class="empty">
+        <app-icon class="empty-icon" name="search" />
+        <h2>No files match “{{ query() }}”</h2>
+        <p>Press <kbd>?</kbd> in the search field for the syntax.</p>
+      </div>
+    }
+  }
+</main>
+
+@if (focused(); as file) {
+  <section class="selection" aria-label="Selected file">
+    <span class="path" [title]="focusedPath() ?? file.name">{{ focusedPath() ?? file.name }}</span>
+    @if (file.titleId; as titleId) {
+      @if (file.titleKind === 'show') {
+        <button
+          type="button"
+          class="button film"
+          title="Show the show this file is an episode of"
+          (click)="showShow(titleId)"
+        >
+          <app-icon name="tv" /> <span class="film-name">{{ file.titleName }}</span>
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="button film"
+          title="Show the film this file is a file of"
+          (click)="showFilm(titleId)"
+        >
+          <app-icon name="film" /> <span class="film-name">{{ file.titleName }}</span>
+        </button>
+      }
+    } @else {
+      <button
+        type="button"
+        class="button"
+        title="Make a film of this file, named after it"
+        (click)="newFilm(file)"
+      >
+        <app-icon name="plus" /> New film
+      </button>
+      <button
+        type="button"
+        class="button"
+        title="This file is a file of a film of the catalogue"
+        (click)="addToFilm(file)"
+      >
+        Add to a film…
+      </button>
+    }
+    <button
+      type="button"
+      class="button"
+      title="Open in the system player (Enter)"
+      [disabled]="file.state === 'missing'"
+      (click)="open(file.id)"
+    >
+      <app-icon name="play" /> Open
+    </button>
+    <button
+      type="button"
+      class="button"
+      title="Show in its folder (Shift+Enter)"
+      [disabled]="file.state === 'missing'"
+      (click)="reveal(file.id)"
+    >
+      <app-icon name="folder-open" /> Show in folder
+    </button>
+  </section>
+}
+
+<app-status-bar [listed]="listed()" [note]="note()" />
+<app-film-picker />

@@ -1,0 +1,44 @@
+<header class="toolbar">
+  <app-nav />
+  <app-search-bar
+    class="search"
+    label="Search people"
+    placeholder="Search people by name…"
+    [help]="help"
+    [(query)]="query"
+    (leave)="focusList()"
+  />
+</header>
+
+<main class="content" [class.with-detail]="focusedId() !== undefined && emptyState() === null">
+  @switch (emptyState()) {
+    @case (null) {
+      <app-person-list class="list" />
+      @if (focusedId(); as id) {
+        <app-person-detail class="detail" [personId]="id" />
+      }
+    }
+    @case ('loading') {
+      <div class="empty"></div>
+    }
+    @case ('no-people') {
+      <div class="empty">
+        <app-icon class="empty-icon" name="users" />
+        <h2>No people yet</h2>
+        <p>
+          The directors and the cast of films and shows are listed here, once a film is looked up on
+          TMDb or its credits are typed.
+        </p>
+      </div>
+    }
+    @case ('no-match') {
+      <div class="empty">
+        <app-icon class="empty-icon" name="search" />
+        <h2>Nobody matches “{{ query() }}”</h2>
+        <p>Press <kbd>?</kbd> in the search field for the syntax.</p>
+      </div>
+    }
+  }
+</main>
+
+<app-status-bar [listed]="listed()" [note]="note()" />

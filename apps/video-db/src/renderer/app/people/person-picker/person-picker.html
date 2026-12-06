@@ -1,0 +1,29 @@
+<dialog #dialog aria-labelledby="person-picker-heading" (close)="onClose()">
+  <h2 id="person-picker-heading">{{ heading() }}</h2>
+  <p class="explanation">{{ explanation() }}</p>
+  <input
+    type="search"
+    aria-label="Search people"
+    placeholder="Type a few letters of their name…"
+    spellcheck="false"
+    autocomplete="off"
+    autofocus
+    [value]="query()"
+    (input)="onInput($event)"
+  />
+  <ul>
+    @for (person of people(); track person.id) {
+      <li>
+        <button type="button" class="film" (click)="choose(person.id)">
+          <span class="name">{{ person.name }}</span>
+          <span class="facts">{{ facts(person) }}</span>
+        </button>
+      </li>
+    } @empty {
+      <li class="none">Nobody by that name.</li>
+    }
+  </ul>
+  <div class="actions">
+    <button type="button" class="button" (click)="cancel()">Cancel</button>
+  </div>
+</dialog>

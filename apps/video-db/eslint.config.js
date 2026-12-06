@@ -226,6 +226,10 @@ export default defineConfig(
     name: 'video-db/main',
     files: ['src/main/**/*.ts'],
     rules: {
+      // Electron's typings export each class as an empty subclass of its own
+      // (`class BrowserWindow extends Electron.BrowserWindow {}`) while its methods return the
+      // base class, so every window or menu Electron returns would be reported.
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
       'no-restricted-imports': layerImports({
         node: true,
         electron: 'allow',

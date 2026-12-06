@@ -36,6 +36,16 @@ pre-commit:
       glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
+    - name: video-db eslint
+      root: apps/video-db/
+      glob: '**/*.{ts,js,cjs,mjs,html}'
+      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
+      stage_fixed: true
+    - name: video-db prettier
+      root: apps/video-db/
+      glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
     - name: gallery eslint
       root: apps/gallery/
       glob: '**/*.{ts,js,cjs,mjs,html}'
@@ -81,8 +91,8 @@ commit-msg:
       run: pnpm exec commitlint --edit {1}
 
 # Checks the repository and the apps and kits that the pushed commits touch; all of them when they
-# touch anything outside apps/. The gallery runs the kit's specs. One after the other: the two
-# apps' Electron-side suites must not run at the same time.
+# touch anything outside apps/. The gallery runs the kit's specs. One after the other: no two apps'
+# Electron-side suites may run at the same time.
 pre-push:
   jobs:
     - name: root lint
@@ -100,23 +110,39 @@ pre-push:
     - name: sg-tag typecheck
       exclude:
         - 'apps/video-tool/**'
+        - 'apps/video-db/**'
         - 'apps/gallery/**'
       run: pnpm --dir apps/sg-tag typecheck
     - name: sg-tag test
       exclude:
         - 'apps/video-tool/**'
+        - 'apps/video-db/**'
         - 'apps/gallery/**'
       run: pnpm --dir apps/sg-tag test
     - name: video-tool typecheck
       exclude:
         - 'apps/sg-tag/**'
+        - 'apps/video-db/**'
         - 'apps/gallery/**'
       run: pnpm --dir apps/video-tool typecheck
     - name: video-tool test
       exclude:
         - 'apps/sg-tag/**'
+        - 'apps/video-db/**'
         - 'apps/gallery/**'
       run: pnpm --dir apps/video-tool test
+    - name: video-db typecheck
+      exclude:
+        - 'apps/sg-tag/**'
+        - 'apps/video-tool/**'
+        - 'apps/gallery/**'
+      run: pnpm --dir apps/video-db typecheck
+    - name: video-db test
+      exclude:
+        - 'apps/sg-tag/**'
+        - 'apps/video-tool/**'
+        - 'apps/gallery/**'
+      run: pnpm --dir apps/video-db test
     - name: ui typecheck
       exclude:
         - 'apps/**'
@@ -125,9 +151,11 @@ pre-push:
       exclude:
         - 'apps/sg-tag/**'
         - 'apps/video-tool/**'
+        - 'apps/video-db/**'
       run: pnpm --dir apps/gallery typecheck
     - name: gallery test
       exclude:
         - 'apps/sg-tag/**'
         - 'apps/video-tool/**'
+        - 'apps/video-db/**'
       run: pnpm --dir apps/gallery test

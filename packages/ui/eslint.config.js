@@ -11,22 +11,23 @@ import tseslint from 'typescript-eslint';
 /** Bare Node built-in specifiers (`fs`, `path`…); `node:`-only modules are covered by the `node:*` pattern. */
 const nodeBuiltins = builtinModules.filter((name) => !name.startsWith('_') && !name.includes(':'));
 
+/** Escapes regular expression metacharacters in a literal segment. */
+const escapeRegExp = (/** @type {string} */ value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /** The kit runs in the renderer: no Node, no Electron, and nothing from an app. */
 const rendererImports = [
   'error',
   {
-    paths: [
-      { name: 'electron', message: 'Electron APIs are not available in the renderer.' },
-      ...['@sg/electron-kit/main', '@sg/electron-kit/preload'].map((name) => ({
-        name,
-        message: `${name} is for the Electron side, not the renderer.`,
-      })),
-    ],
+    paths: [{ name: 'electron', message: 'Electron APIs are not available in the renderer.' }],
     patterns: [
       {
         group: ['node:*', ...nodeBuiltins],
         message: 'Node built-ins are not available in the renderer.',
       },
+      ...['@sg/electron-kit/main', '@sg/electron-kit/preload'].map((name) => ({
+        regex: String.raw`^${escapeRegExp(name)}(?:/|$)`,
+        message: `${name} is for the Electron side, not the renderer.`,
+      })),
       {
         group: ['**/apps', '**/apps/**', '@shared/*'],
         message: 'The kit never imports from an app: an app passes what a piece needs.',
@@ -40,7 +41,7 @@ export default defineConfig(
 
   {
     name: 'ui/typescript',
-    files: ['**/*.{ts,js}'],
+    files: ['**/*.{ts,js,cjs,mjs}'],
     extends: [
       eslint.configs.recommended,
       tseslint.configs.strictTypeChecked,
@@ -119,7 +120,7 @@ export default defineConfig(
   },
   {
     name: 'ui/javascript',
-    files: ['**/*.js'],
+    files: ['**/*.{js,cjs,mjs}'],
     extends: [tseslint.configs.disableTypeChecked],
   },
 

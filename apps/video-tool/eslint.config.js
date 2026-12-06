@@ -37,6 +37,9 @@ const layerKits = {
   '@sg/electron-kit/preload': 'preload',
 };
 
+/** Escapes regular expression metacharacters in a literal segment. */
+const escapeRegExp = (/** @type {string} */ value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /**
  * Enforces the process boundaries: each layer only reaches the others through `@shared/*` contracts,
  * and uses only the kit entry points written for it. Every layer is also kept from kit-only
@@ -66,12 +69,6 @@ function layerImports({ name: layerName, node, electron, forbiddenLayers }, allo
               },
             ]),
         ...kitOnlyPackages.map((name) => ({ name, message: kitOnly })),
-        ...Object.entries(layerKits)
-          .filter(([, kitLayer]) => kitLayer !== layerName)
-          .map(([name, kitLayer]) => ({
-            name,
-            message: `${name} is for the ${kitLayer} layer only.`,
-          })),
       ],
       patterns: [
         ...(node
@@ -82,6 +79,25 @@ function layerImports({ name: layerName, node, electron, forbiddenLayers }, allo
                 message: 'Node built-ins are not available in this layer.',
               },
             ]),
+        ...Object.entries(layerKits)
+          .filter(([, kitLayer]) => kitLayer !== layerName)
+          .map(([name, kitLayer]) => ({
+            regex: String.raw`^${escapeRegExp(name)}(?:/|$)`,
+            message: `${name} is for the ${kitLayer} layer only.`,
+          })),
+        ...(layerName === 'renderer'
+          ? [
+              {
+                regex: '^@sg/ui/',
+                message: 'Import from "@sg/ui", not a file inside it.',
+              },
+            ]
+          : []),
+        {
+          regex: '(?:^|/)packages/',
+          message:
+            'Import a workspace package by its name (@sg/…), never by a relative path into packages/.',
+        },
         // The kits' entry points are named after layers too: layerKits covers them.
         ...forbiddenLayers.map((layer) => ({
           group: [`**/${layer}`, `**/${layer}/**`, '!@sg/**'],
@@ -94,10 +110,13 @@ function layerImports({ name: layerName, node, electron, forbiddenLayers }, allo
           ],
           message: kitOnly,
         },
-        ...otherApps.map((app) => ({
-          group: [`**/${app}`, `**/${app}/**`],
-          message: `Do not import from ${app}, another app; share code through packages/.`,
-        })),
+        ...otherApps.map((app) => {
+          const name = escapeRegExp(app);
+          return {
+            regex: String.raw`^(?:${name}(?:/|$)|(?:\.\./)+(?:apps/)?${name}/(?:src|scripts|package\.json|angular\.json)(?:/|$)|.*/apps/${name}(?:/|$))`,
+            message: `Do not import from ${app}, another app; share code through packages/.`,
+          };
+        }),
       ],
     },
   ];
@@ -116,7 +135,7 @@ export default defineConfig(
 
   {
     name: 'video-tool/typescript',
-    files: ['**/*.{ts,js}'],
+    files: ['**/*.{ts,js,cjs,mjs}'],
     extends: [
       eslint.configs.recommended,
       tseslint.configs.strictTypeChecked,
@@ -195,7 +214,7 @@ export default defineConfig(
   },
   {
     name: 'video-tool/javascript',
-    files: ['**/*.js'],
+    files: ['**/*.{js,cjs,mjs}'],
     extends: [tseslint.configs.disableTypeChecked],
   },
 

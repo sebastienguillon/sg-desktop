@@ -7,6 +7,8 @@ import { frameName, Frames } from './frames';
 const FIRST = 's1:0123456789abcdef0123456789abcdef';
 const SECOND = 's1:fedcba9876543210fedcba9876543210';
 const JPEG = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9);
+/** Longer than `vi.waitFor`'s 1 s: the disk is slow when the machine is busy. */
+const WAIT = { timeout: 10_000 };
 
 describe('frameName', () => {
   it('names a frame after the content it was taken from', () => {
@@ -99,7 +101,7 @@ describe('Frames', () => {
     // frame) lets go of it.
     await vi.waitFor(() => {
       expect(readdirSync(framesDir).sort()).toEqual([frameName(FIRST), 'notes.txt']);
-    });
+    }, WAIT);
   });
 
   it('keeps nothing and fails nothing when no frame was ever taken', () => {

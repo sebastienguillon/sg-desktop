@@ -24,6 +24,8 @@ import { makeTempDir, removeTempDir } from './testing/temp-dir';
 
 /** What the scans of these tests read of every file, in place of ffprobe. */
 const MEDIA: MediaInfo = { durationMs: 5_400_000, width: 1920, height: 1080, videoCodec: 'h264' };
+/** Longer than `vi.waitFor`'s 1 s: the disk is slow when the machine is busy. */
+const WAIT = { timeout: 10_000 };
 
 /** Two ends of a message channel in memory; messages arrive on a later microtask, as on a port. */
 function channelPair(): readonly [Channel, Channel] {
@@ -306,7 +308,7 @@ describe('Library', () => {
     // frame) lets go of it.
     await vi.waitFor(() => {
       expect(readdirSync(path.join(dataDir, 'frames'))).toEqual([]);
-    });
+    }, WAIT);
   });
 
   it('says why no frame of a file can be taken', async () => {

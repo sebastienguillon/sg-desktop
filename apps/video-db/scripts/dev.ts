@@ -12,7 +12,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { electronBuilds } from './electron-build.ts';
 
 /** An uncommon default, so that another project's `ng serve` on 4200 is never picked up by mistake. */
-const PORT = Number(process.env['VIDEO_DB_DEV_PORT'] ?? 4319);
+const PORT = Number(process.env['VIDEO_DB_DEV_PORT'] ?? 4320);
 const DEV_SERVER = `http://localhost:${PORT}`;
 const require = createRequire(import.meta.url);
 const electronBinary = require('electron') as string;

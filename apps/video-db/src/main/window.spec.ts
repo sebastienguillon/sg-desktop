@@ -7,7 +7,7 @@ vi.mock('electron', () => ({ BrowserWindow: vi.fn(), nativeTheme: {}, shell: {} 
 describe('originOf', () => {
   it('is the scheme and host of a URL, the port included', () => {
     expect(originOf('app://bundle/folders')).toBe('app://bundle');
-    expect(originOf('http://localhost:4319/index.html?x=1#y')).toBe('http://localhost:4319');
+    expect(originOf('http://localhost:4320/index.html?x=1#y')).toBe('http://localhost:4320');
     expect(originOf('APP://Bundle/')).toBe('app://bundle');
   });
 

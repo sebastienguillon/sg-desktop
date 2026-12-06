@@ -205,7 +205,7 @@ pnpm package     # installers in release/
 pnpm icons       # draws the app icon into build/ and docs/brand/, after a change to its design
 ```
 
-`pnpm dev` uses port 4319 (`VIDEO_DB_DEV_PORT` changes it) and its own profile in `.dev-data/`
+`pnpm dev` uses port 4320 (`VIDEO_DB_DEV_PORT` changes it) and its own profile in `.dev-data/`
 (`VIDEO_DB_USER_DATA` changes it), so development never touches the catalogue of the installed app.
 
 ## Source layout

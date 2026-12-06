@@ -47,8 +47,8 @@ describe('contentSecurityPolicy', () => {
   });
 
   it('lets the window reach the development server it is loaded from, and nothing else', () => {
-    expect(contentSecurityPolicy('http://localhost:4319')).toContain(
-      "connect-src 'self' ws://localhost:4319;",
+    expect(contentSecurityPolicy('http://localhost:4320')).toContain(
+      "connect-src 'self' ws://localhost:4320;",
     );
   });
 });

@@ -100,13 +100,13 @@ describe('Classification', () => {
     await mount({
       ...entry,
       flagged: true,
-      reviewReasons: ['place not stated', 'tail frame failed'],
+      reviewReasons: ['audio too quiet', 'end frame missing'],
     });
 
     expect(text('.notice p')).toBe('Flagged for further review');
     expect([...host.querySelectorAll('.notice li')].map((item) => item.textContent)).toEqual([
-      'place not stated',
-      'tail frame failed',
+      'audio too quiet',
+      'end frame missing',
     ]);
   });
 

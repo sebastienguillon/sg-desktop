@@ -7,8 +7,8 @@ import { FakeWorkerClient, fakeDesktop, settle } from '../../testing/fake-worker
 import { CatalogSettings } from './catalog-settings';
 
 const status: CatalogStatus = {
-  path: 'D:\\Drama\\media_catalog_5770_updated.csv',
-  rows: 5_770,
+  path: 'D:\\Media\\media_catalog.csv',
+  rows: 1_240,
   invalid: 0,
   problems: [],
   error: null,
@@ -62,7 +62,7 @@ describe('CatalogSettings', () => {
       problems: ['Row 7: no source path.', 'Row 9: no category.'],
     });
     expect(text('dd code')).toBe(status.path);
-    expect(text('.counts')).toBe('5,770 files classified · 2 rows could not be read');
+    expect(text('.counts')).toBe('1,240 files classified · 2 rows could not be read');
     expect([...host.querySelectorAll('.problems li')].map((item) => item.textContent)).toEqual([
       'Row 7: no source path.',
       'Row 9: no category.',

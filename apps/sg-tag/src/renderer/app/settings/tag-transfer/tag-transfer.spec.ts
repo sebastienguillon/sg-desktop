@@ -1440,8 +1440,8 @@ describe('TagTransfer', () => {
   });
   describe('from a classification catalog', () => {
     const chosen: CatalogStatus = {
-      path: 'D:\\Drama\\media_catalog_5770_updated.csv',
-      rows: 5_770,
+      path: 'D:\\Media\\media_catalog.csv',
+      rows: 1_240,
       invalid: 0,
       problems: [],
       error: null,
@@ -1450,39 +1450,39 @@ describe('TagTransfer', () => {
     const catalog: TagImportSource = {
       token: 'token-cat',
       kind: 'catalog',
-      name: 'media_catalog_5770_updated.csv',
+      name: 'media_catalog.csv',
       exportedAt: '2026-10-18T12:00:00.000Z',
       platform: null,
-      files: 5_003,
-      tags: 66,
+      files: 1_060,
+      tags: 42,
       invalid: 0,
       problems: [],
       tagStudio: null,
       catalog: {
         filters: NONE,
-        rows: 5_770,
-        matching: { lowConfidence: 35, flagged: 757, unclear: 34 },
-        leftOut: 767,
+        rows: 1_240,
+        matching: { lowConfidence: 14, flagged: 158, unclear: 12 },
+        leftOut: 180,
         renamed: 0,
-        formatsWithoutTag: 790,
-        filesWithoutFormat: 700,
+        formatsWithoutTag: 120,
+        filesWithoutFormat: 95,
         formatItems: [
-          { name: 'phone video', files: 133 },
-          { name: 'subtitles', files: 41 },
+          { name: 'phone video', files: 48 },
+          { name: 'subtitles', files: 19 },
         ],
       },
     };
     const catalogPreview: TagImportPreview = {
       ...restore,
       planId: 9,
-      found: { samePlace: 4_990, moved: 10, shared: 0 },
+      found: { samePlace: 1_047, moved: 10, shared: 0 },
       notFound: { missing: 0, uncompared: 0, folder: 0, ambiguous: 0, notMedia: 0, notFound: 3 },
       folders: [
         {
-          exported: 'D:\\Drama\\!Unsorted\\2026-10',
-          files: 5_003,
-          found: 5_000,
-          foundIn: ['D:\\Drama'],
+          exported: 'D:\\Media\\Inbox\\2026-04',
+          files: 1_060,
+          found: 1_057,
+          foundIn: ['D:\\Media'],
           inLibrary: false,
           suspicious: false,
           addable: false,
@@ -1490,9 +1490,9 @@ describe('TagTransfer', () => {
       ],
       movedItems: [],
       missedItems: [],
-      additions: { assignments: 5_017, files: 5_000, newTags: 0, favorites: 0 },
-      additionsWithChanged: { assignments: 5_017, files: 5_000, newTags: 0, favorites: 0 },
-      definitions: { ...noDefinitions, created: 64, links: 45 },
+      additions: { assignments: 1_072, files: 1_057, newTags: 0, favorites: 0 },
+      additionsWithChanged: { assignments: 1_072, files: 1_057, newTags: 0, favorites: 0 },
+      definitions: { ...noDefinitions, created: 40, links: 28 },
     };
 
     /** The catalog chosen in Settings is `shown`. */
@@ -1541,20 +1541,20 @@ describe('TagTransfer', () => {
       expect(worker.callsTo('planTagImport')).toEqual([['token-cat']]);
       const shown = host.querySelector('app-tag-import-preview');
       expect(text(shown?.querySelector('h3'))).toBe(
-        'Import tags from the classification catalog “media_catalog_5770_updated.csv”?',
+        'Import tags from the classification catalog “media_catalog.csv”?',
       );
       expect(text(shown?.querySelector('.about'))).toBe(
-        'Last changed on October 18, 2026 · 5,003 classified files · 66 tags',
+        'Last changed on October 18, 2026 · 1,060 classified files · 42 tags',
       );
       expect(text(shown?.querySelector('.filters legend'))).toBe(
-        '767 of the 5,770 rows are left out:',
+        '180 of the 1,240 rows are left out:',
       );
       expect(
         [...(shown?.querySelectorAll('.filters label') ?? [])].map((label) => text(label)),
       ).toEqual([
-        'Include the 35 rows of low confidence',
-        'Include the 757 rows flagged for further review',
-        'Include the 34 rows whose subject is unclear (Needs context or audio review)',
+        'Include the 14 rows of low confidence',
+        'Include the 158 rows flagged for further review',
+        'Include the 12 rows whose subject is unclear (Needs context or audio review)',
       ]);
       const shownText = text(shown);
       expect(shownText).toContain(
@@ -1562,15 +1562,15 @@ describe('TagTransfer', () => {
       );
       expect(shownText).toContain('Folder of the catalog');
       expect(shownText).toContain(
-        '790 format tags, on 700 files, are left out: no tag has their name. Make a tag of one, or an alias of a tag, and import again to add it.',
+        '120 format tags, on 95 files, are left out: no tag has their name. Make a tag of one, or an alias of a tag, and import again to add it.',
       );
       expect(
         [...(shown?.querySelectorAll('[aria-label="Format tags left out"] li') ?? [])].map((item) =>
           text(item),
         ),
-      ).toEqual(['phone video · 133 files', 'subtitles · 41 files', '… and 788 more']);
+      ).toEqual(['phone video · 48 files', 'subtitles · 19 files', '… and 118 more']);
 
-      const low = checkbox('Include the 35 rows of low confidence');
+      const low = checkbox('Include the 14 rows of low confidence');
       if (low) {
         low.checked = true;
         low.dispatchEvent(new Event('change'));
@@ -1581,7 +1581,7 @@ describe('TagTransfer', () => {
         [NONE],
         [{ ...NONE, lowConfidence: true }],
       ]);
-      expect(checkbox('Include the 35 rows of low confidence')?.checked).toBe(true);
+      expect(checkbox('Include the 14 rows of low confidence')?.checked).toBe(true);
     });
 
     it('says how an import from a catalog ended, in its own words', async () => {
@@ -1589,13 +1589,13 @@ describe('TagTransfer', () => {
       worker.respond('openCatalogImport', () => catalog);
       worker.respond('planTagImport', () => catalogPreview);
       worker.respond('applyTagImport', () => ({
-        assignments: 5_017,
-        files: 5_000,
+        assignments: 1_072,
+        files: 1_057,
         newTags: 0,
         favorites: 0,
         skipped: 2,
         notFound: 3,
-        definitions: { created: 64, aliases: 0, links: 45, skipped: 0 },
+        definitions: { created: 40, aliases: 0, links: 28, skipped: 0 },
       }));
       button('Import from catalog…')?.click();
       await render();
@@ -1616,11 +1616,11 @@ describe('TagTransfer', () => {
     const library: TagImportSource = {
       token: 'token-ts',
       kind: 'tagStudio',
-      name: '/Users/seb/Pictures/Drama',
-      exportedAt: '2026-11-15T12:00:00.000Z',
+      name: '/Users/alex/Pictures/Trips',
+      exportedAt: '2026-08-10T12:00:00.000Z',
       platform: null,
-      files: 2_964,
-      tags: 296,
+      files: 1_420,
+      tags: 118,
       invalid: 0,
       problems: [],
       catalog: null,
@@ -1629,18 +1629,18 @@ describe('TagTransfer', () => {
         renamed: 1,
         renamedItems: [
           {
-            from: 'Diversity, Equity, and Inclusion',
-            to: 'Diversity Equity and Inclusion',
+            from: 'North, South, and West',
+            to: 'North South and West',
             why: 'characters',
           },
         ],
         leftOut: {
-          colors: 5,
+          colors: 4,
           icons: 0,
           categories: 0,
           hidden: 0,
           fields: 0,
-          builtIn: 3,
+          builtIn: 2,
           broken: 0,
           otherFolders: 0,
         },
@@ -1649,14 +1649,14 @@ describe('TagTransfer', () => {
     const libraryPreview: TagImportPreview = {
       ...restore,
       planId: 7,
-      found: { samePlace: 2_587, moved: 330, shared: 0 },
-      notFound: { missing: 0, uncompared: 0, folder: 0, ambiguous: 6, notMedia: 37, notFound: 4 },
+      found: { samePlace: 1_240, moved: 145, shared: 0 },
+      notFound: { missing: 0, uncompared: 0, folder: 0, ambiguous: 5, notMedia: 24, notFound: 6 },
       folders: [
         {
-          exported: '/Users/seb/Pictures/Drama',
-          files: 2_964,
-          found: 2_917,
-          foundIn: ['/Users/seb/Pictures/Drama'],
+          exported: '/Users/alex/Pictures/Trips',
+          files: 1_420,
+          found: 1_385,
+          foundIn: ['/Users/alex/Pictures/Trips'],
           inLibrary: true,
           suspicious: false,
           addable: false,
@@ -1664,17 +1664,17 @@ describe('TagTransfer', () => {
       ],
       movedItems: [
         {
-          exported: '/Users/seb/Pictures/Drama/Old/a.mp4',
-          current: '/Users/seb/Pictures/Drama/New/a.mp4',
+          exported: '/Users/alex/Pictures/Trips/Old/a.mp4',
+          current: '/Users/alex/Pictures/Trips/New/a.mp4',
         },
       ],
       missedItems: [
-        { exported: '/Users/seb/Pictures/Drama/One/b.jpg', reason: 'ambiguous' },
-        { exported: '/Users/seb/Pictures/Drama/notes.pdf', reason: 'notMedia' },
+        { exported: '/Users/alex/Pictures/Trips/One/b.jpg', reason: 'ambiguous' },
+        { exported: '/Users/alex/Pictures/Trips/notes.pdf', reason: 'notMedia' },
       ],
-      additions: { assignments: 4_780, files: 2_914, newTags: 0, favorites: 0 },
-      additionsWithChanged: { assignments: 4_780, files: 2_914, newTags: 0, favorites: 0 },
-      definitions: { ...noDefinitions, created: 296, aliases: 61, links: 43 },
+      additions: { assignments: 2_310, files: 1_380, newTags: 0, favorites: 0 },
+      additionsWithChanged: { assignments: 2_310, files: 1_380, newTags: 0, favorites: 0 },
+      definitions: { ...noDefinitions, created: 118, aliases: 24, links: 19 },
     };
 
     const openLibrary = async (): Promise<void> => {
@@ -1691,33 +1691,33 @@ describe('TagTransfer', () => {
       const shown = host.querySelector('app-tag-import-preview');
       expect(worker.callsTo('planTagImport')).toEqual([['token-ts']]);
       expect(text(shown?.querySelector('h3'))).toBe(
-        'Import tags from the TagStudio library “/Users/seb/Pictures/Drama”?',
+        'Import tags from the TagStudio library “/Users/alex/Pictures/Trips”?',
       );
       expect(text(shown?.querySelector('.about'))).toBe(
-        'Last changed on November 15, 2026 · 2,964 tagged files · 296 tags',
+        'Last changed on August 10, 2026 · 1,420 tagged files · 118 tags',
       );
       const shownText = text(shown);
       expect(shownText).toContain(
-        '330 moved since TagStudio last saw them, recognized by their name',
+        '145 moved since TagStudio last saw them, recognized by their name',
       );
       expect(shownText).toContain(
-        '6 are no longer at their place, and several files have their name',
+        '5 are no longer at their place, and several files have their name',
       );
-      expect(shownText).toContain('37 are not images or videos, which SG Tag does not index');
+      expect(shownText).toContain('24 are not images or videos, which SG Tag does not index');
       expect(shownText).toContain(
-        '/Users/seb/Pictures/Drama/One/b.jpg several files have this name',
+        '/Users/alex/Pictures/Trips/One/b.jpg several files have this name',
       );
-      expect(shownText).toContain('/Users/seb/Pictures/Drama/notes.pdf not an image or a video');
+      expect(shownText).toContain('/Users/alex/Pictures/Trips/notes.pdf not an image or a video');
       expect(shownText).toContain(
-        'Diversity, Equity, and Inclusion → Diversity Equity and Inclusion · a comma, a double quote, a leading = or a control character',
+        'North, South, and West → North South and West · a comma, a double quote, a leading = or a control character',
       );
       expect(
         [...(shown?.querySelectorAll('[aria-label="Not carried over"] li') ?? [])].map((item) =>
           text(item),
         ),
-      ).toEqual(['The colors of 5 tags', '3 built-in tags of TagStudio not in use, or Meta Tags']);
+      ).toEqual(['The colors of 4 tags', '2 built-in tags of TagStudio not in use, or Meta Tags']);
       expect(text(shown?.querySelector('.summary'))).toBe(
-        'Importing adds 4,780 tags to 2,914 files, creates 296 new tags, and adds 61 aliases and 43 parent tags.',
+        'Importing adds 2,310 tags to 1,380 files, creates 118 new tags, and adds 24 aliases and 19 parent tags.',
       );
     });
 
@@ -1733,7 +1733,7 @@ describe('TagTransfer', () => {
     });
 
     it('says what was imported, and why some files were not', async () => {
-      worker.respond('applyTagImport', () => ({ ...result, skipped: 0, notFound: 47 }));
+      worker.respond('applyTagImport', () => ({ ...result, skipped: 0, notFound: 35 }));
       await openLibrary();
 
       button('Import tags')?.click();
@@ -1741,7 +1741,7 @@ describe('TagTransfer', () => {
 
       expect(worker.callsTo('applyTagImport')).toEqual([['token-ts', 7, true]]);
       expect(text(host.querySelector('.outcome'))).toContain(
-        '47 files of the TagStudio library were not found, or are not images or videos, so their tags were not imported. Import from TagStudio again once the files are in your library folders: tags already imported are skipped.',
+        '35 files of the TagStudio library were not found, or are not images or videos, so their tags were not imported. Import from TagStudio again once the files are in your library folders: tags already imported are skipped.',
       );
       expect(document.activeElement).toBe(button('Import from TagStudio…'));
     });

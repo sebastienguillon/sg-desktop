@@ -13,7 +13,7 @@ import { CatalogError, joinTranscripts, manifestBindsTranscripts } from './catal
 import type { TranscriptSegment } from './catalog-transcripts';
 export { CatalogError } from './catalog-transcripts';
 
-/** Largest catalog read: the one it was made for is 7.6 MB, for 5,770 files. */
+/** Largest catalog read; a catalog of several thousand files is typically a few megabytes. */
 export const MAX_CATALOG_BYTES = 256 * 1024 * 1024;
 /** Rows read, at most. */
 export const MAX_CATALOG_ROWS = 1_000_000;
@@ -77,7 +77,7 @@ export interface CatalogRow {
   readonly confidence: string | null;
   /** Further review is needed: `Needs further review` is `True`, or gives reasons. */
   readonly flagged: boolean;
-  /** Why, when the catalog says: `["place not stated"]`. */
+  /** Why, when the catalog says: `["audio too quiet"]`. */
   readonly reviewReasons: readonly string[];
   readonly reviewStatus: string | null;
   readonly topic: string | null;

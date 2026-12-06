@@ -15,9 +15,10 @@
  * Contrast, checked by tests/tokens.spec.js: --text, --text-muted, --danger, --warning and
  * --success meet WCAG AA (4.5:1) on --bg, --surface and --chrome-bg, in both schemes. --accent as
  * text meets it on --bg and --surface only (4.48:1 on the light --chrome-bg): no accent-colored
- * text on a toolbar or rail. --accent-text meets it on --accent-fill and --accent-fill-hover, and
- * --focus-ring meets 3:1 on --bg, --surface, --chrome-bg and --field-bg. --text-faint is below AA:
- * for icons and decoration only.
+ * text on a toolbar or rail. --accent-text meets it on --accent-fill and --accent-fill-hover.
+ * Non-text UI parts meet 3:1 in both schemes: --focus-ring and --border-strong on --bg, --surface,
+ * --chrome-bg and --field-bg, and --accent-fill on --bg, --surface, --chrome-bg and --tile-bg.
+ * --text-faint is below AA: for icons and decoration only.
  */
 :root {
   color-scheme: light dark;
@@ -30,15 +31,15 @@
   --hover: light-dark(#ebebef, #2a2b31);
   --border: light-dark(#d9d9de, #2f3036);
   /* Form-control borders. */
-  --border-strong: light-dark(#8a8c95, #6c6e77);
+  --border-strong: light-dark(#84868f, #6c6e77);
   --text: light-dark(#1b1c1f, #e8e9ed);
   --text-muted: light-dark(#63656e, #a0a2ab);
   --text-faint: light-dark(#9c9ea6, #6c6e77);
   --accent: light-dark(#d2016f, #ff298c);
-  /* Primary buttons, with --accent-text on them. */
-  --accent-fill: light-dark(#d2016f, #d2016f);
+  /* Primary buttons and progress fills, with --accent-text on buttons. */
+  --accent-fill: light-dark(#d2016f, #da0173);
   /* A primary button under the pointer: --accent-fill with 12% black. */
-  --accent-fill-hover: light-dark(#b90162, #b90162);
+  --accent-fill-hover: light-dark(#b90162, #c00165);
   --accent-text: light-dark(#ffffff, #ffffff);
   --accent-soft: light-dark(
     color-mix(in srgb, var(--accent) 10%, transparent),

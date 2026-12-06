@@ -201,7 +201,7 @@ fieldset {
   font-size: 14px;
 }
 
-.icon-button:hover:not(:disabled),
+.icon-button:hover:not(:disabled, [aria-disabled='true']),
 .icon-button.active {
   background: var(--hover);
   color: var(--text);
@@ -209,6 +209,12 @@ fieldset {
 
 .icon-button:disabled {
   opacity: 0.5;
+}
+
+/* Unavailable, but still focusable: the focus stays, and the reason it is unavailable is read. */
+.icon-button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /*
@@ -307,8 +313,16 @@ fieldset {
 }
 
 .input[aria-invalid='true'],
+.select[aria-invalid='true'],
 .input-group:has(input[aria-invalid='true']) {
   border-color: var(--danger);
+}
+
+.input:disabled,
+.select:disabled,
+.input-group:has(input:disabled),
+.choice:has(input:disabled) {
+  opacity: 0.5;
 }
 
 /* A field something is dragged over, which a drop would fill. */
@@ -369,15 +383,18 @@ fieldset {
 .progress::after {
   content: '';
   position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(var(--value, 0) * 100%);
+  inset: 0;
   border-radius: inherit;
   background: var(--accent-fill);
-  transition: width 0.25s linear;
+  transform-origin: left;
+  transform: scaleX(var(--value, 0));
+  transition: transform 0.25s linear;
 }
 
 .progress.indeterminate::after {
+  inset: 0 auto 0 0;
   width: 30%;
+  transform: none;
   animation: slide 1.4s ease-in-out infinite;
 }
 

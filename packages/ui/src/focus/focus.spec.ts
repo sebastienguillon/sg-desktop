@@ -47,6 +47,16 @@ describe('focus', () => {
 
       expect(focusLost(document)).toBe(true);
     });
+
+    it('is lost when focus sits on the document root', () => {
+      const rootDocument = {
+        activeElement: document.documentElement,
+        body: document.body,
+        documentElement: document.documentElement,
+      } as unknown as Document;
+
+      expect(focusLost(rootDocument)).toBe(true);
+    });
   });
 
   describe('keepFocusIn', () => {

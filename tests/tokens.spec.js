@@ -30,17 +30,27 @@ const PAIRS = [
   ['--accent-text', '--accent-fill-hover'],
 ];
 
-/** The focus ring meets 3:1 on every background a control sits on, in both schemes. */
-const RING_PAIRS = ['--bg', '--surface', '--chrome-bg', '--field-bg'].map((background) => [
-  '--focus-ring',
-  background,
-]);
+/** Non-text UI parts meet 3:1 (WCAG 1.4.11) on every background they sit on, in both schemes. */
+const NON_TEXT_PAIRS = [
+  ...['--bg', '--surface', '--chrome-bg', '--field-bg'].map((background) => [
+    '--focus-ring',
+    background,
+  ]),
+  ...['--bg', '--surface', '--chrome-bg', '--field-bg'].map((background) => [
+    '--border-strong',
+    background,
+  ]),
+  ...['--bg', '--surface', '--chrome-bg', '--tile-bg'].map((background) => [
+    '--accent-fill',
+    background,
+  ]),
+];
 
 /** The light and the dark value of each token written `light-dark(#rrggbb, #rrggbb)`. */
 function hexTokens() {
   /** @type {Map<string, { light: string; dark: string }>} */
   const tokens = new Map();
-  const pattern = /(--[a-z-]+):\s*light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)/gi;
+  const pattern = /(--[a-z0-9-]+):\s*light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)/gi;
   for (const [, name = '', light = '', dark = ''] of TOKENS.matchAll(pattern)) {
     tokens.set(name, { light: light.toLowerCase(), dark: dark.toLowerCase() });
   }
@@ -91,13 +101,13 @@ test('text colors meet WCAG AA on the backgrounds the house rule names, in both 
   assertContrast(PAIRS, AA);
 });
 
-test('the focus ring meets 3:1 on every background, in both schemes', () => {
-  assertContrast(RING_PAIRS, NON_TEXT);
+test('non-text UI parts meet 3:1 on every background they sit on, in both schemes', () => {
+  assertContrast(NON_TEXT_PAIRS, NON_TEXT);
 });
 
 test('the gallery shows every color token', () => {
   const demo = read('apps/gallery/src/app/colors-demo/colors-demo.ts');
-  const names = [...TOKENS.matchAll(/(--[a-z-]+):\s*light-dark\(/g)].map(([, name]) => name);
+  const names = [...TOKENS.matchAll(/(--[a-z0-9-]+):\s*light-dark\(/g)].map(([, name]) => name);
   assert.ok(names.length > 0, 'tokens.css holds no light-dark() token');
   for (const name of names) {
     assert.ok(demo.includes(`'${name}'`), `${name} is missing from the gallery's colors demo`);

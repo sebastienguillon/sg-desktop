@@ -1,4 +1,4 @@
-import { Component, DOCUMENT, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, DOCUMENT, inject, input, output, signal } from '@angular/core';
 
 /** How far an arrow key moves it, in pixels; with Shift, four times as far. */
 const KEY_STEP = 16;
@@ -30,6 +30,7 @@ const KEY_STEP = 16;
     '(pointermove)': 'onPointerMove($event)',
     '(pointerup)': 'onPointerUp()',
     '(pointercancel)': 'onPointerUp()',
+    '(lostpointercapture)': 'onPointerUp()',
     '(keydown)': 'onKeydown($event)',
     '(dblclick)': 'commit(defaultValue())',
   },
@@ -52,6 +53,15 @@ export class Splitter {
   /** Where the drag started, the width then, and the width it gives now. */
   private drag: { readonly x: number; readonly value: number; width: number } | null = null;
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      if (this.drag !== null) {
+        this.drag = null;
+        this.root.style.cursor = '';
+      }
+    });
+  }
+
   protected onPointerDown(event: PointerEvent): void {
     if (event.button !== 0) {
       return;
@@ -67,8 +77,11 @@ export class Splitter {
   protected onPointerMove(event: PointerEvent): void {
     if (this.drag !== null) {
       // The panel is on the right: moving left widens it.
-      this.drag.width = this.clamp(this.drag.value + this.drag.x - event.clientX);
-      this.resized.emit(this.drag.width);
+      const width = this.clamp(this.drag.value + this.drag.x - event.clientX);
+      if (width !== this.drag.width) {
+        this.drag.width = width;
+        this.resized.emit(width);
+      }
     }
   }
 

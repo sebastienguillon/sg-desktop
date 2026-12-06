@@ -12,7 +12,7 @@ export interface Focusable {
  */
 export function focusLost(document: Document): boolean {
   const active = document.activeElement;
-  return active === null || active === document.body;
+  return active === null || active === document.body || active === document.documentElement;
 }
 
 /**

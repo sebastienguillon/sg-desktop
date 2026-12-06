@@ -14,7 +14,7 @@
   <button type="button" class="button primary" disabled>Disabled</button>
   <button type="button" class="button" aria-disabled="true">Busy</button>
 </div>
-<p class="caption">Icon button: default, active, small, disabled</p>
+<p class="caption">Icon button: default, active, small, disabled, busy (aria-disabled)</p>
 <div class="row">
   <button type="button" class="icon-button" aria-label="Add" title="Add">
     <kit-icon name="plus" />
@@ -27,5 +27,14 @@
   </button>
   <button type="button" class="icon-button" aria-label="Delete" title="Delete" disabled>
     <kit-icon name="trash" />
+  </button>
+  <button
+    type="button"
+    class="icon-button"
+    aria-label="Refresh"
+    title="Refresh"
+    aria-disabled="true"
+  >
+    <kit-icon name="refresh-cw" />
   </button>
 </div>

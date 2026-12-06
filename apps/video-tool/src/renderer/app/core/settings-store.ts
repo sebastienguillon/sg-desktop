@@ -7,6 +7,7 @@ import type {
   OutputLocation,
   OutputSettings,
   Recipe,
+  Settings,
   ToolId,
   Trim,
 } from '@shared/model';
@@ -37,9 +38,15 @@ export class SettingsStore {
   private readonly currentDownload = signal<DownloadOptions>(DEFAULT_SETTINGS.download);
   private readonly currentLayout = signal<LayoutSettings>(DEFAULT_SETTINGS.layout);
   private readonly invalidTrims = signal<ReadonlySet<TrimField>>(new Set());
-  /** The recipe and download options as the main process has them, last loaded or sent. */
+  /** The recipe and download options as the main process has them, last loaded or confirmed saved. */
   private savedRecipe = DEFAULT_SETTINGS.recipe;
   private savedDownload = DEFAULT_SETTINGS.download;
+  /** Values currently in flight to `updateSettings`, preventing duplicate concurrent writes. */
+  private pendingRecipe: Recipe | null = null;
+  private pendingDownload: DownloadOptions | null = null;
+  /** Sections already edited by the user before a slow startup `getSettings` resolves. */
+  private readonly dirty = new Set<keyof SettingsPatch>();
+  private loaded = false;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly recipe = this.currentRecipe.asReadonly();
@@ -65,30 +72,56 @@ export class SettingsStore {
     });
   }
 
-  /** Loads the stored settings; used as an app initializer so that the first render is final. */
+  /**
+   * Loads the stored settings; used as an app initializer so that the first render is final. An
+   * answer slower than the startup allows still arrives for any section not yet edited.
+   */
   async load(): Promise<void> {
-    const timeout = new Promise<null>((resolve) => setTimeout(resolve, LOAD_TIMEOUT_MS, null));
-    const settings = await Promise.race([this.desktop.getSettings(), timeout]).catch(
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const loading = this.desktop.getSettings().then(
+      (settings) => {
+        this.applyLoaded(settings);
+      },
       (error: unknown) => {
         log.warn('Cannot load the settings:', error);
-        return null;
       },
     );
-    if (settings) {
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, LOAD_TIMEOUT_MS);
+    });
+    await Promise.race([loading, timeout]);
+    clearTimeout(timer);
+  }
+
+  private applyLoaded(settings: Settings): void {
+    this.loaded = true;
+    if (!this.dirty.has('recipe')) {
       this.savedRecipe = settings.recipe;
-      this.savedDownload = settings.download;
       this.currentRecipe.set(settings.recipe);
+    }
+    if (!this.dirty.has('output')) {
       this.currentOutput.set(settings.output);
+    }
+    if (!this.dirty.has('tool')) {
       this.currentTool.set(settings.tool);
+    }
+    if (!this.dirty.has('download')) {
+      this.savedDownload = settings.download;
       this.currentDownload.set(settings.download);
+    }
+    if (!this.dirty.has('layout')) {
       this.currentLayout.set(settings.layout);
     }
+    this.dirty.clear();
   }
 
   updateRecipe(patch: Partial<Recipe>): void {
     const next: Recipe = { ...this.currentRecipe(), ...patch };
     if (sameRecipe(next, this.currentRecipe())) {
       return;
+    }
+    if (!this.loaded) {
+      this.dirty.add('recipe');
     }
     this.currentRecipe.set(next);
     this.saveLater();
@@ -109,6 +142,9 @@ export class SettingsStore {
   }
 
   async setOutput(output: OutputSettings): Promise<void> {
+    if (!this.loaded) {
+      this.dirty.add('output');
+    }
     this.currentOutput.set(output);
     await this.save({ output }, 'Cannot save the output settings:');
   }
@@ -148,7 +184,6 @@ export class SettingsStore {
     return true;
   }
 
-  /** Shows another tool; it is the one the window opens on next time. */
   /** Changes the layout, saved at once: it changes at the end of a drag, or of a click. */
   async updateLayout(patch: Partial<LayoutSettings>): Promise<void> {
     const current = this.currentLayout();
@@ -159,13 +194,20 @@ export class SettingsStore {
     ) {
       return;
     }
+    if (!this.loaded) {
+      this.dirty.add('layout');
+    }
     this.currentLayout.set(next);
     await this.save({ layout: next }, 'Cannot save the layout:');
   }
 
+  /** Shows another tool; it is the one the window opens on next time. */
   async setTool(tool: ToolId): Promise<void> {
     if (tool === this.currentTool()) {
       return;
+    }
+    if (!this.loaded) {
+      this.dirty.add('tool');
     }
     this.currentTool.set(tool);
     await this.save({ tool }, 'Cannot save the tool shown:');
@@ -176,6 +218,9 @@ export class SettingsStore {
     const next: DownloadOptions = { ...this.currentDownload(), ...patch };
     if (sameDownload(next, this.currentDownload())) {
       return;
+    }
+    if (!this.loaded) {
+      this.dirty.add('download');
     }
     this.currentDownload.set(next);
     this.saveLater();
@@ -208,16 +253,38 @@ export class SettingsStore {
     clearTimeout(this.saveTimer);
     const recipe = this.currentRecipe();
     const download = this.currentDownload();
+    const sendRecipe = recipe !== this.savedRecipe && recipe !== this.pendingRecipe;
+    const sendDownload = download !== this.savedDownload && download !== this.pendingDownload;
     const patch: SettingsPatch = {
-      ...(recipe === this.savedRecipe ? {} : { recipe }),
-      ...(download === this.savedDownload ? {} : { download }),
+      ...(sendRecipe ? { recipe } : {}),
+      ...(sendDownload ? { download } : {}),
     };
     if (Object.keys(patch).length === 0) {
       return;
     }
-    this.savedRecipe = recipe;
-    this.savedDownload = download;
-    await this.save(patch, 'Cannot save the settings:');
+    if (sendRecipe) {
+      this.pendingRecipe = recipe;
+    }
+    if (sendDownload) {
+      this.pendingDownload = download;
+    }
+    const ok = await this.save(patch, 'Cannot save the settings:');
+    if (sendRecipe) {
+      if (ok) {
+        this.savedRecipe = recipe;
+      }
+      if (this.pendingRecipe === recipe) {
+        this.pendingRecipe = null;
+      }
+    }
+    if (sendDownload) {
+      if (ok) {
+        this.savedDownload = download;
+      }
+      if (this.pendingDownload === download) {
+        this.pendingDownload = null;
+      }
+    }
   }
 
   private saveLater(): void {
@@ -227,11 +294,13 @@ export class SettingsStore {
     }, SAVE_DELAY_MS);
   }
 
-  private async save(patch: SettingsPatch, failure: string): Promise<void> {
+  private async save(patch: SettingsPatch, failure: string): Promise<boolean> {
     try {
       await this.desktop.updateSettings(patch);
+      return true;
     } catch (error) {
       log.warn(failure, error);
+      return false;
     }
   }
 }

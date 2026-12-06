@@ -3,6 +3,9 @@
   "description": "The UI kit the apps share: tokens, base and control CSS, Angular components and directives.",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./tokens.css": "./src/tokens.css",

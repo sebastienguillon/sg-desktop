@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { locateMediaTools } from './media-tools';
 
 /** ffmpeg is not on this computer: no frame can be taken until it is. */
 export class FfmpegUnavailableError extends Error {
@@ -23,18 +23,6 @@ const INTO = 0.1;
 const NO_FRAME = new Set(['iso']);
 
 /**
- * Where ffmpeg is: next to the packaged app when it ships with one (see resources/bin/README.md),
- * else wherever the system finds `ffmpeg`.
- */
-export function locateFfmpeg(): string {
-  const name = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
-  // Only Electron knows `resourcesPath`: not there when tests run this as plain Node.
-  const { resourcesPath } = process as { readonly resourcesPath?: string };
-  const bundled = resourcesPath === undefined ? null : path.join(resourcesPath, 'bin', name);
-  return bundled !== null && existsSync(bundled) ? bundled : 'ffmpeg';
-}
-
-/**
  * A frame of a video file as a JPEG, a tenth of the way into it (`durationMs`), or its first one
  * when that cannot be read or the length is not known. ffmpeg opens the file for reading alone,
  * and writes the picture to the app, not to disk. Throws `FfmpegUnavailableError` when ffmpeg is
@@ -43,10 +31,13 @@ export function locateFfmpeg(): string {
 export async function renderFrame(
   filePath: string,
   durationMs: number | null,
-  executable = locateFfmpeg(),
+  executable: string | null = locateMediaTools(null).ffmpeg,
 ): Promise<Uint8Array> {
   if (NO_FRAME.has(path.extname(filePath).slice(1).toLowerCase())) {
     throw new Error('A disc image holds no frame that can be read.');
+  }
+  if (executable === null) {
+    throw new FfmpegUnavailableError();
   }
   const seconds = durationMs !== null && durationMs > 0 ? (durationMs / 1000) * INTO : 0;
   try {

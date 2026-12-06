@@ -130,8 +130,7 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
   allowlist (VideoDB still allows origin-wide TMDb and IMDb links). Every permission request is
   denied.
 - No network access unless the user asks. External programs run with an argument array, never
-  through a shell, and are found only through absolute `PATH` entries (VideoDB's worker still
-  resolves `ffmpeg` and `ffprobe` by bare name on `PATH` when `resources/bin` lacks them).
+  through a shell, and are found only through absolute `PATH` entries.
 - The only console access is `src/shared/log.ts`. Layers (main, preload, renderer, worker) meet only
   in `src/shared`.
 - Kits are devDependencies, never `dependencies`: every `dependencies` entry stays out of the bundles

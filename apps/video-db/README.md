@@ -57,8 +57,8 @@ many at once.
   with one Stop for all. It then says what it found, and shows the films it made or gave a new file
   to: `is:new` finds them until a later scan finds new files.
 - **Running time.** A scan reads the length and picture size of each file with ffprobe, which is
-  not part of the app: install FFmpeg, or put the executables in `resources/bin` (see its README).
-  Without it everything else works.
+  not part of the app: install FFmpeg, put the executables in `resources/bin` (see its README), or
+  point `VIDEO_DB_FFMPEG_DIR` at their folder. Without it everything else works.
 - **Export.** The whole catalogue, films and shows, with everything typed by hand, and the other
   spellings of people, can be written to a JSON file that reads without the app.
 

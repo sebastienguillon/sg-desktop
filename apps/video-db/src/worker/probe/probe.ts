@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { locateMediaTools } from './media-tools';
 
 /** What ffprobe says of a video file; each value `null` when it could not tell. */
 export interface MediaInfo {
@@ -33,18 +33,6 @@ const TIMEOUT_MS = 30_000;
 const NOT_PROBED = new Set(['iso']);
 
 /**
- * Where ffprobe is: next to the packaged app when it ships with one (see resources/bin/README.md),
- * else wherever the system finds `ffprobe`.
- */
-export function locateFfprobe(): string {
-  const name = process.platform === 'win32' ? 'ffprobe.exe' : 'ffprobe';
-  // Only Electron knows `resourcesPath`: not there when tests run this as plain Node.
-  const { resourcesPath } = process as { readonly resourcesPath?: string };
-  const bundled = resourcesPath === undefined ? null : path.join(resourcesPath, 'bin', name);
-  return bundled !== null && existsSync(bundled) ? bundled : 'ffprobe';
-}
-
-/**
  * Reads the running time, the picture size and the video codec of a file with ffprobe, which opens
  * the file for reading alone. Throws `ProbeUnavailableError` when ffprobe is not there, and any
  * other error when the file cannot be read as a video.
@@ -52,10 +40,13 @@ export function locateFfprobe(): string {
 export async function probe(
   filePath: string,
   signal: AbortSignal,
-  executable = locateFfprobe(),
+  executable: string | null = locateMediaTools(null).ffprobe,
 ): Promise<MediaInfo> {
   if (NOT_PROBED.has(path.extname(filePath).slice(1).toLowerCase())) {
     return NO_MEDIA_INFO;
+  }
+  if (executable === null) {
+    throw new ProbeUnavailableError();
   }
   const args = [
     '-v',

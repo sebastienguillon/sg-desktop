@@ -48,7 +48,7 @@ import { parseName } from './naming/parse-name';
 import { PeopleRepository } from './people/people-repository';
 import { NO_MEDIA_INFO, ProbeUnavailableError } from './probe/probe';
 import type { Disk, SurveyCounts } from './scan/scanner';
-import { DISK, RootUnreachableError, scan, survey } from './scan/scanner';
+import { diskFor, RootUnreachableError, scan, survey } from './scan/scanner';
 import { SearchService } from './search/search-service';
 import { SeriesProposer } from './series/series-proposer';
 import { ShowsRepository } from './series/shows-repository';
@@ -70,6 +70,7 @@ const PROBES_AT_ONCE = 3;
 
 export interface WorkerConfig {
   readonly dataDir: string;
+  readonly resourcesDir?: string | null;
   readonly appVersion: string;
   /** The disk as scans read it; tests give their own. */
   readonly disk?: Disk;
@@ -246,7 +247,7 @@ export class Library {
     this.db = openDatabase(path.join(config.dataDir, DATABASE_FILE), {
       backupDir: this.backupDir,
     });
-    this.disk = config.disk ?? DISK;
+    this.disk = config.disk ?? diskFor(config.resourcesDir ?? null);
     this.wait = config.wait ?? wait;
     this.frames = new Frames(path.join(config.dataDir, FRAMES_DIR));
     this.roots = new RootsRepository(this.db);

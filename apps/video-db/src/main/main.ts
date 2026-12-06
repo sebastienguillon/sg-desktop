@@ -63,6 +63,7 @@ async function main(): Promise<void> {
   const worker = new WorkerHost({
     entry: path.join(import.meta.dirname, 'worker.js'),
     dataDir,
+    resourcesDir: process.resourcesPath,
     appVersion: app.getVersion(),
     onNewerCatalogue: () => {
       // Said once: the worker is not started again. It has closed the catalogue, so nothing is

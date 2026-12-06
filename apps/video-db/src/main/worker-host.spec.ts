@@ -5,6 +5,8 @@ import { WorkerHost } from './worker-host';
 
 /** The worker processes started so far. Each ends when a test has it emit `exit`. */
 const forked = vi.hoisted((): EventEmitter[] => []);
+/** Arguments passed to each `utilityProcess.fork` call. */
+const forkedArgs = vi.hoisted((): (readonly string[])[] => []);
 
 // Electron is only there inside the app. The host is given what it uses of it: processes that
 // start nothing, and message channels.
@@ -12,12 +14,13 @@ vi.mock('electron', async () => {
   const events = await import('node:events');
   return {
     utilityProcess: {
-      fork: () => {
+      fork: (_entry: string, args: readonly string[] = []) => {
         const child = Object.assign(new events.EventEmitter(), {
           postMessage: () => undefined,
           kill: () => true,
         });
         forked.push(child);
+        forkedArgs.push(args);
         return child;
       },
     },
@@ -40,6 +43,7 @@ describe('WorkerHost', () => {
 
   beforeEach(() => {
     forked.length = 0;
+    forkedArgs.length = 0;
     vi.useFakeTimers();
     // The host logs each exit as an error.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -47,6 +51,7 @@ describe('WorkerHost', () => {
     host = new WorkerHost({
       entry: 'worker.js',
       dataDir: 'data',
+      resourcesDir: 'resources',
       appVersion: '0.0.0',
       onNewerCatalogue,
     });
@@ -56,6 +61,12 @@ describe('WorkerHost', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('passes data, resources and version arguments to the worker', () => {
+    expect(forkedArgs).toEqual([
+      ['--data-dir=data', '--resources-dir=resources', '--app-version=0.0.0'],
+    ]);
   });
 
   it('says once that the catalogue was made by a newer version, and starts no worker again', async () => {

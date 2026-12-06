@@ -16,6 +16,7 @@ const SHUTDOWN_TIMEOUT_MS = 3_000;
 export interface WorkerHostOptions {
   readonly entry: string;
   readonly dataDir: string;
+  readonly resourcesDir: string;
   readonly appVersion: string;
   /**
    * The worker ended because the catalogue was made by a newer version of the app. It is not
@@ -46,10 +47,10 @@ export class WorkerHost {
   }
 
   start(): void {
-    const { dataDir, appVersion } = this.options;
+    const { dataDir, resourcesDir, appVersion } = this.options;
     const child = utilityProcess.fork(
       this.options.entry,
-      [`--data-dir=${dataDir}`, `--app-version=${appVersion}`],
+      [`--data-dir=${dataDir}`, `--resources-dir=${resourcesDir}`, `--app-version=${appVersion}`],
       { serviceName: WORKER_SERVICE_NAME, stdio: 'inherit' },
     );
     this.child = child;

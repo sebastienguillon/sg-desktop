@@ -31,16 +31,25 @@ function expectAll(cases) {
 test('refuses pushing to master, plain or wrapped, and allows other pushes', () => {
   expectAll([
     ['git push origin master', REASONS.push],
+    ['Git push origin master', REASONS.push],
+    ['GIT.EXE push origin master', REASONS.push],
     ['git push -f origin master', REASONS.push],
+    ['git push --repo origin master', REASONS.push],
+    ['git push --repo=origin master', REASONS.push],
     ['git push origin HEAD:master', REASONS.push],
     ['git push origin +master', REASONS.push],
+    ['git push origin master:', REASONS.push],
     ['git push origin feature:refs/heads/master', REASONS.push],
     ['git push origin --delete master', REASONS.push],
     ['git push origin :master', REASONS.push],
+    ['git push origin :', REASONS.pushAll],
+    ["git push origin 'refs/heads/*:refs/heads/*'", REASONS.pushAll],
+    ["git push origin 'mas*'", REASONS.push],
     ['git push -o ci.skip origin master', REASONS.push],
     ['git -C ../other push origin master', REASONS.push],
     ["bash -c 'git push origin master'", REASONS.push],
     ['powershell -Command "git push origin master"', REASONS.push],
+    ['pwsh -command "git push origin master"', REASONS.push],
     ['cmd /c git push origin master', REASONS.push],
     ['cd /repo && git push origin master', REASONS.push],
     ['LANG=C /usr/bin/git push origin master', REASONS.push],
@@ -49,11 +58,19 @@ test('refuses pushing to master, plain or wrapped, and allows other pushes', () 
     ['git push --mirror', REASONS.pushAll],
     ['git push', REASONS.pushCurrent, { dir: masterCwd }],
     ['git push origin HEAD', REASONS.pushCurrent, { dir: masterCwd }],
+    ['git push origin HEAD:HEAD', REASONS.pushCurrent, { dir: masterCwd }],
     ['git push --follow-tags', REASONS.pushCurrent, { dir: masterCwd }],
     ['cd ../on-master; git push', REASONS.pushCurrent],
+    ['builtin cd ../on-master; git push', REASONS.pushCurrent],
+    ['set-location ../on-master; git push', REASONS.pushCurrent, { tool: 'PowerShell' }],
     ['git -C ../on-master push -u origin', REASONS.pushCurrent],
+    ['git -C../on-master push -u origin', REASONS.pushCurrent],
+    ['git --git-dir=../on-master/.git push', REASONS.pushCurrent],
+    ['git --git-dir ../on-master/.git push', REASONS.pushCurrent],
 
     ['git push -u origin ci/owner-gate', null],
+    ['git push --repo origin ci/owner-gate', null],
+    ["git push origin 'feat/*'", null],
     ['git push origin sg-tag-v1.2.0', null],
     ['git push origin --tags', null, { dir: masterCwd }],
     ['git push', null],
@@ -73,24 +90,33 @@ test('refuses skipping the git hooks', () => {
     ['git push --no-verify -u origin feature', REASONS.hooks],
     ['git merge --no-verify feature', REASONS.hooks],
     ['LEFTHOOK=0 git commit -m "Add x"', REASONS.hooks],
+    ['CI=1 LEFTHOOK=0 git commit -m "Add x"', REASONS.hooks],
+    ["bash -c 'LEFTHOOK=0 git commit -m x'", REASONS.hooks],
     ['export LEFTHOOK=0', REASONS.hooks],
+    ['cmd /c set LEFTHOOK=0 && git commit -m "Add x"', REASONS.hooks],
     ["$env:LEFTHOOK = '0'; git commit -m 'Add x'", REASONS.hooks, { tool: 'PowerShell' }],
     ['LEFTHOOK_EXCLUDE=prettier git commit -m "Add x"', REASONS.hooks],
     ['git -c core.hooksPath=/dev/null commit -m "Add x"', REASONS.hooks],
+    ['git -ccore.hooksPath=/dev/null commit -m "Add x"', REASONS.hooks],
+    ['git --config-env=core.hooksPath=HOOKS commit -m "Add x"', REASONS.hooks],
     ['git config core.hooksPath .no-hooks', REASONS.hooks],
     ['lefthook uninstall', REASONS.hooks],
+    ["bash -c 'lefthook uninstall'", REASONS.hooks],
 
-    ['git commit -m "Explain -n and --no-edit"', null],
+    ['git commit -m "Explain -n, --no-edit and LEFTHOOK=0"', null],
     ['git commit -am "Add x"', null],
     ['git commit -F message.txt', null],
     ['git config --get core.hooksPath', null],
     ['lefthook install', null],
+    ['grep -n "LEFTHOOK=0" AGENTS.md', null],
+    ['grep -n "lefthook uninstall" AGENTS.md', null],
   ]);
 });
 
 test('refuses merging a pull request', () => {
   expectAll([
     ['gh pr merge 12', REASONS.merge],
+    ['GH pr merge 12', REASONS.merge],
     ['gh pr merge --squash --auto', REASONS.merge],
     ['gh -R owner/repo pr merge 12', REASONS.merge],
     ['gh api -X PUT repos/owner/repo/pulls/12/merge', REASONS.merge],
@@ -109,14 +135,18 @@ test('refuses adding, removing or changing the owner-approved label', () => {
   expectAll([
     ['gh pr edit 12 --add-label owner-approved', REASONS.label],
     ['gh pr edit 12 --add-label=owner-approved', REASONS.label],
+    ['gh pr create --title "Add x" --label owner-approved', REASONS.label],
+    ['gh pr create --title "Add x" -l owner-approved', REASONS.label],
     ['gh issue edit 12 --add-label "owner-approved"', REASONS.label],
     ["gh api repos/owner/repo/issues/12/labels -f 'labels[]=owner-approved'", REASONS.label],
     ['gh label delete owner-approved --yes', REASONS.label],
-
     ['gh pr edit 12 --remove-label owner-approved', REASONS.label],
 
     ['gh pr edit 12 --add-label enhancement', null],
     ['gh pr view 12 --json labels', null],
+    ['gh pr create --title "Add x" --body "Changes ci.yml; needs owner-approved."', null],
+    ['gh pr edit 12 --body "Changes ci.yml; needs owner-approved."', null],
+    ['gh pr comment 12 --body "Pushed a fix; needs owner-approved."', null],
   ]);
 });
 
@@ -143,16 +173,25 @@ test('reads the branch of a real checkout for a bare push', (t) => {
   assert.equal(refusal(push), null);
 });
 
-test('answers Claude Code with a deny decision, and with nothing when the call may run', () => {
+test('answers Claude Code with a deny decision, fails closed on bad JSON, and allows safe calls', () => {
   const script = fileURLToPath(new URL('../.claude/hooks/guard.js', import.meta.url));
-  const run = (/** @type {object} */ input) =>
-    execFileSync(process.execPath, [script], { input: JSON.stringify(input), encoding: 'utf8' });
+  const runRaw = (/** @type {string} */ raw) =>
+    execFileSync(process.execPath, [script], { input: raw, encoding: 'utf8' });
+  const run = (/** @type {object} */ input) => runRaw(JSON.stringify(input));
   const denied = run({ tool_name: 'Bash', tool_input: { command: 'gh pr merge 12' }, cwd });
   assert.deepEqual(JSON.parse(denied), {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
       permissionDecision: 'deny',
       permissionDecisionReason: REASONS.merge,
+    },
+  });
+  const malformed = runRaw('not valid json');
+  assert.deepEqual(JSON.parse(malformed), {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: REASONS.invalidInput,
     },
   });
   assert.equal(run({ tool_name: 'Bash', tool_input: { command: 'git status' }, cwd }), '');

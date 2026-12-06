@@ -105,6 +105,8 @@ jobs:
       - run: pnpm peers check
       # Root files and packages/; each app checks its own below.
       - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
       - run: pnpm test
 
   checks:

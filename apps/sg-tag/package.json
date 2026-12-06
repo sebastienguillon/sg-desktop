@@ -33,7 +33,7 @@
     "lint:fix": "eslint --fix .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && ngc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
     "test": "pnpm test:renderer && pnpm test:electron",
     "test:renderer": "ng test --watch=false",
     "test:electron": "node scripts/electron-node.ts node_modules/vitest/vitest.mjs run"

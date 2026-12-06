@@ -1,8 +1,8 @@
 // @ts-check
-// The apps' rules (apps/<name>/stylelint.config.js): component CSS takes its colors from tokens
-// (`var(--…)`) only, including inside `color-mix()`, uses only the kit's tokens,
-// packages/ui/src/tokens.css, and uses the kit's classes and animations, packages/ui/src/base.css,
-// without restyling them. The page's own sheet, src/styles.css, is skipped.
+// The apps' rules (apps/<name>/stylelint.config.js): CSS takes its colors from tokens (`var(--…)`)
+// only, including inside `color-mix()`, uses only the kit's tokens, packages/ui/src/tokens.css,
+// uses the kit's classes and animations, packages/ui/src/base.css, without restyling them, and
+// never uses ::ng-deep.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,7 +27,6 @@ const KIT_CLASSES = [
 
 /** @type {import('stylelint').Config} */
 export default {
-  ignoreFiles: ['src/styles.css'],
   referenceFiles: ['../../packages/ui/src/tokens.css', 'src/styles.css'],
   reportInvalidScopeDisables: true,
   reportNeedlessDisables: true,
@@ -51,6 +50,18 @@ export default {
     'at-rule-disallowed-list': [
       ['keyframes'],
       { message: "Animations are the kit's: use or add one in packages/ui/src/base.css" },
+    ],
+    'selector-pseudo-element-disallowed-list': [
+      ['ng-deep'],
+      {
+        message: 'Do not use ::ng-deep: move shared styling to packages/ui/src/base.css',
+      },
+    ],
+    'selector-pseudo-class-disallowed-list': [
+      ['ng-deep'],
+      {
+        message: 'Do not use :ng-deep: move shared styling to packages/ui/src/base.css',
+      },
     ],
     'selector-disallowed-list': [
       KIT_CLASSES.map((name) => new RegExp(String.raw`\.${name}(?![\w-])`)),

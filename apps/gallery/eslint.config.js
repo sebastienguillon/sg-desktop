@@ -20,16 +20,15 @@ const otherApps = readdirSync(join(import.meta.dirname, '..'), { withFileTypes: 
   .filter((entry) => entry.isDirectory() && entry.name !== basename(import.meta.dirname))
   .map((entry) => entry.name);
 
+/** Escapes regular expression metacharacters in a literal segment. */
+const escapeRegExp = (/** @type {string} */ value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /** The gallery runs in a browser: no Node, no Electron, and nothing from another app. */
 const rendererImports = [
   'error',
   {
     paths: [
       { name: 'electron', message: 'Electron APIs are not available in the renderer.' },
-      ...['@sg/electron-kit/main', '@sg/electron-kit/preload'].map((name) => ({
-        name,
-        message: `${name} is for the Electron side, not the renderer.`,
-      })),
       ...kitOnlyPackages.map((name) => ({
         name,
         message: 'Only the shared kit uses this package; an app uses the kit instead.',
@@ -40,14 +39,30 @@ const rendererImports = [
         group: ['node:*', ...nodeBuiltins],
         message: 'Node built-ins are not available in the renderer.',
       },
+      ...['@sg/electron-kit/main', '@sg/electron-kit/preload'].map((name) => ({
+        regex: String.raw`^${escapeRegExp(name)}(?:/|$)`,
+        message: `${name} is for the Electron side, not the renderer.`,
+      })),
+      {
+        regex: '^@sg/ui/',
+        message: 'Import from "@sg/ui", not a file inside it.',
+      },
+      {
+        regex: '(?:^|/)packages/',
+        message:
+          'Import a workspace package by its name (@sg/…), never by a relative path into packages/.',
+      },
       {
         group: kitOnlyPackages.map((name) => `${name}/**`),
         message: 'Only the shared kit uses this package; an app uses the kit instead.',
       },
-      ...otherApps.map((app) => ({
-        group: [`**/${app}`, `**/${app}/**`],
-        message: `Do not import from ${app}, another app; share code through packages/.`,
-      })),
+      ...otherApps.map((app) => {
+        const name = escapeRegExp(app);
+        return {
+          regex: String.raw`^(?:${name}(?:/|$)|(?:\.\./)+(?:apps/)?${name}/(?:src|scripts|package\.json|angular\.json)(?:/|$)|.*/apps/${name}(?:/|$))`,
+          message: `Do not import from ${app}, another app; share code through packages/.`,
+        };
+      }),
     ],
   },
 ];
@@ -57,7 +72,7 @@ export default defineConfig(
 
   {
     name: 'gallery/typescript',
-    files: ['**/*.{ts,js}'],
+    files: ['**/*.{ts,js,cjs,mjs}'],
     extends: [
       eslint.configs.recommended,
       tseslint.configs.strictTypeChecked,
@@ -136,7 +151,7 @@ export default defineConfig(
   },
   {
     name: 'gallery/javascript',
-    files: ['**/*.js'],
+    files: ['**/*.{js,cjs,mjs}'],
     extends: [tseslint.configs.disableTypeChecked],
   },
 
@@ -154,7 +169,6 @@ export default defineConfig(
         'error',
         { type: 'attribute', prefix: 'app', style: 'camelCase' },
       ],
-      '@angular-eslint/pipe-prefix': ['error', { prefixes: ['app'] }],
       '@angular-eslint/prefer-on-push-component-change-detection': [
         'error',
         { allowExplicitOnPush: false },

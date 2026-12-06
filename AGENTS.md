@@ -34,6 +34,8 @@ From the root:
 - `pnpm install`: the whole workspace, and the git hooks. Native addons ship N-API prebuilt
   binaries, so no native rebuild runs on install.
 - `pnpm format:check`: the root files and `packages/` (each app checks its own).
+- `pnpm lint`: ESLint on the root scripts, hooks and tests.
+- `pnpm typecheck`: TypeScript on the root scripts, hooks and tests.
 - `pnpm test`: the repository checks, such as the files that must stay identical in both apps.
 - `pnpm design-tokens`: rewrites `DESIGN.md`'s colors and radii from `packages/ui/src/tokens.css`.
   Run it after changing that sheet: `pnpm test` fails while they differ.
@@ -149,11 +151,13 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
 - Until a piece both apps have is shared, a change to one copy is made to the other in the same pull
   request. `tests/identical-files.spec.js` lists the files that must stay identical.
 - The owner approves every change to the checks. A pull request that changes a lint, format, type
-  or test configuration, a check script, the hooks, the workflows, `tests/`, or
-  `.claude/settings.json` and `.claude/hooks/`, or that adds a comment or call turning a check off
-  (`eslint-disable`, `@ts-expect-error`, `prettier-ignore`, `it.skip`…), fails the Owner gate until
-  the owner adds the `owner-approved` label. Agents never add that label: they say in the pull
-  request what needs it.
+  or test configuration, a check or lifecycle script, the hooks, the workflows,
+  `pnpm-workspace.yaml`, `tests/`, `.impeccable/config.json`, `.claude/settings*.json` and
+  `.claude/hooks/`, or that adds a comment or call turning a check off (`eslint-disable`,
+  `@ts-expect-error`, `prettier-ignore`, `it.skip`…) or removes `// @ts-check`, fails the Owner
+  gate until the owner adds the `owner-approved` label. A later push that changes check-related
+  files removes `owner-approved` and requires re-approval. Agents never add that label: they say
+  in the pull request what needs it.
 - Toolchain versions live in the `catalog` of `pnpm-workspace.yaml`; packages name them as
   `catalog:`. There is one lockfile, at the root. Never run a bare `pnpm update` and never delete
   the lockfile: either moves every package to its latest version.

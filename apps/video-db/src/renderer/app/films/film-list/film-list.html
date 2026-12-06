@@ -1,0 +1,91 @@
+<div class="header">
+  @for (column of columns; track column.label) {
+    @if (column.field; as field) {
+      <button
+        type="button"
+        class="column"
+        [attr.aria-label]="`Sort by ${column.label}`"
+        [class.numeric]="column.numeric"
+        (click)="sortBy(field)"
+      >
+        {{ column.label }}
+        @if (sort().field === field) {
+          <app-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
+        }
+      </button>
+    } @else {
+      <span class="column" [class.numeric]="column.numeric">{{ column.label }}</span>
+    }
+  }
+</div>
+<cdk-virtual-scroll-viewport
+  class="viewport"
+  role="listbox"
+  aria-label="Films"
+  tabindex="0"
+  [itemSize]="rowHeight"
+  [minBufferPx]="rowHeight * 10"
+  [maxBufferPx]="rowHeight * 30"
+  [attr.aria-activedescendant]="nav.activeDescendant()"
+  (scrolledIndexChange)="nav.onScrolled($event)"
+  (keydown)="nav.onKeydown($event)"
+  (click)="nav.onClick($event)"
+  (dblclick)="nav.onDoubleClick($event)"
+>
+  <div
+    *cdkVirtualFor="let id of nav.rows(); let index = index"
+    class="row"
+    role="option"
+    [id]="`film-${id}`"
+    [attr.aria-selected]="id === focusedId()"
+    [attr.data-index]="index"
+    [class.focused]="id === focusedId()"
+  >
+    @if (summary(id); as film) {
+      <span class="name" [class.gone]="film.availability !== 'present'" [title]="film.name">
+        <span
+          class="mark"
+          [class.proposed]="film.status === 'proposed'"
+          [title]="film.status === 'proposed' ? 'Proposed from the names of its files' : ''"
+        ></span>
+        <span class="text">{{ film.name }}</span>
+        @if (film.match; as match) {
+          <span class="match" [title]="match">{{ match }}</span>
+        }
+        @if (film.seen) {
+          <app-icon class="seen" name="check" title="Seen" />
+        }
+        @if (film.rating; as rating) {
+          <span class="rating" [title]="`Rated ${rating} out of 5`">
+            <app-icon name="star-filled" />{{ rating }}
+          </span>
+        }
+        @switch (film.availability) {
+          @case ('missing') {
+            <span class="badge warning" title="None of its files was found by the last scan"
+              >Missing</span
+            >
+          }
+          @case ('none') {
+            <span class="badge" title="No file of the catalogue is a copy of this film"
+              >No file</span
+            >
+          }
+          @default {
+            @if (files(film); as text) {
+              <span class="badge">{{ text }}</span>
+            }
+          }
+        }
+      </span>
+      <span class="muted numeric">{{ film.year }}</span>
+      <span class="muted" [title]="film.directors">{{ film.directors }}</span>
+      <span class="muted numeric">
+        @if (film.durationMs !== null) {
+          {{ film.durationMs | minutes }}
+        }
+      </span>
+      <span class="muted date">{{ film.addedAt | date: 'yyyy-MM-dd' }}</span>
+    }
+  </div>
+</cdk-virtual-scroll-viewport>

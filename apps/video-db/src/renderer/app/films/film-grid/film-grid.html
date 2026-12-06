@@ -1,0 +1,98 @@
+<div class="header">
+  <span class="label">Sort by</span>
+  @for (each of sorts; track each.field) {
+    <button
+      type="button"
+      class="column"
+      [attr.aria-label]="`Sort by ${each.label}`"
+      [class.current]="sort().field === each.field"
+      (click)="sortBy(each.field)"
+    >
+      {{ each.label }}
+      @if (sort().field === each.field) {
+        <app-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
+      }
+    </button>
+  }
+</div>
+<cdk-virtual-scroll-viewport
+  class="viewport"
+  role="listbox"
+  aria-label="Films"
+  tabindex="0"
+  [itemSize]="layout().rowHeight"
+  [minBufferPx]="layout().rowHeight * 2"
+  [maxBufferPx]="layout().rowHeight * 4"
+  [attr.aria-activedescendant]="nav.activeDescendant()"
+  (scrolledIndexChange)="nav.onScrolled($event)"
+  (keydown)="nav.onKeydown($event)"
+  (click)="nav.onClick($event)"
+  (dblclick)="nav.onDoubleClick($event)"
+>
+  <div
+    *cdkVirtualFor="let line of nav.gridRows(); let row = index"
+    class="line"
+    role="none"
+    [style.height.px]="layout().rowHeight"
+    [style.grid-template-columns]="columnsTemplate()"
+  >
+    @for (id of line; track id) {
+      <div
+        class="tile"
+        role="option"
+        [id]="`film-${id}`"
+        [attr.aria-selected]="id === focusedId()"
+        [attr.data-index]="row * layout().columns + $index"
+        [class.focused]="id === focusedId()"
+      >
+        @if (summary(id); as film) {
+          <div
+            class="art"
+            [class.gone]="film.availability !== 'present'"
+            [style.height.px]="layout().posterHeight"
+          >
+            @if (posterOf(film); as address) {
+              <img alt="" loading="lazy" decoding="async" [src]="address" />
+            } @else {
+              <app-icon class="placeholder" name="film" />
+            }
+            @switch (film.availability) {
+              @case ('missing') {
+                <span class="badge warning" title="None of its files was found by the last scan"
+                  >Missing</span
+                >
+              }
+              @case ('none') {
+                <span class="badge" title="No file of the catalogue is a copy of this film"
+                  >No file</span
+                >
+              }
+            }
+          </div>
+          <div class="caption">
+            <div class="title" [title]="film.name">
+              @if (film.status === 'proposed') {
+                <span class="mark" title="Proposed from the names of its files"></span>
+              }
+              {{ film.name }}
+            </div>
+            <div class="facts">
+              <span class="what" [title]="facts(film)">{{ facts(film) }}</span>
+              @if (film.seen) {
+                <app-icon class="seen" name="check" title="Seen" />
+              }
+              @if (film.rating; as rating) {
+                <span class="rating" [title]="`Rated ${rating} out of 5`">
+                  <app-icon name="star-filled" />{{ rating }}
+                </span>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="art" [style.height.px]="layout().posterHeight"></div>
+        }
+      </div>
+    }
+  </div>
+</cdk-virtual-scroll-viewport>
+<div class="ring" aria-hidden="true"></div>

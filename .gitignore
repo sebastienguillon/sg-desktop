@@ -8,7 +8,7 @@ dist/
 release/
 *.tsbuildinfo
 
-# Development profiles (see SG_TAG_USER_DATA and VIDEO_TOOL_USER_DATA)
+# Development profiles (see SG_TAG_USER_DATA, VIDEO_TOOL_USER_DATA and VIDEO_DB_USER_DATA)
 .dev-data/
 
 # Angular & test caches

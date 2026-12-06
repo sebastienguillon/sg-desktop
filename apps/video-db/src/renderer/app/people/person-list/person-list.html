@@ -1,0 +1,45 @@
+<div class="header">
+  @for (column of columns; track column.label) {
+    <span class="column" [class.numeric]="column.numeric" [title]="column.title">{{
+      column.label
+    }}</span>
+  }
+</div>
+<cdk-virtual-scroll-viewport
+  class="viewport"
+  role="listbox"
+  aria-label="People"
+  tabindex="0"
+  [itemSize]="rowHeight"
+  [minBufferPx]="rowHeight * 10"
+  [maxBufferPx]="rowHeight * 30"
+  [attr.aria-activedescendant]="nav.activeDescendant()"
+  (scrolledIndexChange)="nav.onScrolled($event)"
+  (keydown)="nav.onKeydown($event)"
+  (click)="nav.onClick($event)"
+  (dblclick)="nav.onDoubleClick($event)"
+>
+  <div
+    *cdkVirtualFor="let id of nav.rows(); let index = index"
+    class="row"
+    role="option"
+    [id]="`person-${id}`"
+    [attr.aria-selected]="id === focusedId()"
+    [attr.data-index]="index"
+    [class.focused]="id === focusedId()"
+  >
+    @if (summary(id); as person) {
+      <span class="name" [title]="person.name">
+        <span class="text">{{ person.name }}</span>
+        @if (person.otherNames.length > 0) {
+          <span class="match" [title]="person.otherNames.join(', ')">{{
+            person.otherNames.join(', ')
+          }}</span>
+        }
+      </span>
+      <span class="muted numeric">{{ count(person.directed) }}</span>
+      <span class="muted numeric">{{ count(person.played) }}</span>
+      <span class="muted numeric">{{ count(person.shows) }}</span>
+    }
+  </div>
+</cdk-virtual-scroll-viewport>

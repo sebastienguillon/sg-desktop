@@ -1,0 +1,57 @@
+:host {
+  --columns: minmax(240px, 6fr) 44px minmax(110px, 3fr) 64px 84px;
+  /* Must equal ROW_HEIGHT in film-list.ts. */
+  --row-height: 30px;
+}
+
+/* A dot before the films that the user has not looked at yet, as on unread mail. */
+.mark {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.mark.proposed {
+  background: var(--accent);
+}
+
+.match {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+}
+
+.match::before {
+  content: '· ';
+}
+
+.seen,
+.rating {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rating app-icon {
+  color: var(--favorite);
+}
+
+.row.focused .match,
+.row.focused .seen,
+.row.focused .rating {
+  color: inherit;
+}
+
+.date {
+  font-variant-numeric: tabular-nums;
+}

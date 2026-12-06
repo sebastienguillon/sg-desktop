@@ -1,0 +1,508 @@
+@if (show(); as show) {
+  @if (poster(); as address) {
+    <img class="poster" alt="" [src]="address" />
+  }
+  <header class="head">
+    <input
+      class="title"
+      aria-label="Name of the show"
+      spellcheck="false"
+      [appSavedValue]="show.name"
+      [savedIn]="show"
+      (change)="rename($event, show)"
+      (keydown.enter)="leave($event)"
+    />
+    <input
+      class="year"
+      aria-label="Year it began"
+      inputmode="numeric"
+      placeholder="Year"
+      maxlength="4"
+      [appSavedValue]="show.year === null ? '' : `${show.year}`"
+      [savedIn]="show"
+      (change)="setYear($event, show)"
+      (keydown.enter)="leave($event)"
+    />
+  </header>
+
+  <div class="state">
+    @if (show.status === 'proposed') {
+      <span class="proposed">
+        <span class="mark"></span>
+        Proposed from the {{ show.nameSource === 'folder' ? 'folder' : 'file' }} names
+      </span>
+      <button type="button" class="button small" (click)="confirm(show)">
+        <app-icon name="check" /> Confirm
+      </button>
+    }
+    <span class="progress">{{ progress() }}</span>
+    <span class="rating" role="group" aria-label="Rating">
+      @for (rating of ratings; track rating) {
+        <button
+          type="button"
+          class="star"
+          [attr.aria-label]="`${rating} out of 5`"
+          [attr.aria-pressed]="show.rating === rating"
+          [class.on]="(show.rating ?? 0) >= rating"
+          (click)="rate(show, rating)"
+        >
+          <app-icon [name]="(show.rating ?? 0) >= rating ? 'star-filled' : 'star'" />
+        </button>
+      }
+    </span>
+  </div>
+
+  <div class="lookup">
+    <button type="button" class="button small" (click)="lookUp(show)">
+      <app-icon name="search" />
+      {{ show.tmdbId === null ? 'Look up on TMDb…' : 'Look up again…' }}
+    </button>
+    @if (show.tmdbId; as tmdbId) {
+      <a target="_blank" rel="noopener" [href]="`https://www.themoviedb.org/tv/${tmdbId}`">TMDb</a>
+      @if (show.imdbId; as imdbId) {
+        <a target="_blank" rel="noopener" [href]="`https://www.imdb.com/title/${imdbId}/`">IMDb</a>
+      }
+      <span class="looked-up">
+        looked up {{ show.lookedUpAt | date: 'yyyy-MM-dd' }} · {{ found() }}
+      </span>
+    }
+  </div>
+  @if (show.lookupMiss; as miss) {
+    <p class="miss">{{ missWords(miss, 'show', show.year) }}</p>
+  }
+
+  @if (selected().size > 0) {
+    <div class="selection" role="toolbar" aria-label="Episodes ticked">
+      <span class="ticked">{{ selected().size }} ticked</span>
+      <button type="button" class="button small" (click)="seeSelected(true)">Seen</button>
+      <button type="button" class="button small" (click)="seeSelected(false)">Not seen</button>
+      <button type="button" class="button small" (click)="moveSelected(show)">
+        <app-icon name="external-link" /> Of another show…
+      </button>
+      <span class="spacer"></span>
+      <button
+        type="button"
+        class="icon-button small"
+        aria-label="Untick them all"
+        title="Untick them all"
+        (click)="clearSelection()"
+      >
+        <app-icon name="x" />
+      </button>
+    </div>
+  }
+
+  @for (season of seasons(); track season.key) {
+    <section class="season">
+      <div class="season-head">
+        <input
+          type="checkbox"
+          [attr.aria-label]="`Tick every episode of ${season.label}`"
+          [title]="`Tick every episode of ${season.label}`"
+          [checked]="seasonSelected(season)"
+          (change)="selectSeason(season)"
+        />
+        <h3>
+          {{ season.label }}
+          <span class="count">{{ count(season) }}</span>
+        </h3>
+        <button type="button" class="button small" (click)="seeSeason(season)">
+          @if (season.seen < season.episodes.length) {
+            <app-icon name="check" /> All seen
+          } @else {
+            None seen
+          }
+        </button>
+      </div>
+      <ul class="episodes">
+        @for (episode of season.episodes; track episode.id) {
+          <li
+            class="episode"
+            [class.open]="opened() === episode.id"
+            [class.gone]="episode.availability !== 'present'"
+          >
+            <div class="line">
+              <input
+                type="checkbox"
+                [attr.aria-label]="`Tick ${code(episode)}`"
+                [checked]="isSelected(episode)"
+                (change)="select($event, episode)"
+              />
+              <button
+                type="button"
+                class="summary"
+                [attr.aria-expanded]="opened() === episode.id"
+                (click)="toggle(episode)"
+              >
+                <span class="code">{{ code(episode) }}</span>
+                <span class="episode-name" [class.untitled]="episode.name === ''">
+                  {{ episode.name === '' ? 'No title' : episode.name }}
+                </span>
+                @if (show.lookedUpAt !== null && !episode.lookedUp) {
+                  <span
+                    class="badge"
+                    title="The last lookup of the show did not find this episode on TMDb: check its season and number"
+                    >Not on TMDb</span
+                  >
+                }
+                @switch (episode.availability) {
+                  @case ('missing') {
+                    <span class="badge warning" title="None of its files was found by the last scan"
+                      >Missing</span
+                    >
+                  }
+                  @case ('none') {
+                    <span class="badge" title="No file of the catalogue is this episode"
+                      >No file</span
+                    >
+                  }
+                }
+                @if (episode.number !== null && episode.aired !== null) {
+                  <span class="aired-on" title="The day it was first on">{{ episode.aired }}</span>
+                }
+                @if (episode.durationMs; as duration) {
+                  <span class="minutes">{{ duration | minutes }}</span>
+                }
+              </button>
+              <button
+                type="button"
+                class="icon-button small"
+                aria-label="Show a frame of the episode"
+                title="Show a frame of the episode"
+                [disabled]="!canShowFrame(episode)"
+                (click)="showFrame(episode)"
+              >
+                <app-icon name="image" />
+              </button>
+              <button
+                type="button"
+                class="icon-button small"
+                aria-label="Play"
+                title="Open in the system player"
+                [disabled]="episode.availability !== 'present'"
+                (click)="play(episode)"
+              >
+                <app-icon name="play" />
+              </button>
+              <input
+                type="checkbox"
+                class="seen-box"
+                title="Seen"
+                [attr.aria-label]="`${code(episode)} seen`"
+                [checked]="episode.seen"
+                (change)="setSeen($event, episode)"
+              />
+            </div>
+
+            @if (opened() === episode.id) {
+              <div class="more">
+                <div class="place">
+                  <label>
+                    Season
+                    <input
+                      class="number"
+                      inputmode="numeric"
+                      maxlength="4"
+                      placeholder="–"
+                      [appSavedValue]="episode.season === null ? '' : `${episode.season}`"
+                      [savedIn]="episode"
+                      (change)="setPlace($event, episode, 'season')"
+                      (keydown.enter)="leave($event)"
+                    />
+                  </label>
+                  <label>
+                    Episode
+                    <input
+                      class="number"
+                      inputmode="numeric"
+                      maxlength="4"
+                      placeholder="–"
+                      [appSavedValue]="episode.number === null ? '' : `${episode.number}`"
+                      [savedIn]="episode"
+                      (change)="setPlace($event, episode, 'number')"
+                      (keydown.enter)="leave($event)"
+                    />
+                  </label>
+                  <label>
+                    On
+                    <input
+                      class="aired"
+                      placeholder="YYYY-MM-DD"
+                      maxlength="10"
+                      [appSavedValue]="episode.aired ?? ''"
+                      [savedIn]="episode"
+                      (change)="setAired($event, episode)"
+                      (keydown.enter)="leave($event)"
+                    />
+                  </label>
+                </div>
+                <input
+                  class="wide"
+                  aria-label="Title of the episode"
+                  placeholder="Title of the episode"
+                  spellcheck="false"
+                  [appSavedValue]="episode.name"
+                  [savedIn]="episode"
+                  (change)="renameEpisode($event, episode)"
+                  (keydown.enter)="leave($event)"
+                />
+                <textarea
+                  class="wide"
+                  rows="2"
+                  aria-label="Note on the episode"
+                  placeholder="A note on this episode"
+                  [appSavedValue]="episode.note"
+                  [savedIn]="episode"
+                  (change)="setEpisodeNote($event, episode)"
+                ></textarea>
+
+                <ul class="files">
+                  @for (entry of episode.files; track entry.file.id) {
+                    @let frame = frameOf(entry);
+                    <li class="file" [class.gone]="entry.file.state === 'missing'">
+                      @if (frame !== null) {
+                        <img class="frame" alt="A frame of this file" [src]="frame" />
+                      }
+                      <div class="file-name" [title]="entry.file.name">{{ entry.file.name }}</div>
+                      <div class="file-facts">
+                        @if (entry.file.state === 'missing') {
+                          <span class="badge warning">Missing</span>
+                        }
+                        {{ facts(entry) }}
+                        @if (entry.file.dir !== '') {
+                          <span class="file-dir" [title]="entry.file.dir"
+                            >· {{ entry.file.dir }}</span
+                          >
+                        }
+                      </div>
+                      <div class="file-controls">
+                        <select
+                          aria-label="What this file is"
+                          (change)="setKind($event, episode.id, entry)"
+                        >
+                          <option value="copy" [selected]="kindOf(entry) === 'copy'">Copy</option>
+                          @for (part of parts; track part) {
+                            <option
+                              [value]="`part-${part}`"
+                              [selected]="entry.part === part && !entry.extra"
+                            >
+                              Part {{ part }}
+                            </option>
+                          }
+                          <option value="extra" [selected]="entry.extra">Extra</option>
+                        </select>
+                        @if (entry.version !== '') {
+                          <span class="file-version" [title]="entry.version">{{
+                            entry.version
+                          }}</span>
+                        }
+                        <span class="spacer"></span>
+                        @if (frame === null) {
+                          <button
+                            type="button"
+                            class="icon-button small"
+                            aria-label="Show a frame"
+                            title="Show a frame of this file"
+                            [disabled]="
+                              entry.file.state !== 'present' || taking().has(entry.file.id)
+                            "
+                            (click)="takeFrame(entry)"
+                          >
+                            <app-icon name="image" />
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          class="icon-button small"
+                          aria-label="Open in the system player"
+                          title="Open in the system player"
+                          [disabled]="entry.file.state === 'missing'"
+                          (click)="open(entry)"
+                        >
+                          <app-icon name="play" />
+                        </button>
+                        <button
+                          type="button"
+                          class="icon-button small"
+                          aria-label="Show in its folder"
+                          title="Show in its folder"
+                          [disabled]="entry.file.state === 'missing'"
+                          (click)="reveal(entry)"
+                        >
+                          <app-icon name="folder-open" />
+                        </button>
+                        @if ($count > 1) {
+                          <button
+                            type="button"
+                            class="icon-button small"
+                            aria-label="Make an episode of this file alone"
+                            title="Make an episode of this file alone"
+                            (click)="ownEpisode(episode, entry)"
+                          >
+                            <app-icon name="copy" />
+                          </button>
+                        }
+                      </div>
+                    </li>
+                  } @empty {
+                    <li class="none">No file of the catalogue is this episode.</li>
+                  }
+                </ul>
+
+                <div class="episode-foot">
+                  @if (deletingEpisode() === episode.id) {
+                    <span class="ask">
+                      Take this episode out of the catalogue? Its files stay listed, and nothing is
+                      deleted on disk.
+                    </span>
+                    <button
+                      type="button"
+                      class="button small danger"
+                      (click)="removeEpisode(episode)"
+                    >
+                      Remove the episode
+                    </button>
+                    <button type="button" class="button small" (click)="deletingEpisode.set(null)">
+                      Keep
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="button small"
+                      (click)="deletingEpisode.set(episode.id)"
+                    >
+                      <app-icon name="trash" /> Remove the episode…
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    <section>
+      <p class="none">No episode of this show is in the catalogue.</p>
+    </section>
+  }
+
+  @if (show.extras.length > 0) {
+    <section>
+      <h3>
+        Extras <span class="count">{{ show.extras.length }}</span>
+      </h3>
+      <ul class="files">
+        @for (entry of show.extras; track entry.file.id) {
+          @let frame = frameOf(entry);
+          <li class="file" [class.gone]="entry.file.state === 'missing'">
+            @if (frame !== null) {
+              <img class="frame" alt="A frame of this file" [src]="frame" />
+            }
+            <div class="file-name" [title]="entry.file.name">{{ entry.file.name }}</div>
+            <div class="file-facts">
+              @if (entry.file.state === 'missing') {
+                <span class="badge warning">Missing</span>
+              }
+              {{ facts(entry) }}
+              @if (entry.file.dir !== '') {
+                <span class="file-dir" [title]="entry.file.dir">· {{ entry.file.dir }}</span>
+              }
+            </div>
+            <div class="file-controls">
+              <span class="spacer"></span>
+              @if (frame === null) {
+                <button
+                  type="button"
+                  class="icon-button small"
+                  aria-label="Show a frame"
+                  title="Show a frame of this file"
+                  [disabled]="entry.file.state !== 'present' || taking().has(entry.file.id)"
+                  (click)="takeFrame(entry)"
+                >
+                  <app-icon name="image" />
+                </button>
+              }
+              <button
+                type="button"
+                class="icon-button small"
+                aria-label="Open in the system player"
+                title="Open in the system player"
+                [disabled]="entry.file.state === 'missing'"
+                (click)="open(entry)"
+              >
+                <app-icon name="play" />
+              </button>
+              <button
+                type="button"
+                class="icon-button small"
+                aria-label="Show in its folder"
+                title="Show in its folder"
+                [disabled]="entry.file.state === 'missing'"
+                (click)="reveal(entry)"
+              >
+                <app-icon name="folder-open" />
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (creators().length > 0) {
+    <section>
+      <h3>Created by</h3>
+      <p class="names">
+        @for (credit of creators(); track $index) {
+          {{ credit.name }}{{ $last ? '' : ', ' }}
+        }
+      </p>
+    </section>
+  }
+
+  @if (cast().length > 0) {
+    <section>
+      <h3>Cast <span class="count">in most episodes</span></h3>
+      <ul class="credits cast">
+        @for (credit of cast(); track $index) {
+          <li class="credit">
+            <span class="person">{{ credit.name }}</span>
+            <span class="character" [title]="credit.character">{{ credit.character }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <section>
+    <h3>Note</h3>
+    <textarea
+      class="wide"
+      rows="3"
+      aria-label="Note"
+      placeholder="Anything worth remembering"
+      [appSavedValue]="show.note"
+      [savedIn]="show"
+      (change)="setNote($event, show)"
+    ></textarea>
+  </section>
+
+  <footer class="foot">
+    @if (deleting()) {
+      <span class="ask">
+        Take this show and its episodes out of the catalogue? Their files stay listed, and nothing
+        is deleted on disk.
+      </span>
+      <button type="button" class="button danger" (click)="remove(show)">Remove the show</button>
+      <button type="button" class="button" (click)="deleting.set(false)">Keep</button>
+    } @else {
+      <button type="button" class="button" (click)="deleting.set(true)">
+        <app-icon name="trash" /> Remove…
+      </button>
+    }
+  </footer>
+}
+
+<app-show-picker />
+<app-title-lookup />

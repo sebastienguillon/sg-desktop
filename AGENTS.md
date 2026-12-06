@@ -1,29 +1,31 @@
 # sg-desktop
 
-Two Electron desktop apps, SG Tag and Video Tool, in one pnpm workspace, and the code they will
-share. This file holds the rules for every app and package; each folder's own `AGENTS.md` adds what
-is specific to it.
+Three Electron desktop apps, SG Tag, Video Tool and VideoDB, in one pnpm workspace, and the code
+they share. This file holds the rules for every app and package; each folder's own `AGENTS.md` adds
+what is specific to it.
 
 ## Layout
 
-| Folder            | Holds                                                                                         |
-| ----------------- | --------------------------------------------------------------------------------------------- |
-| `apps/sg-tag`     | SG Tag: tags and retrieves local images and videos (Angular, Electron, a worker with SQLite)  |
-| `apps/video-tool` | Video Tool: quick ffmpeg treatments for a batch of videos (Angular, Electron)                 |
-| `apps/gallery`    | Shows every kit piece in both schemes and runs the kit's specs (Angular only, never released) |
-| `packages/ui`     | `@sg/ui`, the UI kit the apps share: renderer source with no build step (tokens so far)       |
-| `scripts/`        | Scripts of the repository itself: `design-tokens.ts` writes `DESIGN.md`'s colors and radii    |
-| `tests/`          | Checks of the repository itself                                                               |
+| Folder            | Holds                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `apps/sg-tag`     | SG Tag: tags and retrieves local images and videos (Angular, Electron, a worker with SQLite)    |
+| `apps/video-tool` | Video Tool: quick ffmpeg treatments for a batch of videos (Angular, Electron)                   |
+| `apps/video-db`   | VideoDB: catalogs films and series from local folders (Angular, Electron, a worker with SQLite) |
+| `apps/gallery`    | Shows every kit piece in both schemes and runs the kit's specs (Angular only, never released)   |
+| `packages/ui`     | `@sg/ui`, the UI kit the apps share: renderer source with no build step (tokens so far)         |
+| `scripts/`        | Scripts of the repository itself: `design-tokens.ts` writes `DESIGN.md`'s colors and radii      |
+| `tests/`          | Checks of the repository itself                                                                 |
 
-Each app is its former repository, moved as it was with its history: its `package.json`, scripts,
-configuration, `PRODUCT.md`, `README.md` and `docs/` are in its folder.
+Each app began as its own repository: its `package.json`, scripts, configuration, `README.md` and
+`docs/` are in its folder (SG Tag and Video Tool also have `PRODUCT.md`).
 
 - Before editing under `apps/<name>` or `packages/<name>`, read that folder's `AGENTS.md` and its
   `README.md`.
-- `DESIGN.md` describes the look both apps share, and only the look: the rules that matter are in
+- `DESIGN.md` describes the look the apps share, and only the look: the rules that matter are in
   this file and in the lint rules and tests.
-- Many files have the same path in both apps (`src/main/window.ts`, `angular.json`): check which app
-  a path is in before editing it.
+- Many files have the same path in more than one app (`src/main/window.ts`, `angular.json`): check
+  which app a path is in before editing it. Never match apps with a `video-*` glob: it matches both
+  `video-tool` and `video-db`.
 - Once `packages/` holds the shared kit, never re-implement one of its pieces in an app: extend the
   kit.
 
@@ -36,7 +38,7 @@ From the root:
 - `pnpm format:check`: the root files and `packages/` (each app checks its own).
 - `pnpm lint`: ESLint on the root scripts, hooks and tests.
 - `pnpm typecheck`: TypeScript on the root scripts, hooks and tests.
-- `pnpm test`: the repository checks, such as the files that must stay identical in both apps.
+- `pnpm test`: the repository checks, such as the files that must stay identical across the apps.
 - `pnpm design-tokens`: rewrites `DESIGN.md`'s colors and radii from `packages/ui/src/tokens.css`.
   Run it after changing that sheet: `pnpm test` fails while they differ.
 
@@ -44,8 +46,10 @@ From `apps/<name>`, in Git Bash: `pnpm format:check && pnpm lint && pnpm typeche
 and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<name>`:
 `pnpm lint && pnpm typecheck`; the kit's specs run in the gallery's `pnpm test`.
 
-- Never run the two apps' Electron-side tests at the same time. When a test fails while the machine
-  is busy, run that file alone before concluding anything.
+- Never run two apps' Electron-side tests at the same time. When a test fails while the machine is
+  busy, run that file alone before concluding anything.
+- Dev ports and environment prefixes: SG Tag (`4317`, `SG_TAG_`), Video Tool (`4318`,
+  `VIDEO_TOOL_`), gallery (`4319`), VideoDB (`4320`, `VIDEO_DB_`).
 - Never run an app on the owner's data. `pnpm dev` uses `.dev-data/`; before `pnpm start` or a
   packaged build, set the app's `<PREFIX>_USER_DATA` to a new, empty folder.
 - Never stop `electron.exe` or an app by its image name: the owner's own instance may be running.
@@ -68,8 +72,8 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
 ## Interface
 
 - Colors only through tokens (`var(--…)`): the kit's, in `packages/ui/src/tokens.css`, then an app's
-  own in its app sheet. No `::ng-deep`, no `!important`. Component CSS starts
-  with `:host { display: … }` (some Video Tool sheets do not yet).
+  own in its app sheet. No `::ng-deep`, no `!important`. Component CSS starts with
+  `:host { display: … }` (some Video Tool sheets and VideoDB's dialog sheets do not yet).
 - Controls, toolbars and status text take the kit's classes, from `packages/ui/src/base.css`
   (`.button`, `.input`, `.hint`, `.error-text`…), never a copy in a component; a component places
   them but does not restyle them. An error under a field is `class="hint error-text"`.
@@ -119,13 +123,15 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
   renderer injects as `DESKTOP`, made with the kit's `createDesktopToken`; the kit's
   `ipcErrorMessage` drops the channel name Electron puts before its errors. Every IPC entry point
   checks the sender frame's origin with `originOf()`, rejects an untrusted sender with an error, and
-  validates each argument at run time. Most of SG Tag's handlers still answer an untrusted sender
-  with `null`; new handlers reject.
+  validates each argument at run time. Most of SG Tag's and VideoDB's handlers still answer an
+  untrusted sender with `null`; new handlers reject.
 - Custom-protocol URLs carry an id, never a path; a handler serves only files the app already lists.
 - `window.open` is always denied; a URL opens in the browser only if it is in the exact-URL
-  allowlist. Every permission request is denied.
+  allowlist (VideoDB still allows origin-wide TMDb and IMDb links). Every permission request is
+  denied.
 - No network access unless the user asks. External programs run with an argument array, never
-  through a shell, and are found only through absolute `PATH` entries.
+  through a shell, and are found only through absolute `PATH` entries (VideoDB's worker still
+  resolves `ffmpeg` and `ffprobe` by bare name on `PATH` when `resources/bin` lacks them).
 - The only console access is `src/shared/log.ts`. Layers (main, preload, renderer, worker) meet only
   in `src/shared`.
 - Kits are devDependencies, never `dependencies`: every `dependencies` entry stays out of the bundles
@@ -135,8 +141,8 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
 
 - Renderer specs run through `ng test` (Vitest, jsdom, `TestBed`); Electron-side specs through
   Vitest.
-- Renderer specs replace only the process boundary (the bridge, SG Tag's worker client): child
-  components and stores are real. No shallow rendering, module mocks or snapshots.
+- Renderer specs replace only the process boundary (the bridge, SG Tag's and VideoDB's worker
+  clients): child components and stores are real. No shallow rendering, module mocks or snapshots.
 - Drive the real DOM and assert the exact visible text. Test names are present-tense sentences
   without "should".
 - New code uses a recording fake bridge with central fixtures.
@@ -145,11 +151,14 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
 ## Changes
 
 - Docs change in the same commit as the behavior: `PRODUCT.md`, `README.md`.
-- Conventional Commits with the app or package as scope: `sg-tag`, `video-tool`, `ui`,
+- Conventional Commits with the app or package as scope: `sg-tag`, `video-tool`, `video-db`, `ui`,
   `electron-kit`, `gallery`, or `repo` and `release`. One feature per pull request. The hooks lint
   and format staged files, check the message, and type-check and test the apps a push touches.
-- Until a piece both apps have is shared, a change to one copy is made to the other in the same pull
-  request. `tests/identical-files.spec.js` lists the files that must stay identical.
+- Until a piece two or more apps have is shared, a change to one copy is made to every other copy in
+  the same pull request. `tests/identical-files.spec.js` lists the files that must stay identical.
+- Data from the owner's own files (paths, file and folder names, counts, sizes, tags, catalog
+  contents) never goes into code, tests, docs or commit messages; examples are invented, with the
+  same shape.
 - The owner approves every change to the checks. A pull request that changes a lint, format, type
   or test configuration, a check or lifecycle script, the hooks, the workflows,
   `pnpm-workspace.yaml`, `tests/`, `.impeccable/config.json`, `.claude/settings*.json` and

@@ -1,0 +1,73 @@
+<div class="header">
+  @for (column of columns; track column.label) {
+    <span class="column" [class.numeric]="column.numeric">{{ column.label }}</span>
+  }
+</div>
+<cdk-virtual-scroll-viewport
+  class="viewport"
+  role="listbox"
+  aria-label="Shows"
+  tabindex="0"
+  [itemSize]="rowHeight"
+  [minBufferPx]="rowHeight * 10"
+  [maxBufferPx]="rowHeight * 30"
+  [attr.aria-activedescendant]="nav.activeDescendant()"
+  (scrolledIndexChange)="nav.onScrolled($event)"
+  (keydown)="nav.onKeydown($event)"
+  (click)="nav.onClick($event)"
+  (dblclick)="nav.onDoubleClick($event)"
+>
+  <div
+    *cdkVirtualFor="let id of nav.rows(); let index = index"
+    class="row"
+    role="option"
+    [id]="`show-${id}`"
+    [attr.aria-selected]="id === focusedId()"
+    [attr.data-index]="index"
+    [class.focused]="id === focusedId()"
+  >
+    @if (summary(id); as show) {
+      <span class="name" [class.gone]="show.availability !== 'present'" [title]="show.name">
+        <span
+          class="mark"
+          [class.proposed]="show.status === 'proposed'"
+          [title]="show.status === 'proposed' ? 'Proposed from the names of its files' : ''"
+        ></span>
+        <span class="text">{{ show.name }}</span>
+        @if (show.match; as match) {
+          <span class="match" [title]="match">{{ match }}</span>
+        }
+        @if (show.rating; as rating) {
+          <span class="rating" [title]="`Rated ${rating} out of 5`">
+            <app-icon name="star-filled" />{{ rating }}
+          </span>
+        }
+        @switch (show.availability) {
+          @case ('missing') {
+            <span class="badge warning" title="None of its files was found by the last scan"
+              >Missing</span
+            >
+          }
+          @case ('none') {
+            <span class="badge" title="No file of the catalogue is an episode of this show"
+              >No file</span
+            >
+          }
+          @default {
+            @if (seasons(show); as text) {
+              <span class="badge">{{ text }}</span>
+            }
+          }
+        }
+      </span>
+      <span class="muted numeric">{{ show.year }}</span>
+      <span class="muted numeric">{{ show.episodes }}</span>
+      <span class="muted numeric" [class.done]="show.episodes > 0 && show.seen === show.episodes">
+        @if (show.seen > 0) {
+          {{ show.seen === show.episodes ? 'All' : show.seen }}
+        }
+      </span>
+      <span class="muted date">{{ show.addedAt | date: 'yyyy-MM-dd' }}</span>
+    }
+  </div>
+</cdk-virtual-scroll-viewport>

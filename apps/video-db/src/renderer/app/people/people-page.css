@@ -1,0 +1,4 @@
+/* The toolbar, the list and the person beside it, the status bar: no news row, as Films has. */
+:host {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}

@@ -1,0 +1,120 @@
+<dialog #dialog aria-labelledby="title-lookup-heading" (close)="onClose()">
+  @if (title(); as title) {
+    <h2 id="title-lookup-heading">Look “{{ title.name }}” up on TMDb</h2>
+
+    @if (ready()) {
+      <div class="query">
+        <input
+          class="name"
+          aria-label="Title to look up"
+          spellcheck="false"
+          autocomplete="off"
+          [value]="name()"
+          (input)="setName($event)"
+          (keydown.enter)="search()"
+        />
+        <input
+          class="year"
+          aria-label="Year to look up"
+          inputmode="numeric"
+          maxlength="4"
+          [placeholder]="subject() === 'show' ? 'Began' : 'Year'"
+          [value]="year()"
+          (input)="setYear($event)"
+          (keydown.enter)="search()"
+        />
+        <button type="button" class="button" (click)="search()">Search</button>
+      </div>
+      <p class="sent">
+        This title and this year are all that is sent to TMDb.
+        @if (subject() === 'show') {
+          The show chosen is then read with all of its seasons, whichever you have, and its episodes
+          take their titles from TMDb, but for those you typed.
+        }
+      </p>
+
+      @if (error(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+      @if (busy() === 'applying') {
+        <p class="applying" role="status">Reading what TMDb has of it…</p>
+      }
+
+      <ul
+        [attr.aria-label]="
+          subject() === 'show' ? 'Shows that TMDb proposes' : 'Films that TMDb proposes'
+        "
+        [attr.aria-busy]="busy() !== null"
+      >
+        @if (busy() === 'searching') {
+          <li class="none">Searching…</li>
+        } @else {
+          @for (candidate of candidates(); track candidate.tmdbId) {
+            <li class="candidate">
+              @if (candidate.poster; as poster) {
+                <img class="poster" alt="" [src]="poster" />
+              } @else {
+                <span class="poster none"></span>
+              }
+              <div class="about">
+                <div class="title">
+                  {{ candidate.title }}
+                  @if (candidate.year; as year) {
+                    <span class="when">{{ year }}</span>
+                  }
+                </div>
+                @if (candidate.originalTitle !== candidate.title) {
+                  <div class="original">{{ candidate.originalTitle }}</div>
+                }
+                <p class="overview">{{ candidate.overview }}</p>
+              </div>
+              <div class="choice">
+                <button
+                  type="button"
+                  class="button primary"
+                  [attr.aria-label]="`It is ${candidate.title}`"
+                  [attr.aria-disabled]="busy() !== null"
+                  (click)="use(candidate, false)"
+                >
+                  This one
+                </button>
+                @if (candidate.title !== title.name) {
+                  <button
+                    type="button"
+                    class="button"
+                    [attr.aria-disabled]="busy() !== null"
+                    [attr.aria-label]="`It is ${candidate.title}, and call it so`"
+                    [title]="`Also call the ${subject()} “${candidate.title}”`"
+                    (click)="use(candidate, true)"
+                  >
+                    And rename
+                  </button>
+                }
+              </div>
+            </li>
+          } @empty {
+            @if (candidates() !== null) {
+              <li class="none">
+                TMDb has no {{ subject() }} called that. Try another spelling, or without the year.
+              </li>
+            }
+          }
+        }
+      </ul>
+
+      <div class="actions">
+        <span class="credit">Data and pictures from TMDb.</span>
+        <button type="button" class="button" (click)="close()">Cancel</button>
+      </div>
+    } @else {
+      <p>
+        Looking a {{ subject() }} up needs a key for TMDb, which you give once in Settings. It is
+        free, and yours.
+      </p>
+      <div class="actions">
+        <a class="button primary" routerLink="/settings" (click)="close()">Go to Settings</a>
+        <button type="button" class="button" (click)="close()">Cancel</button>
+      </div>
+    }
+  }
+</dialog>

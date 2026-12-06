@@ -1,0 +1,19 @@
+/* What making two people one does, between the heading and the search field. */
+dialog[open] {
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+}
+
+.explanation {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Other spellings may be long: they give way to the name. */
+.facts {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

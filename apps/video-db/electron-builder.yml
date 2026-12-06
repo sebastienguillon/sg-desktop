@@ -1,0 +1,57 @@
+# https://www.electron.build/configuration
+appId: com.sebastienguillon.videodb
+productName: VideoDB
+copyright: Copyright © 2026 Sébastien Guillon
+
+directories:
+  output: release
+  buildResources: build
+
+# No spaces in file names: GitHub rewrites them in release assets.
+artifactName: ${name}-${version}-${os}-${arch}.${ext}
+
+# better-sqlite3 ships N-API prebuilt binaries: no native rebuild needed.
+npmRebuild: false
+
+files:
+  - dist/**/*
+  - '!dist/**/*.map'
+  - package.json
+  # Leave out C/C++ sources, build scaffolding and compile-time headers from native packages.
+  - '!**/node_modules/better-sqlite3/{deps,src,build}/**/*'
+  - '!**/node_modules/better-sqlite3/binding.gyp'
+  - '!**/node_modules/node-addon-api/**/*'
+
+# Optional ffmpeg/ffprobe binaries, per platform: resources/bin/<mac|win|linux>/
+extraResources:
+  - from: resources/bin/${os}
+    to: bin
+    filter: ['**/*']
+
+mac:
+  category: public.app-category.video
+  target: [dmg]
+  files:
+    - dist/**/*
+    - '!dist/**/*.map'
+    - package.json
+    - '!**/node_modules/better-sqlite3/prebuilds/!(darwin-${arch}).node'
+win:
+  target: [nsis]
+  files:
+    - dist/**/*
+    - '!dist/**/*.map'
+    - package.json
+    - '!**/node_modules/better-sqlite3/prebuilds/!(win32-${arch}).node'
+nsis:
+  artifactName: ${name}-${version}-${os}-${arch}-setup.${ext}
+linux:
+  category: AudioVideo
+  target: [AppImage, deb]
+  files:
+    - dist/**/*
+    - '!dist/**/*.map'
+    - package.json
+    - '!**/node_modules/better-sqlite3/prebuilds/!(linux-${arch}|linuxmusl-${arch}).node'
+  # Required by .deb packages. GitHub's no-reply address keeps a personal address out of them.
+  maintainer: Sébastien Guillon <1942471+sebastienguillon@users.noreply.github.com>

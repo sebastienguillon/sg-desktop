@@ -1,0 +1,345 @@
+:host {
+  display: block;
+  height: 100%;
+  overflow-y: auto;
+  padding: 16px;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  user-select: text;
+}
+
+input,
+textarea,
+select {
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+input,
+select {
+  height: 28px;
+  padding: 0 8px;
+}
+
+textarea {
+  padding: 6px 8px;
+  resize: vertical;
+}
+
+/* A field shows as one where it is pointed at or typed in, and wherever it is empty. */
+input:hover,
+textarea:hover,
+select:hover,
+input:placeholder-shown,
+textarea:placeholder-shown,
+select {
+  border-color: var(--border);
+  background: var(--field-bg);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  background: var(--field-bg);
+  box-shadow: 0 0 0 3px var(--focus-halo);
+}
+
+input[type='checkbox'] {
+  width: auto;
+  height: auto;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* The poster stands beside the title, the state and the lookup; the sections start below it. */
+.poster {
+  float: left;
+  width: 96px;
+  aspect-ratio: 2 / 3;
+  margin: 0 12px 12px 0;
+  border-radius: 4px;
+  background: var(--tile-bg);
+  object-fit: cover;
+}
+
+section,
+.foot {
+  clear: both;
+}
+
+.head {
+  display: flex;
+  gap: 8px;
+}
+
+.lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 10px;
+  padding: 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.looked-up {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Why a lookup of many films left this one to look up by hand. */
+.miss {
+  margin: 6px 0 0;
+  padding: 0 8px;
+  color: var(--warning);
+  font-size: 12px;
+}
+
+.title {
+  flex: 1;
+  height: 34px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.year {
+  width: 64px;
+  height: 34px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding: 0 8px;
+  color: var(--text-muted);
+}
+
+.proposed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.seen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--text);
+}
+
+.rating {
+  display: inline-flex;
+}
+
+.star {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 15px;
+}
+
+.star.on {
+  color: var(--favorite);
+}
+
+.star:hover {
+  color: var(--text);
+}
+
+.button.small {
+  height: 24px;
+  padding: 0 8px;
+}
+
+.icon-button.small {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+}
+
+section {
+  margin-top: 20px;
+}
+
+h3 {
+  margin: 0 0 6px;
+  padding: 0 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.count {
+  margin-left: 6px;
+  color: var(--text-faint);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.credits,
+.files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.credit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.credit + .credit {
+  margin-top: 2px;
+}
+
+.person {
+  flex: 3;
+}
+
+.character {
+  flex: 2;
+  color: var(--text-muted);
+}
+
+.file {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+}
+
+.file + .file {
+  margin-top: 6px;
+}
+
+/* A frame taken of the file, as large as the panel lets it be, never larger than it was taken. */
+.frame {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  margin-bottom: 6px;
+  border-radius: 4px;
+  background: var(--tile-bg);
+}
+
+.file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file.gone .file-name {
+  color: var(--text-muted);
+}
+
+.file-facts {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.file-dir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.file-controls select {
+  height: 24px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.version {
+  width: 150px;
+  height: 24px;
+  font-size: 12px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.badge.warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.wide {
+  display: block;
+  width: 100%;
+}
+
+.wide + .wide {
+  margin-top: 4px;
+}
+
+.none {
+  padding: 0 8px;
+  color: var(--text-muted);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ask {
+  flex-basis: 100%;
+  color: var(--text-muted);
+}

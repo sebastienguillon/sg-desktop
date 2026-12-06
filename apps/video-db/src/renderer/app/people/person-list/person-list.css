@@ -1,0 +1,3 @@
+:host {
+  --columns: minmax(240px, 6fr) 64px 64px 52px;
+}

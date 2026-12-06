@@ -1,7 +1,7 @@
 # Gallery
 
 A page that shows every piece of the [UI kit](../../packages/ui/README.md), each in the light and
-the dark scheme side by side, to see how a piece looks in both apps' colors and to check it after a
+the dark scheme side by side, to see how a piece looks in the apps' colors and to check it after a
 change. It is for development only: it is never released.
 
 ```sh

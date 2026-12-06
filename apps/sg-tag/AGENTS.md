@@ -31,15 +31,15 @@ and `PRODUCT.md` describes the product.
   (`src/main/worker-host.ts`) and restarts it if it crashes. Nothing heavy runs in the main process
   or the renderer.
 - `media://file/<id>?v=<mtime>` serves an indexed video by its id; `thumb://` serves thumbnails.
+- The worker's native addons (`better-sqlite3`, `sharp`, `@parcel/watcher`) ship N-API prebuilt
+  binaries (no rebuild on `pnpm install`), and Electron-side tests run on Electron's own Node
+  (`scripts/electron-node.ts`), so the addons are tested under the same runtime as they ship.
 
 ## Only in SG Tag
 
-- The worker and its native modules: `better-sqlite3`, `sharp` and `@parcel/watcher`. They ship
-  N-API prebuilt binaries (no rebuild on `pnpm install`), and the Electron-side tests run on
-  Electron's own Node (`scripts/electron-node.ts`), so the addons are tested under the same runtime
-  as they ship.
+- `sharp` (thumbnail rendering) and `@parcel/watcher` (live filesystem watching).
 - `@angular/cdk/scrolling`, for the virtual grid in `browser/file-grid/file-grid.ts` and
-  `tags/tags-page.ts`: the only CDK use in either app.
+  `tags/tags-page.ts` (VideoDB also uses it).
 - The classification catalog (experimental) reads the media-understanding skill's output: its
   `media_catalogue.csv` and the stored `catalogueFile` setting key keep their British spelling.
 

@@ -1,0 +1,162 @@
+import Database from 'better-sqlite3';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { makeTempDir, removeTempDir } from '../testing/temp-dir';
+import { backupDaily, DAILY_BACKUPS_KEPT } from './backup';
+import { migrate, NewerCatalogueError, openDatabase, schemaVersion } from './database';
+import { MIGRATIONS } from './migrations';
+
+describe('the catalogue database', () => {
+  let dir: string;
+  let file: string;
+  let backupDir: string;
+
+  beforeEach(() => {
+    dir = makeTempDir('database');
+    file = path.join(dir, 'catalogue.db');
+    backupDir = path.join(dir, 'backups');
+  });
+
+  afterEach(() => {
+    removeTempDir(dir);
+  });
+
+  /** A catalogue file as it is before any migration: the oldest a build can meet. */
+  const olderCatalogue = (): void => {
+    new Database(file).close();
+  };
+
+  it('creates the catalogue at the latest schema, without a copy', () => {
+    const db = openDatabase(file, { backupDir });
+
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    expect(existsSync(backupDir)).toBe(false);
+    db.close();
+  });
+
+  it('opens a catalogue that is up to date without copying it', () => {
+    openDatabase(file, { backupDir }).close();
+
+    openDatabase(file, { backupDir }).close();
+
+    expect(existsSync(backupDir)).toBe(false);
+  });
+
+  it('copies a catalogue before a migration changes it', () => {
+    olderCatalogue();
+
+    const db = openDatabase(file, { backupDir, now: () => 1234 });
+
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    expect(readdirSync(backupDir)).toEqual(['catalogue-before-migration-1-1234.db']);
+    const copy = new Database(path.join(backupDir, 'catalogue-before-migration-1-1234.db'));
+    expect(copy.pragma('user_version', { simple: true })).toBe(0);
+    copy.close();
+    db.close();
+  });
+
+  it('makes the folders listed before series came folders of films', () => {
+    const older = new Database(file);
+    // In one transaction: a commit for each statement makes the disk sync hundreds of times.
+    older.transaction(() => {
+      for (const migration of MIGRATIONS.slice(0, 3)) {
+        older.exec(migration);
+      }
+      older.pragma('user_version = 3');
+      older.prepare('INSERT INTO roots (path, created_at) VALUES (?, ?)').run('D:\\Media', 1);
+    })();
+    older.close();
+
+    const db = openDatabase(file, { backupDir });
+
+    expect(db.prepare('SELECT path, kind FROM roots').all()).toEqual([
+      { path: 'D:\\Media', kind: 'films' },
+    ]);
+    expect(() =>
+      db
+        .prepare(`INSERT INTO roots (path, kind, created_at) VALUES ('D:\\Music', 'music', 1)`)
+        .run(),
+    ).toThrow();
+    db.close();
+  });
+
+  it('refuses a catalogue made by a newer build, and leaves it as it is', () => {
+    const db = new Database(file);
+    db.pragma(`user_version = ${MIGRATIONS.length + 1}`);
+    db.close();
+
+    expect(() => openDatabase(file, { backupDir })).toThrow(NewerCatalogueError);
+
+    const after = new Database(file);
+    expect(after.pragma('user_version', { simple: true })).toBe(MIGRATIONS.length + 1);
+    expect(() => {
+      migrate(after);
+    }).toThrow(NewerCatalogueError);
+    after.close();
+    expect(existsSync(backupDir)).toBe(false);
+  });
+
+  it('finds text in names and folders whatever its case and accents', () => {
+    const db = openDatabase(':memory:');
+    db.prepare('INSERT INTO roots (id, path, created_at) VALUES (1, ?, 0)').run('/films');
+    db.prepare(
+      `INSERT INTO files (root_id, rel_path, dir, name, ext, size, mtime_ms, added_at)
+       VALUES (1, ?, ?, ?, 'avi', 1, 0, 0)`,
+    ).run('Lefèvre/Le Café Noël.avi', 'Lefèvre', 'Le Café Noël.avi');
+    const match = db.prepare<[string], { name: string }>(
+      'SELECT name FROM files WHERE id IN (SELECT rowid FROM files_fts WHERE files_fts MATCH ?)',
+    );
+
+    expect(match.all('"cafe noel"')).toHaveLength(1);
+    expect(match.all('"LEFEVRE"')).toHaveLength(1);
+    expect(match.all('"mère"')).toHaveLength(0);
+    db.close();
+  });
+
+  describe('daily copies', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const NOON = new Date(2026, 10, 29, 12).getTime();
+
+    it('makes one copy a day', () => {
+      const db = openDatabase(file);
+
+      const first = backupDaily(db, backupDir, NOON);
+      const again = backupDaily(db, backupDir, NOON + 60_000);
+
+      expect(first).toBe(path.join(backupDir, 'catalogue-2026-11-29.db'));
+      expect(again).toBeNull();
+      expect(readdirSync(backupDir)).toEqual(['catalogue-2026-11-29.db']);
+      db.close();
+    });
+
+    it('copies what the catalogue holds', () => {
+      const db = openDatabase(file);
+      db.prepare('INSERT INTO roots (path, created_at) VALUES (?, ?)').run('/films', 1);
+
+      const copy = backupDaily(db, backupDir, NOON);
+
+      const copied = new Database(copy ?? '');
+      expect(copied.prepare('SELECT path FROM roots').pluck().all()).toEqual(['/films']);
+      copied.close();
+      db.close();
+    });
+
+    it('keeps the latest daily copies, and every copy made before a migration', () => {
+      const db = openDatabase(file);
+      for (let day = 0; day < DAILY_BACKUPS_KEPT + 3; day++) {
+        backupDaily(db, backupDir, NOON + day * DAY);
+      }
+      writeFileSync(path.join(backupDir, 'catalogue-before-migration-2-1.db'), '');
+
+      backupDaily(db, backupDir, NOON + (DAILY_BACKUPS_KEPT + 3) * DAY);
+
+      const kept = readdirSync(backupDir).sort();
+      expect(kept).toHaveLength(DAILY_BACKUPS_KEPT + 1);
+      expect(kept).toContain('catalogue-before-migration-2-1.db');
+      expect(kept).toContain('catalogue-2026-12-09.db');
+      expect(kept).not.toContain('catalogue-2026-11-29.db');
+      db.close();
+    });
+  });
+});

@@ -9,7 +9,7 @@ export default {
     'scope-enum': [
       2,
       'always',
-      ['sg-tag', 'video-tool', 'ui', 'electron-kit', 'gallery', 'repo', 'release'],
+      ['sg-tag', 'video-tool', 'video-db', 'ui', 'electron-kit', 'gallery', 'repo', 'release'],
     ],
   },
 };

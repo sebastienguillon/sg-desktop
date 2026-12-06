@@ -1,0 +1,105 @@
+<header class="toolbar">
+  <app-nav />
+</header>
+
+<main class="page">
+  <section>
+    <h2>Looking films and shows up</h2>
+    <p class="lead">
+      A film or a show can be looked up on The Movie Database (TMDb) to fill in its year, who made
+      it, its cast and its poster, and the titles of the episodes of a show. This happens only when
+      you ask for it: for one film or show, or for those listed, with Look up on the Films or the
+      Series page. A lookup sends TMDb the title and the year of each, and nothing else of your
+      catalogue.
+    </p>
+
+    <h3>Your key for TMDb</h3>
+    <p>
+      Lookups need a key of your own, which is free: create an account on TMDb, then ask for an API
+      key in its settings.
+      <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener"
+        >Open the TMDb settings</a
+      >
+    </p>
+
+    @switch (status()?.kept) {
+      @case ('saved') {
+        <p class="state">
+          <app-icon class="ok" name="check" />
+          A key is saved on this computer, encrypted by the system.
+          <button type="button" class="button" (click)="forget()">Forget the key</button>
+        </p>
+      }
+      @case ('session') {
+        <p class="state">
+          <app-icon class="warn" name="alert" />
+          A key is known until the app closes. This system cannot encrypt it, so it is not saved.
+          <button type="button" class="button" (click)="forget()">Forget the key</button>
+        </p>
+      }
+      @case ('none') {
+        <div class="key">
+          <input
+            #key
+            type="password"
+            aria-label="API key or read access token"
+            placeholder="API key or read access token"
+            autocomplete="off"
+            spellcheck="false"
+            (keydown.enter)="save(key)"
+          />
+          <button
+            type="button"
+            class="button primary"
+            [attr.aria-disabled]="checking()"
+            (click)="save(key)"
+          >
+            {{ checking() ? 'Checking…' : 'Save the key' }}
+          </button>
+        </div>
+      }
+    }
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    <h3>Language</h3>
+    <label class="language">
+      Ask TMDb for titles and summaries in
+      <select (change)="setLanguage($event)">
+        @for (each of languages; track each.code) {
+          <option [value]="each.code" [selected]="each.code === language()">{{ each.name }}</option>
+        }
+      </select>
+    </label>
+    <p class="hint">
+      A film keeps the name it has, and what you typed of it; what TMDb calls it is added to its
+      other titles. Its title where it was made and its title in English are always kept too.
+    </p>
+
+    <div class="credit">
+      <app-tmdb-logo />
+      <p class="notice">
+        This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise
+        approved by TMDB.
+      </p>
+      <p>
+        TMDb asks that what comes from it be refreshed after six months: look a film or a show up
+        again to do so.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Changes in the folders</h2>
+    <label class="option">
+      <input type="checkbox" [checked]="checkAtLaunch()" (change)="setCheckAtLaunch($event)" />
+      When the app opens, look for changes in the film folders
+    </label>
+    <p class="hint launch-hint">
+      This lists the files below the film folders, by name, size and date, and opens none of them.
+      The Films page then says what was added, renamed, moved or removed since their last scan.
+      Nothing changes in the catalogue until you rescan.
+    </p>
+  </section>
+</main>

@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       app:
-        description: The app to check, `sg-tag` or `video-tool`
+        description: The app to check, `sg-tag`, `video-tool` or `video-db`
         type: string
         required: true
 
@@ -42,7 +42,7 @@ jobs:
         run: |
           if [ -n "${APP}" ]; then
             case "${APP}" in
-              sg-tag | video-tool) ;;
+              sg-tag | video-tool | video-db) ;;
               *)
                 echo "::error::Unknown app ${APP}"
                 exit 1
@@ -60,25 +60,29 @@ jobs:
           fi
           sg_tag=false
           video_tool=false
+          video_db=false
           gallery=false
           kits=false
           while IFS= read -r file; do
             case "${file}" in
               apps/sg-tag/*) sg_tag=true ;;
               apps/video-tool/*) video_tool=true ;;
+              apps/video-db/*) video_db=true ;;
               apps/gallery/*) gallery=true ;;
               *)
                 sg_tag=true
                 video_tool=true
+                video_db=true
                 gallery=true
                 kits=true
                 ;;
             esac
           done <<< "${changed}"
           jq -cnr --argjson sg_tag "${sg_tag}" --argjson video_tool "${video_tool}" \
-            --argjson gallery "${gallery}" \
+            --argjson video_db "${video_db}" --argjson gallery "${gallery}" \
             '"apps=" + ([if $sg_tag then "sg-tag" else empty end,
               if $video_tool then "video-tool" else empty end,
+              if $video_db then "video-db" else empty end,
               if $gallery then "gallery" else empty end] | tostring)' >> "$GITHUB_OUTPUT"
           echo "kits=${kits}" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"

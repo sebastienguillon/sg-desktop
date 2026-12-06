@@ -1,0 +1,70 @@
+<div class="header">
+  @for (column of columns; track column.label) {
+    @if (column.field; as field) {
+      <button
+        type="button"
+        class="column"
+        [attr.aria-label]="`Sort by ${column.label}`"
+        [class.numeric]="field === 'size'"
+        (click)="sortBy(field)"
+      >
+        {{ column.label }}
+        @if (sort().field === field) {
+          <app-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
+        }
+      </button>
+    } @else {
+      <span class="column">{{ column.label }}</span>
+    }
+  }
+</div>
+<cdk-virtual-scroll-viewport
+  class="viewport"
+  role="listbox"
+  aria-label="Files"
+  tabindex="0"
+  [itemSize]="rowHeight"
+  [minBufferPx]="rowHeight * 10"
+  [maxBufferPx]="rowHeight * 30"
+  [attr.aria-activedescendant]="nav.activeDescendant()"
+  (scrolledIndexChange)="nav.onScrolled($event)"
+  (keydown)="nav.onKeydown($event)"
+  (click)="nav.onClick($event)"
+  (dblclick)="nav.onDoubleClick($event)"
+>
+  <div
+    *cdkVirtualFor="let id of nav.rows(); let index = index"
+    class="row"
+    role="option"
+    [id]="`file-${id}`"
+    [attr.aria-selected]="id === focusedId()"
+    [attr.data-index]="index"
+    [class.focused]="id === focusedId()"
+  >
+    @if (summary(id); as file) {
+      <span class="name" [class.gone]="file.state === 'missing'" [title]="file.name">
+        <app-icon class="kind" name="film" />
+        <span class="text">{{ file.name }}</span>
+        @switch (file.state) {
+          @case ('missing') {
+            <span class="badge warning" title="Not found by the last scan of its folder"
+              >Missing</span
+            >
+          }
+          @case ('unreadable') {
+            <span class="badge danger" title="Its content could not be read">Unreadable</span>
+          }
+          @default {
+            @if (file.duplicate) {
+              <span class="badge" title="Another file on disk has the same content">Copy</span>
+            }
+          }
+        }
+      </span>
+      <span class="muted" [title]="file.dir">{{ file.dir }}</span>
+      <span class="muted film" [title]="file.titleName ?? ''">{{ file.titleName }}</span>
+      <span class="muted numeric">{{ file.size | fileSize }}</span>
+      <span class="muted date">{{ file.mtimeMs | date: 'yyyy-MM-dd' }}</span>
+    }
+  </div>
+</cdk-virtual-scroll-viewport>

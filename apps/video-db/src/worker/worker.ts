@@ -1,0 +1,111 @@
+/**
+ * Entry point of the catalogue utility process: owns the SQLite database and the scans, so that
+ * none of that work ever competes with the UI or the main process.
+ */
+import { createLogger } from '@shared/log';
+import type { Channel } from '@shared/rpc';
+import { isRpcMessage, RpcServer } from '@shared/rpc';
+import type { WorkerHostApi } from '@shared/worker-api';
+import { NEWER_CATALOGUE_EXIT_CODE, RENDERER_PORT_MESSAGE } from '@shared/worker-api';
+import { net } from 'electron';
+import { parseArgs } from 'node:util';
+import { NewerCatalogueError } from './database/database';
+import type { WorkerConfig } from './library';
+import { Library } from './library';
+
+const log = createLogger('worker');
+
+process.on('uncaughtException', (error) => {
+  log.error('Uncaught exception:', error);
+});
+process.on('unhandledRejection', (reason) => {
+  log.error('Unhandled rejection:', reason);
+});
+
+const { values } = parseArgs({
+  args: process.argv.slice(2),
+  options: {
+    'data-dir': { type: 'string' },
+    'app-version': { type: 'string' },
+  },
+  strict: false,
+});
+const dataDir = values['data-dir'];
+const appVersion = values['app-version'];
+if (typeof dataDir !== 'string') {
+  throw new Error('The catalogue worker requires --data-dir');
+}
+
+const library = openLibrary({
+  dataDir,
+  appVersion: typeof appVersion === 'string' ? appVersion : '?',
+  // Electron's `fetch` goes through the proxy of the system and trusts what the system trusts.
+  fetch: (url, init) => net.fetch(url, init),
+});
+
+const { parentPort } = process;
+
+/** Main process ↔ worker: file paths, shutdown. */
+const hostChannel: Channel = {
+  send: (message) => {
+    parentPort.postMessage(message);
+  },
+  listen: (handler) => {
+    const listener = (event: Electron.MessageEvent): void => {
+      if (isRpcMessage(event.data)) {
+        handler(event.data);
+      }
+    };
+    parentPort.on('message', listener);
+    return () => parentPort.off('message', listener);
+  },
+};
+new RpcServer<WorkerHostApi>(hostChannel, library.hostHandlers);
+
+/** Renderer ↔ worker: each window gets its own MessagePort, handed over by the main process. */
+parentPort.on('message', (event) => {
+  const [port] = event.ports;
+  if (event.data === RENDERER_PORT_MESSAGE && port) {
+    attachRenderer(port);
+  }
+});
+
+/**
+ * Opens the catalogue. One made by a newer version of the app cannot be opened, now or after a
+ * restart: the process ends with the exit code that has the main process say so and quit. Left to
+ * the handler of uncaught exceptions, as any other failure is, it would stay up and serve nothing.
+ */
+function openLibrary(config: WorkerConfig): Library {
+  try {
+    return new Library(config);
+  } catch (error) {
+    if (error instanceof NewerCatalogueError) {
+      log.error(error.message);
+      process.exit(NEWER_CATALOGUE_EXIT_CODE);
+    }
+    throw error;
+  }
+}
+
+function attachRenderer(port: Electron.MessagePortMain): void {
+  const detach = library.attachRenderer({
+    send: (message) => {
+      port.postMessage(message);
+    },
+    listen: (handler) => {
+      const listener = (event: Electron.MessageEvent): void => {
+        if (isRpcMessage(event.data)) {
+          handler(event.data);
+        }
+      };
+      port.on('message', listener);
+      return () => port.off('message', listener);
+    },
+  });
+  port.on('close', detach);
+  port.start();
+}
+
+library.start();
+log.info(`Catalogue ready (data: ${dataDir})`);
+void library.checkAtLaunch();

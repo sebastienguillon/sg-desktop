@@ -1,0 +1,68 @@
+@if (person(); as person) {
+  <header class="head">
+    <input
+      class="title"
+      aria-label="Name"
+      spellcheck="false"
+      [appSavedValue]="person.name"
+      [savedIn]="person"
+      (change)="rename($event, person)"
+      (keydown.enter)="leave($event)"
+    />
+  </header>
+
+  <div class="state">
+    <span>{{ facts(person) }}</span>
+    @if (person.lookedUp) {
+      <span class="known" title="A lookup credited them: TMDb knows who they are">
+        Known to TMDb
+      </span>
+    }
+  </div>
+
+  <section>
+    <h3>Other spellings</h3>
+    <textarea
+      class="wide"
+      rows="2"
+      aria-label="Other spellings, one per line"
+      placeholder="Other spellings of the name, one per line: they find this person too"
+      spellcheck="false"
+      [appSavedValue]="person.otherNames.join('\n')"
+      [savedIn]="person"
+      (change)="setOtherNames($event, person)"
+    ></textarea>
+  </section>
+
+  @for (group of groups(); track group.label) {
+    <section>
+      <h3>
+        {{ group.label }} <span class="count">{{ group.credits.length }}</span>
+      </h3>
+      <ul class="credited">
+        @for (credit of group.credits; track $index) {
+          <li>
+            <button
+              type="button"
+              class="credited-title"
+              [title]="credit.kind === 'film' ? 'Show this film' : 'Show this show'"
+              (click)="open(credit)"
+            >
+              <span class="credited-name">{{ credit.name }}</span>
+              @if (credit.character !== '') {
+                <span class="character">as {{ credit.character }}</span>
+              }
+              <span class="credited-year">{{ credit.year }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <footer class="foot">
+    <button type="button" class="button" (click)="merge(person)">Same person as another…</button>
+  </footer>
+}
+
+<app-person-picker />

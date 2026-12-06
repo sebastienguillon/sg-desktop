@@ -1,0 +1,173 @@
+<header class="toolbar">
+  <app-nav />
+</header>
+
+<main class="page">
+  <section>
+    <p class="lead">
+      The catalogue lists the video files below these folders. Their files are read only when they
+      are scanned: here, one folder at a time, or all the folders of a kind with Rescan. Scan again
+      after adding, renaming or moving files: a file that was renamed or moved is recognised by its
+      content. When the app opens, it lists the film folders to say what changed since their last
+      scan, without opening any file; Settings can turn that off.
+    </p>
+
+    @for (section of sections(); track section.kind) {
+      <section class="kind" [attr.aria-labelledby]="`kind-${section.kind}`">
+        <h2 [id]="`kind-${section.kind}`">{{ section.title }}</h2>
+        <p class="hint">{{ section.hint }}</p>
+        @if (section.roots.length === 0) {
+          <p class="none">{{ section.none }}</p>
+        } @else {
+          <ul class="roots">
+            @for (root of section.roots; track root.id) {
+              <li class="root" [class.offline]="!root.online">
+                <app-icon class="root-icon" name="hard-drive" />
+                <div class="root-text">
+                  <span class="root-path" [title]="root.path">{{ root.path }}</span>
+                  <span class="root-stats">
+                    @if (!root.online) {
+                      <span class="warning">Not reachable right now.</span>
+                    }
+                    {{ facts(root) }}
+                  </span>
+                </div>
+                @if (scanning()?.rootId === root.id) {
+                  <button type="button" class="button" (click)="stop()">Stop</button>
+                } @else {
+                  <button
+                    type="button"
+                    class="button"
+                    [class.primary]="root.lastScan === null"
+                    [disabled]="scanning() !== null || !root.online"
+                    (click)="scan(root.id)"
+                  >
+                    Scan
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    aria-label="Remove this folder from the list"
+                    title="Remove from the list"
+                    [disabled]="scanning() !== null"
+                    (click)="askToRemove(root.id)"
+                  >
+                    <app-icon name="trash" />
+                  </button>
+                }
+
+                @if (removing() === root.id) {
+                  <div class="below confirm">
+                    <span>
+                      Take this folder off the list? Its {{ files(root.fileCount) }} leave the
+                      catalogue. Nothing is deleted on disk.
+                    </span>
+                    <button type="button" class="button danger" (click)="remove(root.id)">
+                      Remove
+                    </button>
+                    <button type="button" class="button" (click)="keep()">Keep</button>
+                  </div>
+                }
+
+                @if (scanning(); as progress) {
+                  @if (progress.rootId === root.id) {
+                    <div class="below progress" role="status">
+                      <app-icon class="spin" name="loader" />
+                      <span>{{ scanWords() }}</span>
+                      @if (progress.total > 0) {
+                        <progress [max]="progress.total" [value]="progress.done"></progress>
+                      }
+                    </div>
+                  }
+                }
+
+                @if (scanning()?.rootId !== root.id) {
+                  @if (root.lastScan; as report) {
+                    <div class="below report">
+                      @switch (report.outcome) {
+                        @case ('done') {
+                          <p>
+                            Scanned on {{ report.finishedAt | date: 'yyyy-MM-dd HH:mm' }}.
+                            {{ found(report.counts) }}
+                          </p>
+                        }
+                        @case ('cancelled') {
+                          <p>
+                            Scan stopped before its end on
+                            {{ report.finishedAt | date: 'yyyy-MM-dd HH:mm' }}.
+                            {{ changes(report.counts) }}
+                            Files it did not reach are as they were.
+                          </p>
+                        }
+                        @case ('held') {
+                          <div class="held" role="alert">
+                            <app-icon name="alert" />
+                            <div>
+                              @if (report.hold === 'other-volume') {
+                                <p>
+                                  <strong>Nothing was changed.</strong> This folder is on another
+                                  disk than at its last scan. If the drive was replaced, scan
+                                  anyway: its files are matched to the catalogue by their content.
+                                  If not, check that the right drive is connected.
+                                </p>
+                              } @else {
+                                <p>
+                                  <strong>Nothing was changed.</strong>
+                                  {{ report.counts.missing }} of the files known in this folder were
+                                  not found. If the drive is not fully connected or readable, see to
+                                  that first. If the files are really gone, scan anyway: they stay
+                                  in the catalogue, marked missing.
+                                </p>
+                              }
+                              <button
+                                type="button"
+                                class="button"
+                                [disabled]="scanning() !== null || !root.online"
+                                (click)="scan(root.id, true)"
+                              >
+                                Scan anyway
+                              </button>
+                            </div>
+                          </div>
+                        }
+                      }
+                      @if (report.problems.length > 0) {
+                        <details>
+                          <summary>{{ files(report.counts.unreadable) }} could not be read</summary>
+                          <ul class="problems">
+                            @for (problem of report.problems; track problem.path) {
+                              <li>
+                                <span class="problem-path">{{ problem.path }}</span>
+                                {{ problem.message }}
+                              </li>
+                            }
+                          </ul>
+                        </details>
+                      }
+                    </div>
+                  } @else {
+                    <p class="below never">Not scanned yet.</p>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        }
+        <button type="button" class="button" (click)="addFolder(section.kind)">
+          <app-icon name="plus" /> {{ section.add }}
+        </button>
+      </section>
+    }
+
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+    @if (probeUnavailable()) {
+      <p class="notice" role="status">
+        <app-icon name="alert" />
+        The last scan could not read how long the films run: ffprobe, which comes with FFmpeg, was
+        not found on this computer. Install FFmpeg and scan again.
+      </p>
+    }
+  </section>
+</main>

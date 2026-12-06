@@ -2,14 +2,17 @@
 
 Desktop apps for macOS, Windows and Linux, built on Angular and Electron, and the code they share.
 
-| App                                     | What it does                                                   |
-| --------------------------------------- | -------------------------------------------------------------- |
-| [SG Tag](apps/sg-tag/README.md)         | Tag and retrieve the images and videos on your computer, fast. |
-| [Video Tool](apps/video-tool/README.md) | Remove, swap and trim: quick treatments for a batch of videos. |
+| App                                     | What it does                                                         |
+| --------------------------------------- | -------------------------------------------------------------------- |
+| [SG Tag](apps/sg-tag/README.md)         | Tag and retrieve the images and videos on your computer, fast.       |
+| [Video Tool](apps/video-tool/README.md) | Remove, swap and trim: quick treatments for a batch of videos.       |
+| [VideoDB](apps/video-db/README.md)      | Catalog your films and series from local folders, and find one fast. |
 
-Each app was its own repository until December 2026, and its history came along. Earlier releases
-are in those repositories: [sg-tag](https://github.com/sebastienguillon/sg-tag/releases) and
-[video-tool](https://github.com/sebastienguillon/video-tool/releases).
+SG Tag and Video Tool were each their own repository until December 2026, and their history came
+along. Earlier releases are in those repositories:
+[sg-tag](https://github.com/sebastienguillon/sg-tag/releases) and
+[video-tool](https://github.com/sebastienguillon/video-tool/releases). VideoDB was imported from a
+local repository and has no earlier release.
 
 ## Development
 

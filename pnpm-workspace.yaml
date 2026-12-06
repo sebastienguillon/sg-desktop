@@ -37,10 +37,8 @@ catalog:
 
 # Dependency build scripts are blocked unless reviewed here; an unlisted one fails the install.
 allowBuilds:
-  # Native addons of SG Tag, rebuilt for Electron by its `electron-builder install-app-deps`
-  # (postinstall). Video Tool uses @parcel/watcher only through sass, from its prebuilt binaries.
-  '@parcel/watcher': true
-  better-sqlite3: true
+  # Ships N-API prebuilt binaries; its install script only compiles when build_from_source=true.
+  '@parcel/watcher': false
   # Downloads the Electron binary.
   electron: true
   # Picks the 7-Zip binary used to build Windows installers.

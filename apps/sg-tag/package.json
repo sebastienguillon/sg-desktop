@@ -22,7 +22,6 @@
   },
   "packageManager": "pnpm@12.10.1",
   "scripts": {
-    "postinstall": "electron-builder install-app-deps",
     "ng": "ng",
     "dev": "node scripts/dev.ts",
     "build": "ng build && node scripts/build-electron.ts",
@@ -42,7 +41,6 @@
   "dependencies": {
     "@parcel/watcher": "^2.6.0",
     "better-sqlite3": "^13.2.0",
-    "fdir": "^6.5.0",
     "sharp": "catalog:"
   },
   "devDependencies": {
@@ -66,6 +64,7 @@
     "esbuild": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
+    "fdir": "^6.5.0",
     "jsdom": "catalog:",
     "prettier": "catalog:",
     "rxjs": "catalog:",

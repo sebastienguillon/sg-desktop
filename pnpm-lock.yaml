@@ -337,9 +337,6 @@ importers:
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
-      fdir:
-        specifier: ^6.5.0
-        version: 6.5.0(picomatch@4.0.7)
       sharp:
         specifier: 'catalog:'
         version: 0.35.6(@types/node@24.19.4)
@@ -404,6 +401,9 @@ importers:
       eslint-config-prettier:
         specifier: 'catalog:'
         version: 10.1.9(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))
+      fdir:
+        specifier: ^6.5.0
+        version: 6.5.0(picomatch@4.0.7)
       jsdom:
         specifier: 'catalog:'
         version: 31.0.1(@noble/hashes@1.8.0)

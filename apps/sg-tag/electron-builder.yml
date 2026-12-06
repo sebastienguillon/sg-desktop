@@ -10,9 +10,20 @@ directories:
 # No spaces in file names: GitHub rewrites them in release assets.
 artifactName: ${name}-${version}-${os}-${arch}.${ext}
 
+# better-sqlite3, sharp and @parcel/watcher ship N-API prebuilt binaries: no native rebuild needed.
+npmRebuild: false
+
 files:
   - dist/**/*
+  - '!dist/**/*.map'
   - package.json
+  # Leave out C/C++ sources, build scaffolding and compile-time headers from native packages.
+  - '!**/node_modules/better-sqlite3/{deps,src,build}/**/*'
+  - '!**/node_modules/better-sqlite3/binding.gyp'
+  - '!**/node_modules/@parcel/watcher/{src,build,scripts}/**/*'
+  - '!**/node_modules/@parcel/watcher/binding.gyp'
+  - '!**/node_modules/sharp/{src,install}/**/*'
+  - '!**/node_modules/node-addon-api/**/*'
 
 # libvips ships as shared libraries next to sharp's addon; they cannot be loaded from the asar.
 asarUnpack:
@@ -28,12 +39,27 @@ extraResources:
 mac:
   category: public.app-category.photography
   target: [dmg]
+  files:
+    - dist/**/*
+    - '!dist/**/*.map'
+    - package.json
+    - '!**/node_modules/better-sqlite3/prebuilds/!(darwin-${arch}).node'
 win:
   target: [nsis]
+  files:
+    - dist/**/*
+    - '!dist/**/*.map'
+    - package.json
+    - '!**/node_modules/better-sqlite3/prebuilds/!(win32-${arch}).node'
 nsis:
   artifactName: ${name}-${version}-${os}-${arch}-setup.${ext}
 linux:
   category: Graphics
   target: [AppImage, deb]
+  files:
+    - dist/**/*
+    - '!dist/**/*.map'
+    - package.json
+    - '!**/node_modules/better-sqlite3/prebuilds/!(linux-${arch}|linuxmusl-${arch}).node'
   # Required by .deb packages. GitHub's no-reply address keeps a personal address out of them.
   maintainer: Sébastien Guillon <1942471+sebastienguillon@users.noreply.github.com>

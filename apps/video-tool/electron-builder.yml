@@ -12,6 +12,7 @@ artifactName: ${name}-${version}-${os}-${arch}.${ext}
 
 files:
   - dist/**/*
+  - '!dist/**/*.map'
   - package.json
 
 # Optional ffmpeg/ffprobe binaries, per platform: resources/bin/<mac|win|linux>/

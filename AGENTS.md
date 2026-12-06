@@ -31,8 +31,8 @@ configuration, `PRODUCT.md`, `README.md` and `docs/` are in its folder.
 
 From the root:
 
-- `pnpm install`: the whole workspace, and the git hooks. SG Tag's postinstall rebuilds its native
-  modules for Electron.
+- `pnpm install`: the whole workspace, and the git hooks. Native addons ship N-API prebuilt
+  binaries, so no native rebuild runs on install.
 - `pnpm format:check`: the root files and `packages/` (each app checks its own).
 - `pnpm test`: the repository checks, such as the files that must stay identical in both apps.
 - `pnpm design-tokens`: rewrites `DESIGN.md`'s colors and radii from `packages/ui/src/tokens.css`.

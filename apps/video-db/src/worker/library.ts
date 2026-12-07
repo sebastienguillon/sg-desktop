@@ -137,6 +137,12 @@ export class Library {
   private readonly lookup: LookupService;
   private readonly frames: Frames;
   private readonly renderers = new Set<RpcServer<LibraryApi, LibraryEvents>>();
+  /** Aborted by `close()`: cuts short in-flight work and refuses new async work. */
+  private readonly closing = new AbortController();
+  /** In-flight scans, checks, lookups and frame grabs that `close()` waits for. */
+  private readonly inflight = new Set<Promise<unknown>>();
+  /** Shared shutdown promise so repeated `close()` calls await the same teardown. */
+  private closed: Promise<void> | null = null;
   private running: RunningScan | null = null;
   /** The check of folders under way, which a scan stops. */
   private checking: AbortController | null = null;
@@ -153,14 +159,12 @@ export class Library {
     resolvePath: (id) => this.resolvePath(id),
     exportCatalogue: (file): ExportSummary =>
       exportCatalogue(this.db, file, this.appVersion, Date.now()),
-    checkLookupKey: (key) => this.lookup.checkKey(key),
+    checkLookupKey: (key) => this.runAsync(() => this.lookup.checkKey(key)),
     setLookupKey: (key) => {
       this.lookup.setKey(key);
       this.emit('status', this.status());
     },
-    shutdown: () => {
-      this.close();
-    },
+    shutdown: () => this.close(),
   };
 
   private readonly handlers: RpcHandlers<LibraryApi> = {
@@ -215,11 +219,14 @@ export class Library {
     mergePeople: (fromId, intoId) => {
       this.titlesChanged(this.people.merge(fromId, intoId));
     },
-    findMatches: (id, query) => this.lookup.findMatches(id, query),
-    applyMatch: async (id, tmdbId, rename) => {
-      await this.lookup.applyMatch(id, tmdbId, rename);
-      this.titlesChanged([id]);
-    },
+    findMatches: (id, query) => this.runAsync(() => this.lookup.findMatches(id, query)),
+    applyMatch: (id, tmdbId, rename) =>
+      this.runAsync(async () => {
+        await this.lookup.applyMatch(id, tmdbId, rename);
+        if (!this.closing.signal.aborted && this.db.open) {
+          this.titlesChanged([id]);
+        }
+      }),
     planLookups: (ids, subject) => planLookups(this.titles, ids, subject),
     lookUpMany: (ids, subject) => this.lookUpMany(ids, subject),
     cancelLookups: () => {
@@ -263,7 +270,7 @@ export class Library {
     this.lookup = new LookupService({
       titles: this.titles,
       shows: this.shows,
-      tmdb: new Tmdb(config.fetch ?? fetch),
+      tmdb: new Tmdb(config.fetch ?? fetch, this.closing.signal),
       postersDir: path.join(config.dataDir, POSTERS_DIR),
       language: () => this.settings.get().lookupLanguage,
       now: Date.now,
@@ -302,13 +309,19 @@ export class Library {
    * written, and a scan started meanwhile stops it. The folders of series are not listed.
    */
   async checkAtLaunch(): Promise<void> {
+    if (this.closing.signal.aborted) {
+      return;
+    }
     if (this.settings.get().checkAtLaunch) {
-      await this.checkFolders('films');
+      await this.track(this.checkFolders('films'));
     }
   }
 
   /** Serves a window over `channel`; returns the function that stops. */
   attachRenderer(channel: Channel): () => void {
+    if (this.closing.signal.aborted) {
+      return () => undefined;
+    }
     const server = new RpcServer<LibraryApi, LibraryEvents>(channel, this.handlers);
     this.renderers.add(server);
     return () => {
@@ -317,14 +330,54 @@ export class Library {
     };
   }
 
-  close(): void {
+  /**
+   * Stops running scans, probes, lookups, launch checks and frame grabs, waits for them to end
+   * while the database is still open, and then closes it. Calling `close()` more than once awaits
+   * the same shutdown.
+   */
+  close(): Promise<void> {
+    this.closed ??= this.shutDown();
+    return this.closed;
+  }
+
+  private async shutDown(): Promise<void> {
+    this.closing.abort();
     this.running?.controller.abort();
     this.checking?.abort();
     this.lookingUp?.controller.abort();
+    for (const renderer of this.renderers) {
+      renderer.dispose();
+    }
+    this.renderers.clear();
+    await this.frames.stop();
+    while (this.inflight.size > 0) {
+      await Promise.all([...this.inflight]);
+    }
     if (this.db.open) {
       this.db.pragma('optimize');
       this.db.close();
     }
+  }
+
+  private track<T>(work: Promise<T>): Promise<T> {
+    // Wrap settlement into a promise that never rejects so tracking never triggers unhandled
+    // rejections when a caller intentionally receives a rejected RPC call.
+    const done = work.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.inflight.add(done);
+    void done.finally(() => {
+      this.inflight.delete(done);
+    });
+    return work;
+  }
+
+  private runAsync<T>(work: () => Promise<T>): Promise<T> {
+    if (this.closing.signal.aborted) {
+      return Promise.reject(new Error('The catalogue is closing.'));
+    }
+    return this.track(work());
   }
 
   private emit<K extends keyof LibraryEvents>(name: K, payload: LibraryEvents[K]): void {
@@ -360,60 +413,64 @@ export class Library {
    * Looks up films, or shows, `ids` one after the other (`lookUpMany` says how). Windows hear how
    * far it is with the status, and see the titles it changed every little while.
    */
-  private async lookUpMany(ids: readonly number[], subject: LookupSubject): Promise<LookupReport> {
-    if (this.lookingUp !== null) {
-      throw new Error(
-        `${this.lookingUp.progress.subject === 'film' ? 'Films' : 'Shows'} are being looked up already.`,
-      );
-    }
-    if (!this.lookup.ready) {
-      throw new LookupError('no-key', '', subject);
-    }
-    const running: RunningLookups = {
-      controller: new AbortController(),
-      progress: { subject, done: 0, total: 0, matched: 0, missed: 0 },
-    };
-    this.lookingUp = running;
-    let changed: number[] = [];
-    let shownAt = Date.now();
-    const show = (): void => {
-      if (changed.length > 0 && this.db.open) {
-        this.titlesChanged(changed);
+  private lookUpMany(ids: readonly number[], subject: LookupSubject): Promise<LookupReport> {
+    return this.runAsync(async () => {
+      if (this.lookingUp !== null) {
+        throw new Error(
+          `${this.lookingUp.progress.subject === 'film' ? 'Films' : 'Shows'} are being looked up already.`,
+        );
       }
-      changed = [];
-      shownAt = Date.now();
-    };
-    try {
-      const report = await lookUpMany(
-        {
-          lookup: this.lookup,
-          titles: this.titles,
-          now: Date.now,
-          wait: this.wait,
-          onProgress: (progress) => {
-            running.progress = progress;
-            this.emit('status', this.status());
-          },
-          onChanged: (id) => {
-            changed.push(id);
-            if (Date.now() - shownAt >= REFRESH_INTERVAL_MS) {
-              show();
-            }
-          },
-        },
-        ids,
-        subject,
-        running.controller.signal,
-      );
-      this.lastLookups = report;
-      return report;
-    } finally {
-      this.lookingUp = null;
-      show();
-      if (this.db.open) {
-        this.emit('status', this.status());
+      if (!this.lookup.ready) {
+        throw new LookupError('no-key', '', subject);
       }
-    }
+      const running: RunningLookups = {
+        controller: new AbortController(),
+        progress: { subject, done: 0, total: 0, matched: 0, missed: 0 },
+      };
+      this.lookingUp = running;
+      let changed: number[] = [];
+      let shownAt = Date.now();
+      const show = (): void => {
+        if (changed.length > 0 && !this.closing.signal.aborted && this.db.open) {
+          this.titlesChanged(changed);
+        }
+        changed = [];
+        shownAt = Date.now();
+      };
+      try {
+        const report = await lookUpMany(
+          {
+            lookup: this.lookup,
+            titles: this.titles,
+            now: Date.now,
+            wait: this.wait,
+            onProgress: (progress) => {
+              running.progress = progress;
+              if (!this.closing.signal.aborted && this.db.open) {
+                this.emit('status', this.status());
+              }
+            },
+            onChanged: (id) => {
+              changed.push(id);
+              if (Date.now() - shownAt >= REFRESH_INTERVAL_MS) {
+                show();
+              }
+            },
+          },
+          ids,
+          subject,
+          running.controller.signal,
+        );
+        this.lastLookups = report;
+        return report;
+      } finally {
+        this.lookingUp = null;
+        show();
+        if (!this.closing.signal.aborted && this.db.open) {
+          this.emit('status', this.status());
+        }
+      }
+    });
   }
 
   private title(id: number): TitleDetail | null {
@@ -666,8 +723,8 @@ export class Library {
     }
   }
 
-  private async listRoots(): Promise<LibraryRoot[]> {
-    return Promise.all(this.roots.list().map((root) => this.describe(root)));
+  private listRoots(): Promise<LibraryRoot[]> {
+    return this.runAsync(() => Promise.all(this.roots.list().map((root) => this.describe(root))));
   }
 
   private async describe(root: RootRecord): Promise<LibraryRoot> {
@@ -681,25 +738,30 @@ export class Library {
     };
   }
 
-  private async addRoot(folder: string, kind: FolderKind): Promise<LibraryRoot> {
-    if (!FOLDER_KINDS.includes(kind)) {
-      throw new Error(`Not a kind of folder: ${kind}`);
-    }
-    const normalized = normalizeRoot(folder);
-    if (!(await this.disk.isDirectory(normalized))) {
-      throw new Error(`Not a folder that can be read: ${normalized}`);
-    }
-    const overlapping = this.roots.list().find((root) => rootsOverlap(root.path, normalized));
-    if (overlapping !== undefined) {
-      throw new Error(
-        overlapping.path === normalized
-          ? `This folder is already listed: ${normalized}`
-          : `This folder and a listed one hold each other: ${overlapping.path}`,
-      );
-    }
-    const root = this.roots.insert(normalized, kind, Date.now());
-    this.emit('rootsChanged', null);
-    return this.describe(root);
+  private addRoot(folder: string, kind: FolderKind): Promise<LibraryRoot> {
+    return this.runAsync(async () => {
+      if (!FOLDER_KINDS.includes(kind)) {
+        throw new Error(`Not a kind of folder: ${kind}`);
+      }
+      const normalized = normalizeRoot(folder);
+      if (!(await this.disk.isDirectory(normalized))) {
+        throw new Error(`Not a folder that can be read: ${normalized}`);
+      }
+      if (this.closing.signal.aborted) {
+        throw new Error('The catalogue is closing.');
+      }
+      const overlapping = this.roots.list().find((root) => rootsOverlap(root.path, normalized));
+      if (overlapping !== undefined) {
+        throw new Error(
+          overlapping.path === normalized
+            ? `This folder is already listed: ${normalized}`
+            : `This folder and a listed one hold each other: ${overlapping.path}`,
+        );
+      }
+      const root = this.roots.insert(normalized, kind, Date.now());
+      this.emit('rootsChanged', null);
+      return this.describe(root);
+    });
   }
 
   /** The films of the folder stay: they are what the user entered, with or without files. */
@@ -712,95 +774,101 @@ export class Library {
     this.titlesChanged(null);
   }
 
-  private async scanRoot(id: number, options?: ScanOptions): Promise<ScanReport> {
-    if (this.running !== null) {
-      throw new Error('A scan is already running.');
-    }
-    const root = this.roots.get(id);
-    if (root === undefined) {
-      throw new Error('This folder is no longer listed.');
-    }
-    const running = this.startRunning(id, null);
-    try {
-      const report = await this.scanOne(root, running, options?.force === true);
-      if (report.outcome !== 'held' && report.counts.added > 0) {
-        this.markNew(root.kind, report.startedAt);
+  private scanRoot(id: number, options?: ScanOptions): Promise<ScanReport> {
+    return this.runAsync(async () => {
+      if (this.running !== null) {
+        throw new Error('A scan is already running.');
       }
-      // What the check at launch found of these folders may be out of date.
-      this.changes[root.kind] = null;
-      return report;
-    } finally {
-      this.finishRunning();
-    }
+      const root = this.roots.get(id);
+      if (root === undefined) {
+        throw new Error('This folder is no longer listed.');
+      }
+      const running = this.startRunning(id, null);
+      try {
+        const report = await this.scanOne(root, running, options?.force === true);
+        if (report.outcome !== 'held' && report.counts.added > 0 && !this.closing.signal.aborted) {
+          this.markNew(root.kind, report.startedAt);
+        }
+        // What the check at launch found of these folders may be out of date.
+        this.changes[root.kind] = null;
+        return report;
+      } finally {
+        this.finishRunning();
+      }
+    });
   }
 
   /**
    * Scans the folders of `kind` one after the other, with one Stop for all. A folder that cannot be
    * reached is passed over, as is one whose scan is held: the user sees why on the Folders page.
    */
-  private async rescan(kind: FolderKind): Promise<RescanReport> {
-    if (this.running !== null) {
-      throw new Error('A scan is already running.');
-    }
-    const folders = this.roots.ofKind(kind);
-    const startedAt = Date.now();
-    const counts: { -readonly [K in keyof ScanCounts]: ScanCounts[K] } = { ...NO_COUNTS };
-    const held: string[] = [];
-    const unreachable: string[] = [];
-    let outcome: RescanReport['outcome'] = 'done';
-    const [first] = folders;
-    if (first !== undefined) {
-      const running = this.startRunning(first.id, { kind, folder: 1, folders: folders.length });
-      const { signal } = running.controller;
-      try {
-        for (const [index, root] of folders.entries()) {
-          if (signal.aborted) {
-            break;
-          }
-          running.rootId = root.id;
-          running.rescan = { kind, folder: index + 1, folders: folders.length };
-          let report: ScanReport;
-          try {
-            report = await this.scanOne(root, running, false);
-          } catch (error) {
-            if (error instanceof RootUnreachableError) {
-              unreachable.push(root.path);
-              continue;
-            }
-            throw error;
-          }
-          if (report.outcome === 'held') {
-            held.push(root.path);
-          } else {
-            for (const key of Object.keys(counts) as (keyof ScanCounts)[]) {
-              counts[key] += report.counts[key];
-            }
-          }
-        }
-      } finally {
-        if (signal.aborted) {
-          outcome = 'cancelled';
-        }
-        this.finishRunning();
+  private rescan(kind: FolderKind): Promise<RescanReport> {
+    return this.runAsync(async () => {
+      if (this.running !== null) {
+        throw new Error('A scan is already running.');
       }
-    }
-    if (counts.added > 0) {
-      this.markNew(kind, startedAt);
-    }
-    const report: RescanReport = {
-      kind,
-      startedAt,
-      finishedAt: Date.now(),
-      outcome,
-      counts,
-      held,
-      unreachable,
-      newTitles: counts.added > 0 ? countNew(this.db, kind) : 0,
-    };
-    this.lastRescan[kind] = report;
-    this.changes[kind] = null;
-    this.emit('status', this.status());
-    return report;
+      const folders = this.roots.ofKind(kind);
+      const startedAt = Date.now();
+      const counts: { -readonly [K in keyof ScanCounts]: ScanCounts[K] } = { ...NO_COUNTS };
+      const held: string[] = [];
+      const unreachable: string[] = [];
+      let outcome: RescanReport['outcome'] = 'done';
+      const [first] = folders;
+      if (first !== undefined) {
+        const running = this.startRunning(first.id, { kind, folder: 1, folders: folders.length });
+        const { signal } = running.controller;
+        try {
+          for (const [index, root] of folders.entries()) {
+            if (signal.aborted) {
+              break;
+            }
+            running.rootId = root.id;
+            running.rescan = { kind, folder: index + 1, folders: folders.length };
+            let report: ScanReport;
+            try {
+              report = await this.scanOne(root, running, false);
+            } catch (error) {
+              if (error instanceof RootUnreachableError) {
+                unreachable.push(root.path);
+                continue;
+              }
+              throw error;
+            }
+            if (report.outcome === 'held') {
+              held.push(root.path);
+            } else {
+              for (const key of Object.keys(counts) as (keyof ScanCounts)[]) {
+                counts[key] += report.counts[key];
+              }
+            }
+          }
+        } finally {
+          if (signal.aborted) {
+            outcome = 'cancelled';
+          }
+          this.finishRunning();
+        }
+      }
+      if (counts.added > 0 && !this.closing.signal.aborted) {
+        this.markNew(kind, startedAt);
+      }
+      const report: RescanReport = {
+        kind,
+        startedAt,
+        finishedAt: Date.now(),
+        outcome,
+        counts,
+        held,
+        unreachable,
+        newTitles: counts.added > 0 && this.db.open ? countNew(this.db, kind) : 0,
+      };
+      this.lastRescan[kind] = report;
+      this.changes[kind] = null;
+      if (!this.closing.signal.aborted && this.db.open) {
+        this.emit('status', this.status());
+      }
+      return report;
+    });
   }
 
   /** Films, or shows, of a scan that found files are what `is:new` finds from now on. */
@@ -823,7 +891,7 @@ export class Library {
 
   private finishRunning(): void {
     this.running = null;
-    if (this.db.open) {
+    if (!this.closing.signal.aborted && this.db.open) {
       this.emit('rootsChanged', null);
       this.titlesChanged(null);
     }
@@ -854,10 +922,10 @@ export class Library {
       root,
       { force, signal: running.controller.signal },
     );
-    if (report.outcome !== 'held' && this.db.open) {
+    if (report.outcome !== 'held' && !this.closing.signal.aborted && this.db.open) {
       this.propose();
     }
-    if (report.outcome === 'done') {
+    if (report.outcome === 'done' && !this.closing.signal.aborted) {
       await this.probe(root, running);
     }
     return report;
@@ -883,7 +951,7 @@ export class Library {
           continue;
         }
         const found = await survey({ files: this.files, disk: this.disk }, root, controller.signal);
-        if (controller.signal.aborted || !this.db.open) {
+        if (controller.signal.aborted || this.closing.signal.aborted || !this.db.open) {
           return;
         }
         if (found === null) {
@@ -905,7 +973,9 @@ export class Library {
       }
     }
     this.changes[kind] = { kind, checkedAt: Date.now(), ...total, unreachable, unscanned };
-    this.emit('status', this.status());
+    if (!this.closing.signal.aborted && this.db.open) {
+      this.emit('status', this.status());
+    }
   }
 
   /**
@@ -916,12 +986,13 @@ export class Library {
   private async probe(root: RootRecord, running: RunningScan): Promise<void> {
     const pending = this.files.unprobed(root.id);
     const { signal } = running.controller;
+    const isAborted = (): boolean => signal.aborted;
     this.probeUnavailable = false;
     let done = 0;
     const queue = pending[Symbol.iterator]();
     const work = async (): Promise<void> => {
       for (const file of queue) {
-        if (signal.aborted || this.probeUnavailable) {
+        if (isAborted() || this.probeUnavailable) {
           return;
         }
         const filePath = toAbsolute(root.path, file.relPath);
@@ -929,7 +1000,7 @@ export class Library {
           if (error instanceof ProbeUnavailableError) {
             this.probeUnavailable = true;
             log.warn(error.message, 'Running times are not read.');
-          } else if (!signal.aborted) {
+          } else if (!isAborted()) {
             // The last line of what ffprobe wrote says why; the rest is its command line.
             const why = (error instanceof Error ? error.message : String(error)).trim();
             log.warn(`Cannot read ${filePath} as a video: ${why.split('\n').at(-1) ?? ''}`);
@@ -937,7 +1008,7 @@ export class Library {
           }
           return null;
         });
-        if (info === null || !this.db.open) {
+        if (info === null || isAborted() || !this.db.open) {
           return;
         }
         this.files.setMedia(file.id, info, Date.now());
@@ -955,6 +1026,9 @@ export class Library {
 
   /** Tells the windows how far the scan is, and now and then to list what it added. */
   private reportProgress(): void {
+    if (this.closing.signal.aborted || !this.db.open) {
+      return;
+    }
     const now = Date.now();
     if (now - this.statusSentAt >= STATUS_INTERVAL_MS) {
       this.statusSentAt = now;
@@ -967,30 +1041,38 @@ export class Library {
     }
   }
 
-  /** The path of file `id` when it is on disk right now; `null` otherwise. */
   /** Takes a frame from file `id` (see `LibraryApi.takeFrame`). */
-  private async takeFrame(id: number): Promise<string> {
-    const file = this.files.get(id);
-    if (file === undefined) {
-      throw new Error('This file is no longer in the catalogue.');
-    }
-    const filePath = file.missingSince === null ? this.resolvePath(id) : null;
-    if (filePath === null) {
-      throw new Error('This file is not on disk: no frame can be taken from it.');
-    }
-    const durationMs = this.files.summaries([id])[0]?.durationMs ?? null;
-    try {
-      return await this.frames.take(file.signature, () => this.disk.frame(filePath, durationMs));
-    } catch (error) {
-      log.warn(
-        `No frame of ${filePath}:`,
-        error instanceof Error ? (error.cause ?? error.message) : error,
-      );
-      throw error;
-    }
+  private takeFrame(id: number): Promise<string> {
+    return this.runAsync(async () => {
+      const file = this.files.get(id);
+      if (file === undefined) {
+        throw new Error('This file is no longer in the catalogue.');
+      }
+      const filePath = file.missingSince === null ? this.resolvePath(id) : null;
+      if (filePath === null) {
+        throw new Error('This file is not on disk: no frame can be taken from it.');
+      }
+      const durationMs = this.files.summaries([id])[0]?.durationMs ?? null;
+      try {
+        return await this.frames.take(file.signature, (signal) =>
+          this.disk.frame(filePath, durationMs, signal),
+        );
+      } catch (error) {
+        if (!this.closing.signal.aborted) {
+          log.warn(
+            `No frame of ${filePath}:`,
+            error instanceof Error ? (error.cause ?? error.message) : error,
+          );
+        }
+        throw error;
+      }
+    });
   }
 
   private resolvePath(id: number): string | null {
+    if (!this.db.open) {
+      return null;
+    }
     const file = this.files.get(id);
     const root = file === undefined ? undefined : this.roots.get(file.rootId);
     if (file === undefined || root === undefined) {

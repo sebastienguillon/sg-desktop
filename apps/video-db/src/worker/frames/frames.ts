@@ -29,6 +29,8 @@ export class Frames {
   private known: Set<string> | null = null;
   /** Frames being taken: asked twice, a frame is taken once. */
   private readonly pending = new Map<string, Promise<string>>();
+  /** Aborted by `stop()`: cuts short running ffmpeg grabs and stops further writes. */
+  private readonly stopping = new AbortController();
 
   constructor(dir: string) {
     this.dir = dir;
@@ -44,7 +46,13 @@ export class Frames {
    * The frame of the content that `signature` tells: the one taken before, or one `render` takes
    * now. Resolves with its file name; rejects with why none could be taken.
    */
-  take(signature: string | null, render: () => Promise<Uint8Array>): Promise<string> {
+  take(
+    signature: string | null,
+    render: (signal: AbortSignal) => Promise<Uint8Array>,
+  ): Promise<string> {
+    if (this.stopping.signal.aborted) {
+      return Promise.reject(new Error('The catalogue is closing.'));
+    }
     const name = frameName(signature);
     if (name === null) {
       return Promise.reject(new Error('This file could not be read: it has no frame.'));
@@ -54,8 +62,9 @@ export class Frames {
     }
     let pending = this.pending.get(name);
     if (pending === undefined) {
-      pending = render()
+      pending = render(this.stopping.signal)
         .then((jpeg) => {
+          this.stopping.signal.throwIfAborted();
           mkdirSync(this.dir, { recursive: true });
           // Complete or not there: written beside its place, then put in it.
           const partial = path.join(this.dir, `${name}.part`);
@@ -70,6 +79,12 @@ export class Frames {
       this.pending.set(name, pending);
     }
     return pending;
+  }
+
+  /** Stops taking frames, aborts those under way and resolves once none is left writing. */
+  async stop(): Promise<void> {
+    this.stopping.abort();
+    await Promise.allSettled([...this.pending.values()]);
   }
 
   /** Deletes the frames of contents that no file of the catalogue has any more. */

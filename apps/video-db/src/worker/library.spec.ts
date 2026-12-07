@@ -15,6 +15,7 @@ import {
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Library } from './library';
+import type { Fetch } from './lookup/tmdb';
 import type { MediaInfo } from './probe/probe';
 import { ProbeUnavailableError } from './probe/probe';
 import type { Disk } from './scan/scanner';
@@ -59,6 +60,7 @@ describe('Library', () => {
   let statuses: LibraryStatus[];
   let events: string[];
   let tmdb: FakeTmdb;
+  let fetchImpl: Fetch;
   /** How long lookups of many films waited, each time, in ms: in these tests no wait takes time. */
   let waits: number[];
   /** What happens while lookups of many films wait, when a test says. */
@@ -74,7 +76,7 @@ describe('Library', () => {
       dataDir,
       appVersion: 'test',
       disk,
-      fetch: tmdb.fetch,
+      fetch: (url, init) => fetchImpl(url, init),
       wait: async (ms) => {
         waits.push(ms);
         await whileWaiting?.();
@@ -110,13 +112,14 @@ describe('Library', () => {
     mkdirSync(films);
     disk = { ...DISK, probe: () => Promise.resolve(MEDIA) };
     tmdb = new FakeTmdb();
+    fetchImpl = tmdb.fetch;
     waits = [];
     whileWaiting = null;
     open();
   });
 
-  afterEach(() => {
-    library.close();
+  afterEach(async () => {
+    await library.close();
     removeTempDir(dir);
   });
 
@@ -301,7 +304,7 @@ describe('Library', () => {
     library.start();
     expect(readdirSync(path.join(dataDir, 'frames'))).toEqual([frame]);
     await client.call('removeRoot', root.id);
-    library.close();
+    await library.close();
     open();
     library.start();
     // Windows lists a deleted file until whoever still has it open (an antivirus reading the new
@@ -345,7 +348,7 @@ describe('Library', () => {
       titleSort: { field: 'size', direction: 'asc' } as never,
       titleView: 'carousel' as never,
     });
-    library.close();
+    await library.close();
     open();
 
     expect(await client.call('getSettings')).toEqual({
@@ -372,7 +375,7 @@ describe('Library', () => {
     write('a.mkv');
     const root = await client.call('addRoot', films, 'films');
     await client.call('scanRoot', root.id);
-    library.close();
+    await library.close();
 
     open();
 
@@ -706,7 +709,7 @@ describe('Library', () => {
     it('proposes films at launch for a catalogue that has files and no films yet', async () => {
       write('Cold Harbor - 1996.mkv');
       await scanned();
-      library.close();
+      await library.close();
       const db = new Database(path.join(dataDir, 'catalogue.db'));
       db.exec('DELETE FROM title_text; DELETE FROM titles; UPDATE files SET proposed_at = NULL');
       db.close();
@@ -2412,6 +2415,133 @@ describe('Library', () => {
           expect(report).toMatchObject({ subject: 'show', outcome: 'cancelled', done: 1 });
         });
       });
+    });
+  });
+
+  describe('closing while work is under way', () => {
+    it('stops a scan that is probing files and waits for it before closing the database', async () => {
+      write('Cold Harbor (1996).mkv');
+      const root = await client.call('addRoot', films, 'films');
+      const started = Promise.withResolvers<AbortSignal>();
+      const release = Promise.withResolvers<MediaInfo>();
+      disk.probe = (_filePath, signal) => {
+        started.resolve(signal);
+        return release.promise;
+      };
+
+      const scanning = client.call('scanRoot', root.id);
+      const signal = await started.promise;
+
+      let closed = false;
+      const closing = library.close().then(() => {
+        closed = true;
+      });
+      await Promise.resolve();
+      expect(signal.aborted).toBe(true);
+      expect(closed).toBe(false);
+
+      release.reject(new DOMException('Aborted', 'AbortError'));
+      await closing;
+      expect(closed).toBe(true);
+      await expect(scanning).resolves.toMatchObject({ outcome: 'done' });
+
+      open();
+      expect(await find('')).toEqual(['Cold Harbor (1996).mkv']);
+    });
+
+    it('stops a launch check and waits for it before closing the database', async () => {
+      write('Cold Harbor (1996).mkv');
+      const root = await client.call('addRoot', films, 'films');
+      await client.call('scanRoot', root.id);
+      const started = Promise.withResolvers<AbortSignal>();
+      const release = Promise.withResolvers<never>();
+      disk.listVideoFiles = (_root, signal) => {
+        started.resolve(signal);
+        return release.promise;
+      };
+
+      const checking = library.checkAtLaunch();
+      const signal = await started.promise;
+
+      let closed = false;
+      const closing = library.close().then(() => {
+        closed = true;
+      });
+      await Promise.resolve();
+      expect(signal.aborted).toBe(true);
+      expect(closed).toBe(false);
+
+      release.reject(new DOMException('Aborted', 'AbortError'));
+      await Promise.all([closing, checking]);
+      expect(closed).toBe(true);
+    });
+
+    it('aborts TMDb lookups and waits for them before closing the database', async () => {
+      write('Morning Fog (1988).mkv');
+      const root = await client.call('addRoot', films, 'films');
+      await client.call('scanRoot', root.id);
+      const { ids } = await client.call('searchTitles', {
+        query: '',
+        sort: { field: 'name', direction: 'asc' },
+      });
+      await library.hostHandlers.setLookupKey(GOOD_KEY);
+      const started = Promise.withResolvers<AbortSignal | undefined>();
+      const release = Promise.withResolvers<Response>();
+      fetchImpl = (_url, init) => {
+        started.resolve(init?.signal ?? undefined);
+        return release.promise;
+      };
+
+      const looking = client.call('lookUpMany', Array.from(ids), 'film');
+      const signal = await started.promise;
+
+      let closed = false;
+      const closing = library.close().then(() => {
+        closed = true;
+      });
+      await Promise.resolve();
+      expect(signal?.aborted).toBe(true);
+      expect(closed).toBe(false);
+
+      release.reject(new DOMException('Aborted', 'AbortError'));
+      await closing;
+      expect(closed).toBe(true);
+      await expect(looking).resolves.toMatchObject({ outcome: 'failed' });
+    });
+
+    it('aborts a frame grab, writes nothing, and waits through host shutdown', async () => {
+      write('Cold Harbor (1996).mkv');
+      const root = await client.call('addRoot', films, 'films');
+      await client.call('scanRoot', root.id);
+      const { ids } = await client.call('search', {
+        query: '',
+        sort: { field: 'name', direction: 'asc' },
+      });
+      const started = Promise.withResolvers<AbortSignal | undefined>();
+      const release = Promise.withResolvers<Uint8Array>();
+      disk.frame = (_filePath, _durationMs, signal) => {
+        started.resolve(signal);
+        return release.promise;
+      };
+
+      const taking = client.call('takeFrame', ids[0] ?? 0);
+      const signal = await started.promise;
+
+      let shutDown = false;
+      const stopping = Promise.resolve(library.hostHandlers.shutdown()).then(() => {
+        shutDown = true;
+      });
+      const again = library.close();
+      await Promise.resolve();
+      expect(signal?.aborted).toBe(true);
+      expect(shutDown).toBe(false);
+
+      const takingRejection = expect(taking).rejects.toThrow();
+      release.resolve(Uint8Array.of(0xff, 0xd8, 0xff, 0xd9));
+      await Promise.all([stopping, again]);
+      expect(shutDown).toBe(true);
+      await takingRejection;
+      expect(existsSync(path.join(dataDir, 'frames'))).toBe(false);
     });
   });
 });

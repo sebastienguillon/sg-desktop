@@ -42,6 +42,15 @@ describe('renderFrame', () => {
     );
   });
 
+  it('stops at once when aborted before running ffmpeg', async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      renderFrame('film.mkv', 5_000, 'no-such-ffmpeg-anywhere', controller.signal),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
   describe.skipIf(FFMPEG === null)('with ffmpeg', () => {
     let dir: string;
     /** Four seconds of a test pattern, 720 × 576 with wide pixels: a PAL DVD of a 4:3 film. */
@@ -81,6 +90,14 @@ describe('renderFrame', () => {
       await expect(renderFrame(path.join(dir, 'nothing.mkv'), 4_000, FFMPEG)).rejects.toThrow(
         'No frame of this file could be read.',
       );
+    });
+
+    it('stops ffmpeg when aborted', async () => {
+      const controller = new AbortController();
+      const pending = renderFrame(video, 4_000, FFMPEG, controller.signal);
+      controller.abort();
+
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
     });
   });
 });

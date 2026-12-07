@@ -109,4 +109,43 @@ describe('Frames', () => {
 
     expect(existsSync(framesDir)).toBe(false);
   });
+
+  describe('stop', () => {
+    it('aborts frames under way, waits for them to settle, and writes nothing after stopping', async () => {
+      const frames = new Frames(framesDir);
+      const started = Promise.withResolvers<AbortSignal>();
+      const finish = Promise.withResolvers<Uint8Array>();
+
+      const taken = frames.take(FIRST, (signal) => {
+        started.resolve(signal);
+        return finish.promise;
+      });
+      const signal = await started.promise;
+      expect(signal.aborted).toBe(false);
+
+      let stopped = false;
+      const stopping = frames.stop().then(() => {
+        stopped = true;
+      });
+      await Promise.resolve();
+      expect(signal.aborted).toBe(true);
+      expect(stopped).toBe(false);
+
+      const takenRejection = expect(taken).rejects.toMatchObject({ name: 'AbortError' });
+      finish.resolve(JPEG);
+      await stopping;
+      expect(stopped).toBe(true);
+      await takenRejection;
+      expect(frames.of(FIRST)).toBeNull();
+      expect(existsSync(framesDir)).toBe(false);
+    });
+
+    it('refuses to take new frames once stopped', async () => {
+      const frames = new Frames(framesDir);
+      await frames.stop();
+
+      await expect(frames.take(FIRST, render)).rejects.toThrow('closing');
+      expect(renders).toBe(0);
+    });
+  });
 });

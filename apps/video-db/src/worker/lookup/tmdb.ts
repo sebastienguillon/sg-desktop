@@ -109,9 +109,11 @@ export interface Picture {
  */
 export class Tmdb {
   private readonly fetch: Fetch;
+  private readonly signal: AbortSignal | undefined;
 
-  constructor(fetch: Fetch) {
+  constructor(fetch: Fetch, signal?: AbortSignal) {
     this.fetch = fetch;
+    this.signal = signal;
   }
 
   /** Rejects with why when TMDb does not take `key`. Sends nothing but the key. */
@@ -337,9 +339,16 @@ export class Tmdb {
     headers: Readonly<Record<string, string>>,
     subject: LookupSubject = 'film',
   ): Promise<Response> {
+    if (this.signal?.aborted === true) {
+      throw new LookupError('unreachable');
+    }
     let response: Response;
+    const signal =
+      this.signal === undefined
+        ? AbortSignal.timeout(TIMEOUT_MS)
+        : AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), this.signal]);
     try {
-      response = await this.fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      response = await this.fetch(url, { headers, signal });
     } catch {
       // What `fetch` throws may quote the address, and the address may hold the key.
       throw new LookupError('unreachable');

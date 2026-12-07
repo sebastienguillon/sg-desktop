@@ -1,21 +1,23 @@
+import type { ElementRef } from '@angular/core';
 import {
   Component,
   computed,
   DestroyRef,
   inject,
+  Injector,
   resource,
   signal,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { IconName } from '@sg/ui';
-import { Icon } from '@sg/ui';
+import { focusAfterRender, Icon, ipcErrorMessage } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { LookupReport, TitleView } from '@shared/model';
 import type { SearchHelp } from '../browser/search-bar/search-bar';
 import { SearchBar } from '../browser/search-bar/search-bar';
 import { StatusBar } from '../browser/status-bar/status-bar';
-import { DESKTOP, ipcErrorMessage } from '../core/desktop';
+import { DESKTOP } from '../core/desktop';
 import { FilmsStore } from '../core/films-store';
 import { lookupWords } from '../core/lookup-words';
 import { LookupsStore } from '../core/lookups-store';
@@ -108,11 +110,14 @@ export class FilmsPage {
   private readonly preferences = inject(PreferencesStore);
   private readonly rescans = inject(RescanStore);
   private readonly lookups = inject(LookupsStore);
+  private readonly injector = inject(Injector);
 
   private readonly searchBar = viewChild.required(SearchBar);
   private readonly list = viewChild(FilmList);
   private readonly grid = viewChild(FilmGrid);
   private readonly manyLookups = viewChild.required(ManyLookups);
+  private readonly lookUpButton = viewChild<ElementRef<HTMLButtonElement>>('lookUpBtn');
+  private readonly stopLookupsButton = viewChild<ElementRef<HTMLButtonElement>>('stopLookupsBtn');
   private readonly rootsRevision = signal(0);
   private readonly isMac = this.desktop.platform === 'darwin';
 
@@ -273,6 +278,13 @@ export class FilmsPage {
       return;
     }
     void this.manyLookups().open(Array.from(this.store.ids()), 'film');
+  }
+
+  protected returnFocusToLookUp(): void {
+    focusAfterRender(
+      this.injector,
+      () => this.lookUpButton()?.nativeElement ?? this.stopLookupsButton()?.nativeElement,
+    );
   }
 
   protected stopLookups(): void {

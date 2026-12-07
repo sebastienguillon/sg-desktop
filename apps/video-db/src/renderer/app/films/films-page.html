@@ -52,6 +52,7 @@
     }
     @if (lookingUp()) {
       <button
+        #stopLookupsBtn
         type="button"
         class="button"
         title="Stop the lookups: the films not reached stay as they are"
@@ -61,6 +62,7 @@
       </button>
     } @else {
       <button
+        #lookUpBtn
         type="button"
         class="button"
         [title]="
@@ -176,7 +178,7 @@
   }
 </div>
 
-<app-many-lookups />
+<app-many-lookups (closed)="returnFocusToLookUp()" />
 
 <main class="content" [class.with-detail]="focusedId() !== undefined && emptyState() === null">
   @switch (emptyState()) {

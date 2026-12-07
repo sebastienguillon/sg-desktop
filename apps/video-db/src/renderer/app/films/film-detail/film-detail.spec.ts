@@ -52,7 +52,7 @@ describe('FilmDetail', () => {
     target.dispatchEvent(new Event('change'));
     await render();
   };
-  const click = async (label: string, index = 0): Promise<void> => {
+  const button = (label: string, index = 0): HTMLButtonElement => {
     const found = [...host.querySelectorAll('button')].filter(
       (candidate) =>
         candidate.textContent.trim() === label || candidate.getAttribute('aria-label') === label,
@@ -60,7 +60,10 @@ describe('FilmDetail', () => {
     if (found === undefined) {
       throw new Error(`No button "${label}"`);
     }
-    found.click();
+    return found;
+  };
+  const click = async (label: string, index = 0): Promise<void> => {
+    button(label, index).click();
     await render();
   };
   /** As the worker does: what was saved is what `getTitle` gives next, and it says films changed. */
@@ -316,7 +319,7 @@ describe('FilmDetail', () => {
     kind.dispatchEvent(new Event('change'));
     await enter('What tells this copy from the others', 'Criterion');
     await click('Open in the system player');
-    await click('Show in its folder');
+    await click('Show in Finder');
 
     expect(worker.callsTo('updateTitleFile')).toEqual([
       [1, 11, { extra: false, part: 2 }],
@@ -546,5 +549,21 @@ describe('FilmDetail', () => {
     await enter('Note', 'x');
 
     expect(TestBed.inject(FilmsStore).error()).toBe('This film is no longer in the catalog.');
+  });
+
+  it('keeps focus inside the detail pane when removing a credit or canceling removal', async () => {
+    shown = detail(1, 'Iron Tide', {
+      credits: [{ role: 'director', name: 'Nora Halvorsen', character: '' }],
+    });
+    await mount();
+
+    await click('Remove Nora Halvorsen');
+    expect(document.activeElement).toBe(field('Add a director'));
+
+    await click('Remove…');
+    expect(document.activeElement).toBe(button('Keep'));
+
+    await click('Keep');
+    expect(document.activeElement).toBe(button('Remove…'));
   });
 });

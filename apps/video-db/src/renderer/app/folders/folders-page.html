@@ -50,6 +50,7 @@
                     class="icon-button"
                     aria-label="Remove this folder from the list"
                     title="Remove from the list"
+                    [id]="`remove-root-${root.id}`"
                     [attr.aria-disabled]="scanning() !== null || null"
                     (click)="askToRemove(root.id)"
                   >
@@ -66,7 +67,7 @@
                     <button type="button" class="button danger" (click)="remove(root.id)">
                       Remove
                     </button>
-                    <button type="button" class="button" (click)="keep()">Keep</button>
+                    <button #keepBtn type="button" class="button" (click)="keep()">Keep</button>
                   </div>
                 }
 

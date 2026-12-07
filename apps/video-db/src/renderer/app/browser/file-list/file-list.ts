@@ -5,11 +5,10 @@ import {
 } from '@angular/cdk/scrolling';
 import { DatePipe } from '@angular/common';
 import { Component, inject, viewChild } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { FileSizePipe, Icon } from '@sg/ui';
 import type { FileSummary, SortField } from '@shared/model';
 import { LibraryStore } from '../../core/library-store';
 import { PreferencesStore } from '../../core/preferences-store';
-import { FileSizePipe } from '../../ui/format/file-size-pipe';
 import { rowNavigation } from '../../ui/rows/row-navigation';
 
 /** Must equal `--row-height` in the stylesheet: the virtual scroll counts on it. */

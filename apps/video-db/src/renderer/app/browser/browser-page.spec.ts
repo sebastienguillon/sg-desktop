@@ -144,7 +144,7 @@ describe('BrowserPage', () => {
     );
 
     button('Open').click();
-    button('Show in folder').click();
+    button('Show in Finder').click();
     await render();
 
     expect(opened).toEqual([2]);
@@ -164,7 +164,7 @@ describe('BrowserPage', () => {
     await focus(0);
 
     expect(button('Open').disabled).toBe(true);
-    expect(button('Show in folder').disabled).toBe(true);
+    expect(button('Show in Finder').disabled).toBe(true);
 
     await focus(1);
     button('Open').click();

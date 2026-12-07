@@ -325,8 +325,8 @@
                         <button
                           type="button"
                           class="icon-button small"
-                          aria-label="Show in its folder"
-                          title="Show in its folder"
+                          [attr.aria-label]="revealLabel"
+                          [title]="revealLabel"
                           [disabled]="entry.file.state === 'missing'"
                           (click)="reveal(entry)"
                         >
@@ -364,17 +364,19 @@
                       Remove the episode
                     </button>
                     <button
+                      #keepEpisodeBtn
                       type="button"
                       class="button compact"
-                      (click)="deletingEpisode.set(null)"
+                      (click)="keepEpisode()"
                     >
                       Keep
                     </button>
                   } @else {
                     <button
+                      #removeEpisodeBtn
                       type="button"
                       class="button compact"
-                      (click)="deletingEpisode.set(episode.id)"
+                      (click)="askToRemoveEpisode(episode.id)"
                     >
                       <kit-icon name="trash" /> Remove the episode…
                     </button>
@@ -442,8 +444,8 @@
               <button
                 type="button"
                 class="icon-button small"
-                aria-label="Show in its folder"
-                title="Show in its folder"
+                [attr.aria-label]="revealLabel"
+                [title]="revealLabel"
                 [disabled]="entry.file.state === 'missing'"
                 (click)="reveal(entry)"
               >
@@ -501,9 +503,9 @@
         deleted on disk.
       </span>
       <button type="button" class="button danger" (click)="remove(show)">Remove the show</button>
-      <button type="button" class="button" (click)="deleting.set(false)">Keep</button>
+      <button #keepBtn type="button" class="button" (click)="keep()">Keep</button>
     } @else {
-      <button type="button" class="button" (click)="deleting.set(true)">
+      <button #removeBtn type="button" class="button" (click)="askToRemove()">
         <kit-icon name="trash" /> Remove…
       </button>
     }

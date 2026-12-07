@@ -1,6 +1,6 @@
 import type { ElementRef } from '@angular/core';
 import { Component, input, model, output, viewChild } from '@angular/core';
-import { Icon } from '../../ui/icon/icon';
+import { Icon } from '@sg/ui';
 
 /** One line of the syntax help: what to type, and what it finds. */
 export interface SearchHelp {

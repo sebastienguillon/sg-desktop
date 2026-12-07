@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { Icon } from '@sg/ui';
 import { frameUrl, posterUrl } from '@shared/desktop-api';
 import type { Credit, TitleDetail, TitleFile } from '@shared/model';
 import { MAX_CAST } from '@shared/model';
@@ -19,7 +20,6 @@ import { missWords } from '../../core/lookup-words';
 import { WorkerClient } from '../../core/worker-client';
 import { formatDuration } from '../../ui/format/duration-pipe';
 import { formatFileSize } from '../../ui/format/file-size-pipe';
-import { Icon } from '../../ui/icon/icon';
 import { SavedValue } from '../../ui/saved-value';
 import { TitleLookup } from '../../lookup/title-lookup/title-lookup';
 import { FilmPicker } from '../film-picker/film-picker';

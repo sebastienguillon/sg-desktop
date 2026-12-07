@@ -10,7 +10,7 @@
     >
       {{ each.label }}
       @if (sort().field === each.field) {
-        <app-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
+        <kit-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
       }
     </button>
   }
@@ -54,7 +54,7 @@
             @if (posterOf(film); as address) {
               <img alt="" loading="lazy" decoding="async" [src]="address" />
             } @else {
-              <app-icon class="placeholder" name="film" />
+              <kit-icon class="placeholder" name="film" />
             }
             @switch (film.availability) {
               @case ('missing') {
@@ -79,11 +79,11 @@
             <div class="facts">
               <span class="what" [title]="facts(film)">{{ facts(film) }}</span>
               @if (film.seen) {
-                <app-icon class="seen" name="check" title="Seen" />
+                <kit-icon class="seen" name="check" title="Seen" />
               }
               @if (film.rating; as rating) {
                 <span class="rating" [title]="`Rated ${rating} out of 5`">
-                  <app-icon name="star-filled" />{{ rating }}
+                  <kit-icon name="star-filled" />{{ rating }}
                 </span>
               }
             </div>

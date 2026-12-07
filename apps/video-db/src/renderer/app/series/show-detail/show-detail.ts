@@ -10,6 +10,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { frameUrl, posterUrl } from '@shared/desktop-api';
 import type { Episode, EpisodePatch, ShowDetail as Show, TitleFile } from '@shared/model';
 import { FileActions } from '../../core/file-actions';
@@ -21,7 +22,6 @@ import { TitleLookup } from '../../lookup/title-lookup/title-lookup';
 import { formatDuration } from '../../ui/format/duration-pipe';
 import { formatFileSize } from '../../ui/format/file-size-pipe';
 import { MinutesPipe } from '../../ui/format/minutes-pipe';
-import { Icon } from '../../ui/icon/icon';
 import { SavedValue } from '../../ui/saved-value';
 import { ShowPicker } from '../show-picker/show-picker';
 

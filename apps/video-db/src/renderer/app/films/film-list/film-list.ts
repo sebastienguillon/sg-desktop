@@ -5,12 +5,12 @@ import {
 } from '@angular/cdk/scrolling';
 import { DatePipe } from '@angular/common';
 import { Component, inject, viewChild } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { TitleSortField, TitleSummary } from '@shared/model';
 import { FilmsStore } from '../../core/films-store';
 import { PreferencesStore } from '../../core/preferences-store';
 import { plural } from '../../core/scan-words';
 import { MinutesPipe } from '../../ui/format/minutes-pipe';
-import { Icon } from '../../ui/icon/icon';
 import { rowNavigation } from '../../ui/rows/row-navigation';
 import { sortedBy } from '../title-sort';
 

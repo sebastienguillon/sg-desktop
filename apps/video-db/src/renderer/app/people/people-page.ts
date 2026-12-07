@@ -1,10 +1,10 @@
 import { Component, computed, inject, viewChild } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { SearchHelp } from '../browser/search-bar/search-bar';
 import { SearchBar } from '../browser/search-bar/search-bar';
 import { StatusBar } from '../browser/status-bar/status-bar';
 import { DESKTOP } from '../core/desktop';
 import { PeopleStore } from '../core/people-store';
-import { Icon } from '../ui/icon/icon';
 import { isEditable } from '../ui/keys';
 import { Nav } from '../ui/nav/nav';
 import { PersonDetail } from './person-detail/person-detail';

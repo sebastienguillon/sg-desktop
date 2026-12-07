@@ -1,9 +1,9 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { FileActions } from '../../core/file-actions';
 import { lookupProgressWords } from '../../core/lookup-words';
 import { foldersOf, progressWords } from '../../core/scan-words';
 import { StatusStore } from '../../core/status-store';
-import { Icon } from '../../ui/icon/icon';
 
 /** Counts of the list above it, the scan under way, and what last went wrong with a file. */
 @Component({

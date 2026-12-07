@@ -32,7 +32,7 @@
         Proposed from the {{ show.nameSource === 'folder' ? 'folder' : 'file' }} names
       </span>
       <button type="button" class="button compact" (click)="confirm(show)">
-        <app-icon name="check" /> Confirm
+        <kit-icon name="check" /> Confirm
       </button>
     }
     <span class="watched">{{ progress() }}</span>
@@ -46,7 +46,7 @@
           [class.on]="(show.rating ?? 0) >= rating"
           (click)="rate(show, rating)"
         >
-          <app-icon [name]="(show.rating ?? 0) >= rating ? 'star-filled' : 'star'" />
+          <kit-icon [name]="(show.rating ?? 0) >= rating ? 'star-filled' : 'star'" />
         </button>
       }
     </span>
@@ -54,7 +54,7 @@
 
   <div class="lookup">
     <button type="button" class="button compact" (click)="lookUp(show)">
-      <app-icon name="search" />
+      <kit-icon name="search" />
       {{ show.tmdbId === null ? 'Look up on TMDb…' : 'Look up again…' }}
     </button>
     @if (show.tmdbId; as tmdbId) {
@@ -77,7 +77,7 @@
       <button type="button" class="button compact" (click)="seeSelected(true)">Seen</button>
       <button type="button" class="button compact" (click)="seeSelected(false)">Not seen</button>
       <button type="button" class="button compact" (click)="moveSelected(show)">
-        <app-icon name="external-link" /> Of another show…
+        <kit-icon name="external-link" /> Of another show…
       </button>
       <span class="spacer"></span>
       <button
@@ -87,7 +87,7 @@
         title="Uncheck them all"
         (click)="clearSelection()"
       >
-        <app-icon name="x" />
+        <kit-icon name="x" />
       </button>
     </div>
   }
@@ -108,7 +108,7 @@
         </h3>
         <button type="button" class="button compact" (click)="seeSeason(season)">
           @if (season.seen < season.episodes.length) {
-            <app-icon name="check" /> All seen
+            <kit-icon name="check" /> All seen
           } @else {
             None seen
           }
@@ -173,7 +173,7 @@
                 [attr.aria-disabled]="takingEpisodeFrame(episode) || null"
                 (click)="showFrame(episode)"
               >
-                <app-icon name="image" />
+                <kit-icon name="image" />
               </button>
               <button
                 type="button"
@@ -183,7 +183,7 @@
                 [disabled]="episode.availability !== 'present'"
                 (click)="play(episode)"
               >
-                <app-icon name="play" />
+                <kit-icon name="play" />
               </button>
               <input
                 type="checkbox"
@@ -309,7 +309,7 @@
                             [attr.aria-disabled]="taking().has(entry.file.id) || null"
                             (click)="takeFrame(entry)"
                           >
-                            <app-icon name="image" />
+                            <kit-icon name="image" />
                           </button>
                         }
                         <button
@@ -320,7 +320,7 @@
                           [disabled]="entry.file.state === 'missing'"
                           (click)="open(entry)"
                         >
-                          <app-icon name="play" />
+                          <kit-icon name="play" />
                         </button>
                         <button
                           type="button"
@@ -330,7 +330,7 @@
                           [disabled]="entry.file.state === 'missing'"
                           (click)="reveal(entry)"
                         >
-                          <app-icon name="folder-open" />
+                          <kit-icon name="folder-open" />
                         </button>
                         @if ($count > 1) {
                           <button
@@ -340,7 +340,7 @@
                             title="Make an episode of this file alone"
                             (click)="ownEpisode(episode, entry)"
                           >
-                            <app-icon name="copy" />
+                            <kit-icon name="copy" />
                           </button>
                         }
                       </div>
@@ -376,7 +376,7 @@
                       class="button compact"
                       (click)="deletingEpisode.set(episode.id)"
                     >
-                      <app-icon name="trash" /> Remove the episode…
+                      <kit-icon name="trash" /> Remove the episode…
                     </button>
                   }
                 </div>
@@ -426,7 +426,7 @@
                   [attr.aria-disabled]="taking().has(entry.file.id) || null"
                   (click)="takeFrame(entry)"
                 >
-                  <app-icon name="image" />
+                  <kit-icon name="image" />
                 </button>
               }
               <button
@@ -437,7 +437,7 @@
                 [disabled]="entry.file.state === 'missing'"
                 (click)="open(entry)"
               >
-                <app-icon name="play" />
+                <kit-icon name="play" />
               </button>
               <button
                 type="button"
@@ -447,7 +447,7 @@
                 [disabled]="entry.file.state === 'missing'"
                 (click)="reveal(entry)"
               >
-                <app-icon name="folder-open" />
+                <kit-icon name="folder-open" />
               </button>
             </div>
           </li>
@@ -504,7 +504,7 @@
       <button type="button" class="button" (click)="deleting.set(false)">Keep</button>
     } @else {
       <button type="button" class="button" (click)="deleting.set(true)">
-        <app-icon name="trash" /> Remove…
+        <kit-icon name="trash" /> Remove…
       </button>
     }
   </footer>

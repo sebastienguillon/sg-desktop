@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { Icon } from '@sg/ui';
 import type { FileSummary, LibraryRoot } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { FilmsStore } from '../core/films-store';
@@ -16,7 +17,6 @@ import { plural } from '../core/scan-words';
 import { SeriesStore } from '../core/series-store';
 import { WorkerClient } from '../core/worker-client';
 import { FilmPicker } from '../films/film-picker/film-picker';
-import { Icon } from '../ui/icon/icon';
 import { isEditable } from '../ui/keys';
 import { Nav } from '../ui/nav/nav';
 import { FileList } from './file-list/file-list';

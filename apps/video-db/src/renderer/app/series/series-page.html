@@ -17,7 +17,7 @@
           title="Stop the rescan: the files it did not reach stay as they were"
           (click)="stopRescan()"
         >
-          <app-icon name="x" /> Stop rescan
+          <kit-icon name="x" /> Stop rescan
         </button>
       } @else {
         <button
@@ -31,7 +31,7 @@
           [attr.aria-disabled]="scanBusy() || null"
           (click)="rescan()"
         >
-          <app-icon name="refresh" /> Rescan
+          <kit-icon name="refresh-cw" /> Rescan
         </button>
       }
     }
@@ -42,7 +42,7 @@
         title="Stop the lookups: the shows not reached stay as they are"
         (click)="stopLookups()"
       >
-        <app-icon name="x" /> Stop lookups
+        <kit-icon name="x" /> Stop lookups
       </button>
     } @else if (hasShows()) {
       <button
@@ -57,7 +57,7 @@
         [attr.aria-disabled]="filmsLookedUp() || null"
         (click)="lookUpListed()"
       >
-        <app-icon name="search" /> Look up…
+        <kit-icon name="search" /> Look up…
       </button>
     }
   </div>
@@ -66,7 +66,7 @@
 <div class="news-slot" role="status">
   @if (rescanError(); as message) {
     <div class="news problem" role="alert">
-      <app-icon class="news-icon" name="alert" />
+      <kit-icon class="news-icon" name="alert" />
       <p class="news-text">Cannot scan the folders again: {{ message }}</p>
       <button
         type="button"
@@ -75,12 +75,12 @@
         title="Dismiss"
         (click)="dismissError()"
       >
-        <app-icon name="x" />
+        <kit-icon name="x" />
       </button>
     </div>
   } @else if (news(); as shown) {
     <div class="news" [class.problem]="heldFolders()">
-      <app-icon class="news-icon" [name]="shown.type === 'rescanned' ? 'check' : 'refresh'" />
+      <kit-icon class="news-icon" [name]="shown.type === 'rescanned' ? 'check' : 'refresh-cw'" />
       <div class="news-text">
         @for (sentence of newsWords(); track $index) {
           <p>{{ sentence }}</p>
@@ -90,7 +90,7 @@
         <button type="button" class="button primary" (click)="showNewShows()">{{ label }}</button>
       }
       @if (heldFolders()) {
-        <a class="button" routerLink="/folders"><app-icon name="hard-drive" /> Go to Folders</a>
+        <a class="button" routerLink="/folders"><kit-icon name="hard-drive" /> Go to Folders</a>
       }
       @if (shown.type === 'changed') {
         <button
@@ -99,7 +99,7 @@
           [attr.aria-disabled]="scanBusy() || null"
           (click)="rescan()"
         >
-          <app-icon name="refresh" /> Rescan
+          <kit-icon name="refresh-cw" /> Rescan
         </button>
       }
       <button
@@ -109,13 +109,13 @@
         title="Dismiss"
         (click)="dismiss(shown)"
       >
-        <app-icon name="x" />
+        <kit-icon name="x" />
       </button>
     </div>
   }
   @if (lookupError(); as message) {
     <div class="news problem lookups" role="alert">
-      <app-icon class="news-icon" name="alert" />
+      <kit-icon class="news-icon" name="alert" />
       <p class="news-text">Cannot look up the shows: {{ message }}</p>
       <button
         type="button"
@@ -124,12 +124,12 @@
         title="Dismiss"
         (click)="dismissLookupError()"
       >
-        <app-icon name="x" />
+        <kit-icon name="x" />
       </button>
     </div>
   } @else if (lookupReport(); as report) {
     <div class="news lookups" [class.problem]="report.outcome === 'failed'">
-      <app-icon class="news-icon" [name]="report.outcome === 'failed' ? 'alert' : 'check'" />
+      <kit-icon class="news-icon" [name]="report.outcome === 'failed' ? 'alert' : 'check'" />
       <div class="news-text">
         @for (sentence of lookupSentences(); track $index) {
           <p>{{ sentence }}</p>
@@ -147,7 +147,7 @@
         title="Dismiss"
         (click)="dismissLookups(report)"
       >
-        <app-icon name="x" />
+        <kit-icon name="x" />
       </button>
     </div>
   }
@@ -168,14 +168,14 @@
     }
     @case ('no-folders') {
       <div class="empty">
-        <app-icon class="empty-icon" name="folder-plus" />
+        <kit-icon class="empty-icon" name="folder-plus" />
         <h2>List the folders that hold your series</h2>
         <p>
           Each folder in them is taken for a show. Only these folders are ever read, and only when
           you ask for a scan.
         </p>
         <button type="button" class="button primary empty-action" (click)="addFolder()">
-          <app-icon name="plus" /> Add folder…
+          <kit-icon name="plus" /> Add folder…
         </button>
         <div role="alert">
           @if (addError(); as error) {
@@ -186,17 +186,17 @@
     }
     @case ('no-shows') {
       <div class="empty">
-        <app-icon class="empty-icon" name="tv" />
+        <kit-icon class="empty-icon" name="tv" />
         <h2>No shows yet</h2>
         <p>Scan a series folder: a show is proposed for each folder in it, with its episodes.</p>
         <a class="button primary empty-action" routerLink="/folders">
-          <app-icon name="hard-drive" /> Go to Folders
+          <kit-icon name="hard-drive" /> Go to Folders
         </a>
       </div>
     }
     @case ('no-match') {
       <div class="empty">
-        <app-icon class="empty-icon" name="search" />
+        <kit-icon class="empty-icon" name="search" />
         <h2>No shows match “{{ query() }}”</h2>
         <p>Press <kbd>?</kbd> in the search field for the syntax.</p>
       </div>

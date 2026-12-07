@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { Icon } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { LookupReport } from '@shared/model';
 import type { SearchHelp } from '../browser/search-bar/search-bar';
@@ -23,7 +24,6 @@ import { SeriesStore } from '../core/series-store';
 import { StatusStore } from '../core/status-store';
 import { WorkerClient } from '../core/worker-client';
 import { ManyLookups } from '../lookup/many-lookups/many-lookups';
-import { Icon } from '../ui/icon/icon';
 import { isEditable } from '../ui/keys';
 import { Nav } from '../ui/nav/nav';
 import { ShowDetail } from './show-detail/show-detail';

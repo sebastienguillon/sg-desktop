@@ -25,14 +25,14 @@
     @switch (status()?.kept) {
       @case ('saved') {
         <p class="state">
-          <app-icon class="ok" name="check" />
+          <kit-icon class="ok" name="check" />
           A key is saved on this computer, encrypted by the system.
           <button type="button" class="button forget" (click)="forget()">Forget the key</button>
         </p>
       }
       @case ('session') {
         <p class="state">
-          <app-icon class="warning-text" name="alert" />
+          <kit-icon class="warning-text" name="alert" />
           A key is known until the app closes. This system cannot encrypt it, so it is not saved.
           <button type="button" class="button forget" (click)="forget()">Forget the key</button>
         </p>

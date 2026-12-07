@@ -36,7 +36,7 @@
         }
       </span>
       <button type="button" class="button compact" (click)="confirm(film)">
-        <app-icon name="check" /> Confirm
+        <kit-icon name="check" /> Confirm
       </button>
     }
     <label class="seen">
@@ -53,7 +53,7 @@
           [class.on]="(film.rating ?? 0) >= rating"
           (click)="rate(film, rating)"
         >
-          <app-icon [name]="(film.rating ?? 0) >= rating ? 'star-filled' : 'star'" />
+          <kit-icon [name]="(film.rating ?? 0) >= rating ? 'star-filled' : 'star'" />
         </button>
       }
     </span>
@@ -61,7 +61,7 @@
 
   <div class="lookup">
     <button type="button" class="button compact" (click)="lookUp(film)">
-      <app-icon name="search" />
+      <kit-icon name="search" />
       {{ film.tmdbId === null ? 'Look up on TMDb…' : 'Look up again…' }}
     </button>
     @if (film.tmdbId; as tmdbId) {
@@ -105,7 +105,7 @@
             [attr.aria-label]="`Remove ${credit.name}`"
             (click)="removeCredit(film, credit)"
           >
-            <app-icon name="x" />
+            <kit-icon name="x" />
           </button>
         </li>
       }
@@ -127,7 +127,7 @@
           title="Add"
           (click)="addCredit(film, 'director', director)"
         >
-          <app-icon name="plus" />
+          <kit-icon name="plus" />
         </button>
       </li>
     </ul>
@@ -186,7 +186,7 @@
             [attr.aria-label]="`Remove ${credit.name}`"
             (click)="removeCredit(film, credit)"
           >
-            <app-icon name="x" />
+            <kit-icon name="x" />
           </button>
         </li>
       }
@@ -217,7 +217,7 @@
             title="Add"
             (click)="addCredit(film, 'actor', actor, role)"
           >
-            <app-icon name="plus" />
+            <kit-icon name="plus" />
           </button>
         </li>
       }
@@ -284,7 +284,7 @@
                 [attr.aria-disabled]="taking().has(entry.file.id) || null"
                 (click)="takeFrame(entry)"
               >
-                <app-icon name="image" />
+                <kit-icon name="image" />
               </button>
             }
             <button
@@ -295,7 +295,7 @@
               [disabled]="entry.file.state === 'missing'"
               (click)="open(entry)"
             >
-              <app-icon name="play" />
+              <kit-icon name="play" />
             </button>
             <button
               type="button"
@@ -305,7 +305,7 @@
               [disabled]="entry.file.state === 'missing'"
               (click)="reveal(entry)"
             >
-              <app-icon name="folder-open" />
+              <kit-icon name="folder-open" />
             </button>
             <button
               type="button"
@@ -314,7 +314,7 @@
               title="This file is of another film…"
               (click)="moveFile(film, entry)"
             >
-              <app-icon name="external-link" />
+              <kit-icon name="external-link" />
             </button>
             @if ($count > 1) {
               <button
@@ -324,7 +324,7 @@
                 title="Make a film of this file alone"
                 (click)="ownFilm(film, entry)"
               >
-                <app-icon name="copy" />
+                <kit-icon name="copy" />
               </button>
             }
           </div>
@@ -381,7 +381,7 @@
     } @else {
       <button type="button" class="button" (click)="merge(film)">Same film as another…</button>
       <button type="button" class="button" (click)="deleting.set(true)">
-        <app-icon name="trash" /> Remove…
+        <kit-icon name="trash" /> Remove…
       </button>
     }
   </footer>

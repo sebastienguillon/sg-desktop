@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { Icon } from '../icon/icon';
+import { Icon } from '@sg/ui';
 
 /** The pages of the app, at the start of every toolbar. */
 @Component({

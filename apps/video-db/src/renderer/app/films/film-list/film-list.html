@@ -10,7 +10,7 @@
       >
         {{ column.label }}
         @if (sort().field === field) {
-          <app-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
+          <kit-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
         }
       </button>
     } @else {
@@ -53,11 +53,11 @@
           <span class="match" [title]="match">{{ match }}</span>
         }
         @if (film.seen) {
-          <app-icon class="seen" name="check" title="Seen" />
+          <kit-icon class="seen" name="check" title="Seen" />
         }
         @if (film.rating; as rating) {
           <span class="rating" [title]="`Rated ${rating} out of 5`">
-            <app-icon name="star-filled" />{{ rating }}
+            <kit-icon name="star-filled" />{{ rating }}
           </span>
         }
         @switch (film.availability) {

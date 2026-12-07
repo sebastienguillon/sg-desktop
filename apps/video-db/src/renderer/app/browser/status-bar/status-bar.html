@@ -4,13 +4,13 @@
 }
 @if (scan(); as text) {
   <span class="activity">
-    <app-icon class="spin" name="loader" />
+    <kit-icon class="spin" name="loader" />
     {{ text }}
   </span>
 }
 @if (lookups(); as text) {
   <span class="activity">
-    <app-icon class="spin" name="loader" />
+    <kit-icon class="spin" name="loader" />
     {{ text }}
   </span>
 }
@@ -18,7 +18,7 @@
 <span role="alert">
   @if (error(); as text) {
     <span class="warning warning-text">
-      <app-icon name="alert" />
+      <kit-icon name="alert" />
       {{ text }}
     </span>
   }

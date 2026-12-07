@@ -50,16 +50,17 @@ vi.mock('electron', () => ({
   shell: { openExternal: electron.openExternal },
 }));
 
-/** The renderer's `--bg` token in light and dark schemes, read from its stylesheet. */
+/** The `--bg` token of the kit's sheet: its light and its dark value, in `light-dark()`. */
 function tokenBackground(): {
   readonly light: string | undefined;
   readonly dark: string | undefined;
 } {
-  const sheet = readFileSync(new URL('../renderer/styles.css', import.meta.url), 'utf8');
-  const [lightPart, darkPart = ''] = sheet.split('@media (prefers-color-scheme: dark)');
-  const bg = (part: string | undefined): string | undefined =>
-    /--bg:\s*(#[0-9a-f]{6})/i.exec(part ?? '')?.[1]?.toLowerCase();
-  return { light: bg(lightPart), dark: bg(darkPart) };
+  const sheet = readFileSync(
+    new URL('../../../../packages/ui/src/tokens.css', import.meta.url),
+    'utf8',
+  );
+  const [, light, dark] = /--bg:\s*light-dark\(\s*([^,\s]+)\s*,\s*([^)\s]+)\s*\)/.exec(sheet) ?? [];
+  return { light: light?.toLowerCase(), dark: dark?.toLowerCase() };
 }
 
 describe('originOf', () => {
@@ -165,7 +166,7 @@ describe('createMainWindow', () => {
     expect(navigate('data:text/html,<p>hi</p>')).toBe(false);
   });
 
-  it("opens on the renderer's --bg, in the light and in the dark scheme", () => {
+  it("opens on the kit's --bg, in the light and in the dark scheme", () => {
     const sheet = tokenBackground();
     expect(sheet.light).toMatch(/^#[0-9a-f]{6}$/);
     expect(sheet.dark).toMatch(/^#[0-9a-f]{6}$/);

@@ -25,6 +25,7 @@ const GROUPS = [
       'src/renderer/main.ts',
       'src/shared/log.ts',
       'tsconfig.app.json',
+      'tsconfig.base.json',
       'tsconfig.json',
       'tsconfig.preload.json',
       'tsconfig.spec.json',

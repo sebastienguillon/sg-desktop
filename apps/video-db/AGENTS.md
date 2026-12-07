@@ -42,7 +42,7 @@ scripts and data.
   (`3e17c95f2`); product literals live in `src/shared/product.ts`, and file signatures match SG Tag's
   content fingerprint.
 - IPC handlers still answer an untrusted sender with `null` instead of an error.
-- Does not use `@sg/ui` or `stylelint` yet (owns its own tokens, icons, base styles and CSS).
+- Uses `@sg/ui` tokens, but does not use its `base.css`, icons, helpers, or `stylelint` yet.
 - Inline confirmations lack `role="alertdialog"`, initial focus on Cancel and Escape handling; some
   live regions and busy controls do not follow the root rules yet.
 - Uses a segmented navigation bar and five modal dialogs; nine components load another component's

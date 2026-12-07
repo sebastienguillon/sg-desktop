@@ -16,7 +16,7 @@ export const SIGNATURE_SCHEME = 'sha256(size,head64k,tail64k)/32';
 const PREFIX = 's1:';
 
 /**
- * The signature of a file's content: what lets the catalogue recognise the file after it was
+ * The signature of a file's content: what lets the catalog recognize the file after it was
  * renamed or moved, to another drive too. A hash of the size plus the first and last 64 KiB, so
  * 128 KiB are read whatever the size of the film.
  *

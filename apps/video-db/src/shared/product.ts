@@ -23,11 +23,11 @@ export const ENV = {
   ffmpegDir: 'VIDEO_DB_FFMPEG_DIR',
 } as const;
 
-/** Name of the utility process that owns the catalogue, as the OS lists it. */
-export const WORKER_SERVICE_NAME = 'VideoDB Catalogue';
+/** Name of the utility process that owns the catalog, as the OS lists it. */
+export const WORKER_SERVICE_NAME = 'VideoDB Catalog';
 
-/** The catalogue database, in the app's data folder. */
-export const DATABASE_FILE = 'catalogue.db';
+/** The catalog database, in the app's data folder. */
+export const DATABASE_FILE = 'catalog.db';
 
 /** The folder of the posters of films, in the app's data folder. */
 export const POSTERS_DIR = 'posters';

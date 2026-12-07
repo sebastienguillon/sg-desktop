@@ -39,7 +39,7 @@ export interface LookupServiceOptions {
 /**
  * Looks films and shows up on TMDb, when the user asks and at no other time: one film or show, or
  * the films, or the shows, the user chose to look up together. A search sends the name and the
- * year of one film or show; nothing else of the catalogue ever goes out. The key is kept in
+ * year of one film or show; nothing else of the catalog ever goes out. The key is kept in
  * memory: the main process stores it, and gives it again at each start.
  */
 export class LookupService {
@@ -65,7 +65,7 @@ export class LookupService {
       await this.options.tmdb.check(key.trim());
       return null;
     } catch (error) {
-      return error instanceof LookupError ? error.message : 'The key could not be checked.';
+      return error instanceof LookupError ? error.message : 'Cannot check the key.';
     }
   }
 
@@ -171,7 +171,7 @@ export class LookupService {
     titles.applyLookup(id, await this.lookupData(current, film, rename), now(), confirm);
   }
 
-  /** Deletes the poster file of a film that is taken out of the catalogue. */
+  /** Deletes the poster file of a film that is taken out of the catalog. */
   forget(poster: string | null): void {
     if (poster !== null) {
       rmSync(path.join(this.options.postersDir, poster), { force: true });
@@ -209,7 +209,7 @@ export class LookupService {
     if (title?.kind === 'film' || title?.kind === 'show') {
       return { title, subject: title.kind };
     }
-    throw new Error('This title is no longer in the catalogue.');
+    throw new Error('This title is no longer in the catalog.');
   }
 
   private requireKey(subject: LookupSubject): string {

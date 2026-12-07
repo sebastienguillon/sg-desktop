@@ -325,7 +325,7 @@
           </div>
         </li>
       } @empty {
-        <li class="none">No file of the catalogue is a file of this film.</li>
+        <li class="none">No file of the catalog is a file of this film.</li>
       }
     </ul>
   </section>
@@ -369,7 +369,7 @@
   <footer class="foot">
     @if (deleting()) {
       <span class="ask">
-        Take this film out of the catalogue? Its files stay listed, and nothing is deleted on disk.
+        Take this film out of the catalog? Its files stay listed, and nothing is deleted on disk.
       </span>
       <button type="button" class="button danger" (click)="remove(film)">Remove the film</button>
       <button type="button" class="button" (click)="deleting.set(false)">Keep</button>

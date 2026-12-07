@@ -17,7 +17,7 @@ import { foldText } from '../text/fold';
 /** What a title is: a film, a show of the series folders, or an episode of one. */
 export type TitleKind = 'film' | 'show' | 'episode';
 
-/** A title as the catalogue stores it, without its names, credits and files. */
+/** A title as the catalog stores it, without its names, credits and files. */
 export interface TitleRecord {
   readonly id: number;
   readonly kind: TitleKind;
@@ -355,7 +355,7 @@ function prepareStatements(db: Db) {
 }
 
 /**
- * The films of the catalogue: their names, credits and files. Every method that writes leaves the
+ * The films of the catalog: their names, credits and files. Every method that writes leaves the
  * search text of the film (`title_text`) up to date; callers wrap several calls in a transaction.
  */
 export class TitlesRepository {
@@ -400,7 +400,7 @@ export class TitlesRepository {
     this.db.transaction(() => {
       const current = this.get(id);
       if (current === undefined) {
-        throw new Error('This film is no longer in the catalogue.');
+        throw new Error('This film is no longer in the catalog.');
       }
       let confirmed = false;
       const name = patch.name?.trim() ?? '';
@@ -441,7 +441,7 @@ export class TitlesRepository {
     })();
   }
 
-  /** Takes the title out of the catalogue, a show with its episodes; its files stay, without one. */
+  /** Takes the title out of the catalog, a show with its episodes; its files stay, without one. */
   delete(id: number): void {
     this.db.transaction(() => {
       this.statements.deleteEpisodeTexts.run(id);
@@ -575,7 +575,7 @@ export class TitlesRepository {
     this.db.transaction(() => {
       const current = this.get(id);
       if (current === undefined) {
-        throw new Error('This film is no longer in the catalogue.');
+        throw new Error('This film is no longer in the catalog.');
       }
       this.statements.setLookup.run({
         id,

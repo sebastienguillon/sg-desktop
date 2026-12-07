@@ -74,7 +74,7 @@ describe('SettingsPage', () => {
       'only when you ask for it: for one film or show, or for those listed',
     );
     expect(text('.lead')).toContain(
-      'sends TMDb the title and the year of each, and nothing else of your catalogue',
+      'sends TMDb the title and the year of each, and nothing else of your catalog',
     );
   });
 

@@ -36,7 +36,7 @@ const SECTIONS: readonly {
 ];
 
 /**
- * The folders the catalogue lists, by kind, and their scans. A folder is read when it is scanned,
+ * The folders the catalog lists, by kind, and their scans. A folder is read when it is scanned,
  * here or by a rescan of its kind, and listed when the check at launch looks for changes in it.
  */
 @Component({

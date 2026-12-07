@@ -56,14 +56,14 @@ const date = (ms: number | null): string | null =>
   ms === null ? null : new Date(ms).toISOString();
 
 /**
- * Writes all of the catalogue to `file` as JSON that reads without the app: the folders, the files
+ * Writes all of the catalog to `file` as JSON that reads without the app: the folders, the files
  * with their signatures, the films with their names, credits and files, the shows with their
  * episodes and files, and the people known by other spellings. Nothing is left out:
  * what was typed by hand over the years must be safe outside the app too.
  *
  * The file is complete or not there: it is written beside its place, then put in it.
  */
-export function exportCatalogue(
+export function exportCatalog(
   db: Db,
   file: string,
   appVersion: string,
@@ -134,7 +134,7 @@ export function exportCatalogue(
       tmdbId: person.tmdbId,
     }));
     return {
-      format: 'videodb-catalogue',
+      format: 'videodb-catalog',
       version: EXPORT_VERSION,
       exportedAt: date(now),
       app: `${PRODUCT_NAME} ${appVersion}`,
@@ -162,7 +162,7 @@ export function exportCatalogue(
           tmdbId: film.tmdbId,
           imdbId: film.imdbId,
           runtimeMin: film.runtimeMin,
-          // The picture itself is in the folder of posters, beside the catalogue.
+          // The picture itself is in the folder of posters, beside the catalog.
           poster: film.poster,
           lookedUpAt: date(film.lookedUpAt),
           directors: mine

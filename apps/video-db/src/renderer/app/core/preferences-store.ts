@@ -7,7 +7,7 @@ import { WorkerClient } from './worker-client';
 const LOAD_TIMEOUT_MS = 2_000;
 const SAVE_DELAY_MS = 400;
 
-/** User preferences, stored by the worker so they live next to the catalogue they describe. */
+/** User preferences, stored by the worker so they live next to the catalog they describe. */
 @Injectable({ providedIn: 'root' })
 export class PreferencesStore {
   private readonly worker = inject(WorkerClient);

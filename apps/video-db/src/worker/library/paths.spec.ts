@@ -73,7 +73,7 @@ describe('paths', () => {
     expect(normalizeRoot(path.parse(folder).root)).toBe(path.parse(folder).root);
   });
 
-  it('sees that one folder holds another, and that neighbours do not', () => {
+  it('sees that one folder holds another, and that neighbors do not', () => {
     const films = path.resolve('library', 'films');
 
     expect(rootsOverlap(films, films)).toBe(true);

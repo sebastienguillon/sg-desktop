@@ -1,7 +1,7 @@
 import type { TmdbEpisode as EpisodeOnTmdb } from '../lookup/tmdb';
 import { nameKey } from '../text/fold';
 
-/** Where an episode of the catalogue is in its show, and what it is called. */
+/** Where an episode of the catalog is in its show, and what it is called. */
 export interface PlaceToMatch {
   readonly titleId: number;
   readonly season: number | null;
@@ -26,14 +26,14 @@ export interface EpisodeMatch {
 const NO_TITLE = /^(?:episode|épisode|episodio|episódio|folge|aflevering)\s+\d+$/iu;
 
 /**
- * The episode on TMDb that each episode of the catalogue is, by its id; those it finds none for
+ * The episode on TMDb that each episode of the catalog is, by its id; those it finds none for
  * are left out. An episode is found by its season and number; one numbered without a season, when
  * TMDb has the show in one season; one placed by the day it was on, when TMDb has one episode of
  * that day.
  *
  * An episode without a season found by none of these, as one numbered through all the seasons
  * (`084 - The Umbrella`), is then found by its title: when TMDb has exactly one episode by
- * exactly that title, and no other episode of the catalogue is that one. An episode placed by
+ * exactly that title, and no other episode of the catalog is that one. An episode placed by
  * nothing, and untitled, is not guessed at.
  */
 export function matchEpisodes(
@@ -102,7 +102,7 @@ function matchByTitle(
     picked.set(place.titleId, episode);
     claims.set(episode.tmdbId, [...(claims.get(episode.tmdbId) ?? []), place.titleId]);
   }
-  // Two episodes of the catalogue by one title: neither is guessed at.
+  // Two episodes of the catalog by one title: neither is guessed at.
   for (const claimants of claims.values()) {
     if (claimants.length > 1) {
       for (const titleId of claimants) {

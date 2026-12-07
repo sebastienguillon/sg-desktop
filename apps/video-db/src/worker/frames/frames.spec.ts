@@ -73,8 +73,8 @@ describe('Frames', () => {
     const frames = new Frames(framesDir);
 
     await expect(
-      frames.take(FIRST, () => Promise.reject(new Error('No frame of this file could be read.'))),
-    ).rejects.toThrow('No frame of this file could be read.');
+      frames.take(FIRST, () => Promise.reject(new Error('Cannot read a frame of this file.'))),
+    ).rejects.toThrow('Cannot read a frame of this file.');
 
     expect(frames.of(FIRST)).toBeNull();
     expect(existsSync(framesDir) ? readdirSync(framesDir) : []).toEqual([]);
@@ -86,7 +86,7 @@ describe('Frames', () => {
     expect(renders).toBe(0);
   });
 
-  it('deletes the frames of contents that the catalogue has no more, and nothing else', async () => {
+  it('deletes the frames of contents that the catalog has no more, and nothing else', async () => {
     const frames = new Frames(framesDir);
     await frames.take(FIRST, render);
     await frames.take(SECOND, render);

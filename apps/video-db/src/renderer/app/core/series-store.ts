@@ -96,7 +96,7 @@ export class SeriesStore {
     }
   }
 
-  /** Takes a show and its episodes, or one episode, out of the catalogue. */
+  /** Takes a show and its episodes, or one episode, out of the catalog. */
   delete(id: number): Promise<void> {
     return this.attempt(this.worker.call('deleteTitle', id));
   }

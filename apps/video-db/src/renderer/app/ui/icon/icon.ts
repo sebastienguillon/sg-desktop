@@ -31,7 +31,7 @@ export type IconName =
   | 'grid'
   | 'refresh';
 
-/** A symbol from the sprite rendered once by `IconSprite`; sized by `font-size`, coloured by `color`. */
+/** A symbol from the sprite rendered once by `IconSprite`; sized by `font-size`, colored by `color`. */
 @Component({
   selector: 'app-icon',
   template: `<svg aria-hidden="true" focusable="false"><use [attr.href]="href()" /></svg>`,

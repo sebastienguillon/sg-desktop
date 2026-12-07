@@ -11,7 +11,7 @@ scripts and data.
 - Environment variables start with `VIDEO_DB_`: `VIDEO_DB_USER_DATA` (another data folder),
   `VIDEO_DB_DEV_PORT` (the `pnpm dev` port, 4320 by default), `VIDEO_DB_FFMPEG_DIR` (the ffmpeg and
   ffprobe folder to try first) and `VIDEO_DB_DEV_SERVER_URL` (set by `scripts/dev.ts`).
-- The data folder holds `catalogue.db`, `backups/`, `posters/`, `frames/` and `lookup-key`
+- The data folder holds `catalog.db`, `backups/`, `posters/`, `frames/` and `lookup-key`
   (encrypted by the OS). `pnpm start` and a packaged build open the real catalog in
   `%APPDATA%\VideoDB`: set `VIDEO_DB_USER_DATA` to a new, empty folder first.
 
@@ -43,8 +43,6 @@ scripts and data.
   content fingerprint.
 - IPC handlers still answer an untrusted sender with `null` instead of an error.
 - Does not use `@sg/ui` or `stylelint` yet (owns its own tokens, icons, base styles and CSS).
-- Interface text, comments and docs still use British spelling (`catalogue`), and ⌘/Ctrl+comma does
-  not open Settings yet.
 - Inline confirmations lack `role="alertdialog"`, initial focus on Cancel and Escape handling; some
   live regions and busy controls do not follow the root rules yet.
 - Uses a segmented navigation bar and five modal dialogs; nine components load another component's
@@ -55,7 +53,7 @@ scripts and data.
 ## Testing
 
 - Renderer specs replace the worker with `src/renderer/app/testing/fake-worker-client.ts`; worker
-  specs use `src/worker/testing/` (`FakeTmdb`, `TestCatalogue`, `temp-dir`).
+  specs use `src/worker/testing/` (`FakeTmdb`, `TestCatalog`, `temp-dir`).
 - `src/worker/library.spec.ts`, `src/worker/frames/frames.spec.ts` and
   `src/worker/probe/frame.spec.ts` are sensitive to load: when one fails on a busy machine, run it
   alone before concluding anything.

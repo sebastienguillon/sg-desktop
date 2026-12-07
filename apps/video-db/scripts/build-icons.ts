@@ -105,7 +105,7 @@ const FULL = svg(1024, drawing(32, 960));
 
 /**
  * Snapped to the pixel grid at 32 px: 6 px tiles 2 px apart, each with a play mark of two columns
- * cut out, and two 2 px lines beside it; the selected row on a band 1 px wider all round.
+ * cut out, and two 2 px lines beside it; the selected row on a band 1 px wider all around.
  */
 const PX32 = svg(
   32,

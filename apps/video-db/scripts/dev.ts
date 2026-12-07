@@ -70,7 +70,7 @@ function launch(): void {
     env: {
       ...env,
       VIDEO_DB_DEV_SERVER_URL: DEV_SERVER,
-      // Development never touches the catalogue of the installed app.
+      // Development never touches the catalog of the installed app.
       VIDEO_DB_USER_DATA: process.env['VIDEO_DB_USER_DATA'] ?? '.dev-data',
     },
   });

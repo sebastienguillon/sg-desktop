@@ -15,7 +15,7 @@ export interface EpisodePlace {
   readonly aired: string | null;
 }
 
-/** An episode as the catalogue stores it, without its files. */
+/** An episode as the catalog stores it, without its files. */
 export interface EpisodeRecord extends EpisodePlace {
   readonly name: string;
   readonly nameSource: Source;
@@ -223,7 +223,7 @@ export class ShowsRepository {
     this.db.transaction(() => {
       const current = this.episode(id);
       if (current === undefined) {
-        throw new Error('This episode is no longer in the catalogue.');
+        throw new Error('This episode is no longer in the catalog.');
       }
       const place = {
         season: patch.season === undefined ? current.season : validNumber(patch.season),

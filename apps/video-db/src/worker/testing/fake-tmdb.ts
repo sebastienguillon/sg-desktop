@@ -146,7 +146,7 @@ export const HARBOR_STREET = {
     name: 'Harbor Street',
     original_name: 'Harbor Street',
     first_air_date: '1991-06-12',
-    overview: 'A radio host and three close neighbours cross paths along the waterfront.',
+    overview: 'A radio host and three close neighbors cross paths along the waterfront.',
     poster_path: '/harbor-street.jpg',
   },
   show: {

@@ -53,7 +53,7 @@ export async function listVideoFiles(root: string, signal: AbortSignal): Promise
 }
 
 /**
- * The file as the catalogue lists it; `null` when it is gone since it was listed, is not a file, is
+ * The file as the catalog lists it; `null` when it is gone since it was listed, is not a file, is
  * empty, or has a video extension that its content belies (see `isAmbiguousExtension`).
  */
 async function statVideoFile(root: string, filePath: string): Promise<FileOnDisk | null> {

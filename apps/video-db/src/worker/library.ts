@@ -54,7 +54,7 @@ import { SeriesProposer } from './series/series-proposer';
 import { ShowsRepository } from './series/shows-repository';
 import { searchWords } from './search/title-query';
 import { countNew, TitleSearch } from './search/title-search';
-import { exportCatalogue } from './titles/export';
+import { exportCatalog } from './titles/export';
 import { Proposer } from './titles/proposer';
 import type { LinkRecord } from './titles/titles-repository';
 import { TitlesRepository } from './titles/titles-repository';
@@ -114,7 +114,7 @@ interface RunningScan {
 type ByKind<T> = Record<FolderKind, T>;
 
 /**
- * The catalogue: its database, the folders the user listed, their files and the films these are.
+ * The catalog: its database, the folders the user listed, their files and the films these are.
  * Serves the renderer (`LibraryApi`) and the main process (`WorkerHostApi`). It reads a folder
  * when asked to scan it, and lists the film folders at launch when the user wants it (opening no
  * file): there is no watcher.
@@ -157,8 +157,8 @@ export class Library {
 
   readonly hostHandlers: RpcHandlers<WorkerHostApi> = {
     resolvePath: (id) => this.resolvePath(id),
-    exportCatalogue: (file): ExportSummary =>
-      exportCatalogue(this.db, file, this.appVersion, Date.now()),
+    exportCatalog: (file): ExportSummary =>
+      exportCatalog(this.db, file, this.appVersion, Date.now()),
     checkLookupKey: (key) => this.runAsync(() => this.lookup.checkKey(key)),
     setLookupKey: (key) => {
       this.lookup.setKey(key);
@@ -278,13 +278,13 @@ export class Library {
   }
 
   /**
-   * Makes today's copy of the catalogue, once there is something in it, and proposes films for the
+   * Makes today's copy of the catalog, once there is something in it, and proposes films for the
    * files that have none yet (those listed by a version that knew no films). No folder is read but
-   * the app's own: the frames of files that left the catalogue are deleted.
+   * the app's own: the frames of files that left the catalog are deleted.
    */
   start(): void {
     try {
-      // Frames of contents that no file has any more: their files left the catalogue.
+      // Frames of contents that no file has any more: their files left the catalog.
       this.frames.keepOnly(this.files.signatures());
     } catch (error) {
       log.warn('Cannot put away the frames of files gone:', error);
@@ -295,10 +295,10 @@ export class Library {
     try {
       const copy = backupDaily(this.db, this.backupDir, Date.now());
       if (copy !== null) {
-        log.info(`Catalogue copied to ${copy}`);
+        log.info(`Catalog copied to ${copy}`);
       }
     } catch (error) {
-      log.error('Cannot copy the catalogue:', error);
+      log.error('Cannot copy the catalog:', error);
     }
     this.propose();
   }
@@ -375,7 +375,7 @@ export class Library {
 
   private runAsync<T>(work: () => Promise<T>): Promise<T> {
     if (this.closing.signal.aborted) {
-      return Promise.reject(new Error('The catalogue is closing.'));
+      return Promise.reject(new Error('The catalog is closing.'));
     }
     return this.track(work());
   }
@@ -598,7 +598,7 @@ export class Library {
       } else if (this.titles.get(to)?.kind === 'show') {
         target = to;
       } else {
-        throw new Error('This show is no longer in the catalogue.');
+        throw new Error('This show is no longer in the catalog.');
       }
       gone = this.shows.moveEpisodes(ids, target);
       return target;
@@ -632,10 +632,10 @@ export class Library {
   private moveFile(fileId: number, fromId: number | null, toId: number | null): number {
     const file = this.files.get(fileId);
     if (file === undefined) {
-      throw new Error('This file is no longer in the catalogue.');
+      throw new Error('This file is no longer in the catalog.');
     }
     if (toId !== null && this.titles.get(toId) === undefined) {
-      throw new Error('This film is no longer in the catalogue.');
+      throw new Error('This film is no longer in the catalog.');
     }
     const now = Date.now();
     const target = this.db.transaction((): number => {
@@ -696,7 +696,7 @@ export class Library {
 
   /**
    * Proposes films, and shows and their episodes, for the files that have had none proposed; reads
-   * the catalogue alone.
+   * the catalog alone.
    */
   private propose(): void {
     let changed = 0;
@@ -748,7 +748,7 @@ export class Library {
         throw new Error(`Not a folder that can be read: ${normalized}`);
       }
       if (this.closing.signal.aborted) {
-        throw new Error('The catalogue is closing.');
+        throw new Error('The catalog is closing.');
       }
       const overlapping = this.roots.list().find((root) => rootsOverlap(root.path, normalized));
       if (overlapping !== undefined) {
@@ -844,7 +844,7 @@ export class Library {
           }
         } finally {
           if (signal.aborted) {
-            outcome = 'cancelled';
+            outcome = 'canceled';
           }
           this.finishRunning();
         }
@@ -1046,11 +1046,11 @@ export class Library {
     return this.runAsync(async () => {
       const file = this.files.get(id);
       if (file === undefined) {
-        throw new Error('This file is no longer in the catalogue.');
+        throw new Error('This file is no longer in the catalog.');
       }
       const filePath = file.missingSince === null ? this.resolvePath(id) : null;
       if (filePath === null) {
-        throw new Error('This file is not on disk: no frame can be taken from it.');
+        throw new Error('Cannot take a frame: this file is not on disk.');
       }
       const durationMs = this.files.summaries([id])[0]?.durationMs ?? null;
       try {

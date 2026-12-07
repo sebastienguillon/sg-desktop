@@ -48,19 +48,19 @@ describe('pictureOf', () => {
 
   it('is the file that the address of a frame names', () => {
     expect(pictureOf(frameUrl(FRAME))).toEqual({ kind: 'frame', file: FRAME });
-    // A frame is not a poster, nor the other way round.
+    // A frame is not a poster, nor the other way around.
     expect(pictureOf(`poster://film/${FRAME}`)).toBeNull();
     expect(pictureOf('poster://frame/12.jpg')).toBeNull();
   });
 
   it('is nothing for what is not the name of a picture, a way out of their folders least of all', () => {
-    expect(pictureOf('poster://film/../catalogue.db')).toBeNull();
+    expect(pictureOf('poster://film/../catalog.db')).toBeNull();
     expect(pictureOf('poster://film/sub/12.jpg')).toBeNull();
-    expect(pictureOf('poster://film/%2e%2e%2fcatalogue.db')).toBeNull();
+    expect(pictureOf('poster://film/%2e%2e%2fcatalog.db')).toBeNull();
     expect(pictureOf('poster://film/12.jpg.exe')).toBeNull();
     expect(pictureOf('poster://film/lookup-key')).toBeNull();
     expect(pictureOf('poster://film/')).toBeNull();
-    expect(pictureOf('poster://frame/../catalogue.db')).toBeNull();
+    expect(pictureOf('poster://frame/../catalog.db')).toBeNull();
     expect(pictureOf(`poster://frame/sub/${FRAME}`)).toBeNull();
     expect(pictureOf('poster://other/12.jpg')).toBeNull();
     expect(pictureOf(`poster://other/${FRAME}`)).toBeNull();

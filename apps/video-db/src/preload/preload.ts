@@ -20,8 +20,8 @@ const bridge: DesktopBridge = {
   pickFolder: () => ipcRenderer.invoke(IpcChannel.pickFolder) as Promise<string | null>,
   openFile: (id) => ipcRenderer.invoke(IpcChannel.openFile, id) as Promise<void>,
   revealFile: (id) => ipcRenderer.invoke(IpcChannel.revealFile, id) as Promise<void>,
-  exportCatalogue: () =>
-    ipcRenderer.invoke(IpcChannel.exportCatalogue) as Promise<ExportSummary | null>,
+  exportCatalog: () =>
+    ipcRenderer.invoke(IpcChannel.exportCatalog) as Promise<ExportSummary | null>,
   lookupKeyStatus: () => ipcRenderer.invoke(IpcChannel.lookupKeyStatus) as Promise<LookupKeyStatus>,
   setLookupKey: (key) =>
     ipcRenderer.invoke(IpcChannel.setLookupKey, key) as Promise<LookupKeyStatus>,

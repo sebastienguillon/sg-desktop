@@ -3,7 +3,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* What is done to the episodes ticked, at once; below the poster, as the seasons are. */
+/* What is done to the episodes checked, at once; below the poster, as the seasons are. */
 .selection {
   clear: both;
   position: sticky;
@@ -19,7 +19,7 @@
   background: var(--surface);
 }
 
-.ticked {
+.checked {
   margin-right: 4px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;

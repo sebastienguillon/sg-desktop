@@ -2,10 +2,10 @@
 
 # VideoDB
 
-Catalogue your films and series, and find one fast.
+Catalog your films and series, and find one fast.
 
 VideoDB is a desktop app (Windows, macOS, Linux) for a personal collection of video files. You list
-the folders that hold them; the app lists the files, recognises them again after they are renamed or
+the folders that hold them; the app lists the files, recognizes them again after they are renamed or
 moved, and lets you search them. It never changes a file, and it opens one only when you ask for a
 scan.
 
@@ -59,7 +59,7 @@ many at once.
 - **Running time.** A scan reads the length and picture size of each file with ffprobe, which is
   not part of the app: install FFmpeg, put the executables in `resources/bin` (see its README), or
   point `VIDEO_DB_FFMPEG_DIR` at their folder. Without it everything else works.
-- **Export.** The whole catalogue, films and shows, with everything typed by hand, and the other
+- **Export.** The whole catalog, films and shows, with everything typed by hand, and the other
   spellings of people, can be written to a JSON file that reads without the app.
 
 ### Series
@@ -70,7 +70,7 @@ many at once.
 - **Read from names.** `S01E02`, `1x02`, `Season 1/02 - Title`, `102` (season 1, episode 2, when
   the other names of the show agree), `Episode 12`, `2014.05.08` for shows numbered by day, season
   folders such as `Season II`, and the folder of a release for a file named by nothing. Copies of
-  one episode, two episodes in one file, samples and DVD folders are recognised. A file numbered by
+  one episode, two episodes in one file, samples and DVD folders are recognized. A file numbered by
   nothing is an episode without a number, titled after its name.
 - **Proposed until confirmed.** As for films, a show is marked with a dot until you confirm it,
   and what you type is never replaced by a later scan. Nothing is written to the series folders.
@@ -79,7 +79,7 @@ many at once.
   season last), each with how many were seen and a button to mark it all seen; each episode with
   its number, title, length, a Play button and a Seen box. An episode opens to change its season,
   number, date, title and note, and to show its files. Enter plays the first episode not seen yet.
-- **Corrections.** Rename, date, rate and confirm a show. Tick episodes to mark them seen, or to
+- **Corrections.** Rename, date, rate and confirm a show. Check episodes to mark them seen, or to
   give them to another show or to a new one named in the picker. Make an episode of a file that
   was put with another by mistake. Remove an episode or a show; its files stay.
 - **Looked up on TMDb, when you ask.** The lookup of a show shows the shows TMDb proposes for its
@@ -134,12 +134,12 @@ many at once.
   all the folders of films or of series, with the Rescan of their page. There is no file watcher.
 - **Changes at launch.** When the app opens, it lists the film folders by name, size and date,
   without opening any file, and the Films page says what was added, moved or removed since their
-  last scan, with a button to rescan. Nothing changes in the catalogue until then. Series folders
+  last scan, with a button to rescan. Nothing changes in the catalog until then. Series folders
   are not listed. Settings can turn this off.
 - **Signature.** Each file gets a signature from its content (its size plus its first and last
-  64 KiB). A file that was renamed or moved, to another drive too, is recognised by it and keeps its
-  entry. On the same volume a move is recognised without opening the file.
-- **Missing is not deleted.** A file that a scan no longer finds stays in the catalogue, marked
+  64 KiB). A file that was renamed or moved, to another drive too, is recognized by it and keeps its
+  entry. On the same volume a move is recognized without opening the file.
+- **Missing is not deleted.** A file that a scan no longer finds stays in the catalog, marked
   missing. A scan that finds a folder on another disk, or most of its files gone, changes nothing
   until you confirm it.
 - **The Files page** lists the files as they are on disk, with the film, or the show and episode,
@@ -153,7 +153,7 @@ many at once.
   comes with ffprobe, and only when you ask: nothing is read of a file before. Frames are kept in
   the app's data, never beside the files, and are named after the content of their file: a file
   renamed or moved keeps its frame, and copies of one file share it.
-- **Backups.** The catalogue is copied once a day when the app starts, and before any change of its
+- **Backups.** The catalog is copied once a day when the app starts, and before any change of its
   format. The seven latest daily copies are kept.
 
 Not built yet: editing the credits of a show. DVD folders are listed as
@@ -173,11 +173,11 @@ listed, with Look up on the Films or the Series page.
   language of the system. Then, for the film or show picked or
   matched, the id TMDb gave it, to read its credits and download its poster; for a show, to read
   all of its seasons too, whichever you have, so that what is asked says nothing of them. Nothing
-  else of the catalogue leaves the computer: no file name, no folder, no episode, no note, no
+  else of the catalog leaves the computer: no file name, no folder, no episode, no note, no
   list of what you own. A film without a year is never sent by a lookup of many.
 - **Your own key.** Lookups need a TMDb API key (or read access token), free with a TMDb account.
   You give it once in Settings. It is checked with TMDb, then saved encrypted by the system
-  (DPAPI, Keychain, the secret service) in a file of its own, `lookup-key`: not in the catalogue,
+  (DPAPI, Keychain, the secret service) in a file of its own, `lookup-key`: not in the catalog,
   so not in its copies or exports. The window never gets it back. Where the system cannot encrypt,
   the key is kept until the app closes and not saved.
 - **Who does the asking.** The worker, with Electron's network stack, so the proxy of the system is
@@ -207,7 +207,7 @@ pnpm icons       # draws the app icon into build/ and docs/brand/, after a chang
 ```
 
 `pnpm dev` uses port 4320 (`VIDEO_DB_DEV_PORT` changes it) and its own profile in `.dev-data/`
-(`VIDEO_DB_USER_DATA` changes it), so development never touches the catalogue of the installed app.
+(`VIDEO_DB_USER_DATA` changes it), so development never touches the catalog of the installed app.
 
 ## Source layout
 
@@ -224,12 +224,12 @@ worker over a MessagePort, so a search never goes through the main process.
 
 ## Data
 
-The catalogue is one SQLite file, `catalogue.db`, in the app's data folder (on Windows,
+The catalog is one SQLite file, `catalog.db`, in the app's data folder (on Windows,
 `%APPDATA%\VideoDB`), with its copies in `backups/` beside it. To restore a copy, close the app and
-put the copy in place of `catalogue.db`. Posters are in `posters/`, one file per film or show, named
-after its id; they can be downloaded again and are not copied with the catalogue. Frames are in
+put the copy in place of `catalog.db`. Posters are in `posters/`, one file per film or show, named
+after its id; they can be downloaded again and are not copied with the catalog. Frames are in
 `frames/`, named after the signature of the content they were taken from; those of files that left
-the catalogue are deleted when the app starts, and any can be deleted by hand. The key for TMDb
+the catalog are deleted when the app starts, and any can be deleted by hand. The key for TMDb
 is in `lookup-key`, readable by your account on this computer only.
 
 Paths are stored relative to the listed folder they are in.

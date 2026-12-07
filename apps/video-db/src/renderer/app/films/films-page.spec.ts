@@ -194,7 +194,7 @@ describe('FilmsPage', () => {
     expect(host.querySelector('.empty a')?.getAttribute('href')).toBe('/folders');
   });
 
-  it('lists the films of a catalogue whose folders were taken off the list', async () => {
+  it('lists the films of a catalog whose folders were taken off the list', async () => {
     roots = [];
     await mount();
 
@@ -412,9 +412,9 @@ describe('FilmsPage', () => {
     expect(text('app-status-bar .faint')).toBe('None of the files of this film is on disk.');
   });
 
-  it('writes the catalogue to a file when asked, and says what it wrote', async () => {
+  it('writes the catalog to a file when asked, and says what it wrote', async () => {
     await mount();
-    desktop.exportCatalogue = () =>
+    desktop.exportCatalog = () =>
       Promise.resolve({
         path: 'D:\\VideoDB 2026-11-30.json',
         titles: 420,
@@ -429,16 +429,16 @@ describe('FilmsPage', () => {
       'Exported 420 films, 150 shows and 3,998 files to D:\\VideoDB 2026-11-30.json',
     );
 
-    desktop.exportCatalogue = () =>
+    desktop.exportCatalog = () =>
       Promise.reject(
-        new Error("Error invoking remote method 'catalogue:export': Error: The disk is full."),
+        new Error("Error invoking remote method 'catalog:export': Error: The disk is full."),
       );
     button('Export…').click();
     await render();
 
-    expect(text('app-status-bar .faint')).toBe('The export failed: The disk is full.');
+    expect(text('app-status-bar .faint')).toBe('Cannot export the catalog: The disk is full.');
 
-    desktop.exportCatalogue = () => Promise.resolve(null);
+    desktop.exportCatalog = () => Promise.resolve(null);
     button('Export…').click();
     await render();
 
@@ -603,7 +603,7 @@ describe('FilmsPage', () => {
       await render();
 
       expect(text('.news.lookups .news-text')).toBe(
-        'The films could not be looked up: Films are being looked up already.',
+        'Cannot look up the films: Films are being looked up already.',
       );
     });
 
@@ -683,7 +683,7 @@ describe('FilmsPage', () => {
       await say({
         lastRescan: {
           films: rescanReport({
-            outcome: 'cancelled',
+            outcome: 'canceled',
             counts: { ...NO_COUNTS, found: 9, added: 4 },
             held: ['D:\\Media\\Films'],
             unreachable: ['X:\\Films'],
@@ -737,7 +737,7 @@ describe('FilmsPage', () => {
       await render();
 
       expect(text('.news-text')).toBe(
-        'The film folders could not be scanned again: A scan is already running.',
+        'Cannot scan the film folders again: A scan is already running.',
       );
     });
 

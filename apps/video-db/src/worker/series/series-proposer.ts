@@ -19,7 +19,7 @@ function prepareStatements(db: Db) {
   };
 }
 
-/** What the catalogue holds before a run: what the files of the run are placed by. */
+/** What the catalog holds before a run: what the files of the run are placed by. */
 interface Known {
   /** The titles each file is a file of. */
   readonly titlesOfFile: ReadonlyMap<number, readonly number[]>;
@@ -37,7 +37,7 @@ interface Known {
  * year. Nothing the user entered is changed: shows and episodes are only ever added, and files given
  * to them.
  *
- * It reads the catalogue alone, never a folder: it may run at any time.
+ * It reads the catalog alone, never a folder: it may run at any time.
  */
 export class SeriesProposer {
   private readonly db: Db;
@@ -85,7 +85,7 @@ export class SeriesProposer {
           showOfFiles(proposal, known) ??
           showOfName(proposal, known.showsByName.get(nameKey(proposal.name)) ?? []) ??
           this.shows.createShow(proposal.name, proposal.source, proposal.year, now);
-        // Episodes made by this run, found as those of the catalogue are.
+        // Episodes made by this run, found as those of the catalog are.
         const made: EpisodePlace[] = [];
         for (const episode of episodes) {
           const episodeId =

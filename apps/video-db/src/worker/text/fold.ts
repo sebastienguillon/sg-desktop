@@ -11,7 +11,7 @@ const LETTERS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Text as the catalogue compares it: lower case, without accents or apostrophes, `&` as `and`, and
+ * Text as the catalog compares it: lower case, without accents or apostrophes, `&` as `and`, and
  * anything that is neither a letter nor a digit as one space. `L'Année des lanternes` and
  * `l annee.des.lanternes` both hold `annee des lanternes`; `Mercer's` and `Mercers` are the same.
  *

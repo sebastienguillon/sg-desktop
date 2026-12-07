@@ -35,7 +35,7 @@ export interface ProposedFilm {
   readonly files: readonly ProposedFile[];
 }
 
-/** Below this size, a file much smaller than its neighbours is not a film: a sample, an advert. */
+/** Below this size, a file much smaller than its neighbors is not a film: a sample, an ad. */
 const STUB_SIZE = 100 * 1024 * 1024;
 const STUB_SHARE = 0.05;
 

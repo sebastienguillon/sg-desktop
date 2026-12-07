@@ -111,7 +111,7 @@ describe('FilmDetail', () => {
     });
   });
 
-  it('shows what the catalogue knows of the film', async () => {
+  it('shows what the catalog knows of the film', async () => {
     shown = detail(1, 'Morning Fog', {
       year: 1988,
       originalName: 'Gray Harbor',
@@ -242,7 +242,7 @@ describe('FilmDetail', () => {
     expect(host.querySelector('.count')?.textContent).toBe('10 of 10');
   });
 
-  it('proposes the people of the catalogue as a name is typed', async () => {
+  it('proposes the people of the catalog as a name is typed', async () => {
     await mount();
     const add = field('Add an actor');
 
@@ -333,9 +333,7 @@ describe('FilmDetail', () => {
     const frame = '0123456789abcdef0123456789abcdef.jpg';
     const taking = Promise.withResolvers<string>();
     worker.respond('takeFrame', (id) =>
-      id === 11
-        ? taking.promise
-        : Promise.reject(new Error('No frame of this file could be read.')),
+      id === 11 ? taking.promise : Promise.reject(new Error('Cannot read a frame of this file.')),
     );
     const entry = (id: number, name: string, changes: Partial<FileSummary> = {}): TitleFile => ({
       file: file(id, name, changes),
@@ -397,7 +395,7 @@ describe('FilmDetail', () => {
 
     await click('Show a frame', 1);
     expect(worker.callsTo('takeFrame')).toEqual([[11], [15]]);
-    expect(TestBed.inject(FileActions).error()).toBe('No frame of this file could be read.');
+    expect(TestBed.inject(FileActions).error()).toBe('Cannot read a frame of this file.');
     expect(field('Show a frame', 1).disabled).toBe(false);
   });
 
@@ -541,12 +539,12 @@ describe('FilmDetail', () => {
 
   it('says in the store why a change was refused', async () => {
     worker.respond('updateTitle', () =>
-      Promise.reject(new Error('This film is no longer in the catalogue.')),
+      Promise.reject(new Error('This film is no longer in the catalog.')),
     );
     await mount();
 
     await enter('Note', 'x');
 
-    expect(TestBed.inject(FilmsStore).error()).toBe('This film is no longer in the catalogue.');
+    expect(TestBed.inject(FilmsStore).error()).toBe('This film is no longer in the catalog.');
   });
 });

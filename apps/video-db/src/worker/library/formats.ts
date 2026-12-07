@@ -1,5 +1,5 @@
 /**
- * The file extensions the catalogue lists: video containers, and disc images. Lower-case, without
+ * The file extensions the catalog lists: video containers, and disc images. Lower-case, without
  * the dot.
  */
 const VIDEO_EXTENSIONS: ReadonlySet<string> = new Set([

@@ -163,10 +163,10 @@ describe('TitleLookup', () => {
 
   it('says why a search or a choice failed, and stays open', async () => {
     worker.respond('findMatches', () =>
-      Promise.reject(new Error('TMDb could not be reached. Check the connection.')),
+      Promise.reject(new Error('Cannot reach TMDb. Check the connection.')),
     );
     await open();
-    expect(text('.error')).toBe('TMDb could not be reached. Check the connection.');
+    expect(text('.error')).toBe('Cannot reach TMDb. Check the connection.');
 
     worker.respond('findMatches', () => found);
     worker.respond('applyMatch', () => Promise.reject(new Error('TMDb does not have this film.')));

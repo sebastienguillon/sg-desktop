@@ -5,7 +5,7 @@ import type { MediaInfo } from '../probe/probe';
 import { episodeLabel } from '../series/shows-repository';
 import { splitRelative } from './paths';
 
-/** A file as the catalogue stores it. */
+/** A file as the catalog stores it. */
 export interface FileRecord {
   readonly id: number;
   readonly rootId: number;
@@ -171,7 +171,7 @@ function prepareStatements(db: Db) {
   };
 }
 
-/** The files of the catalogue. Every write is one statement: a scan stopped halfway leaves no file half written. */
+/** The files of the catalog. Every write is one statement: a scan stopped halfway leaves no file half written. */
 export class FilesRepository {
   private readonly db: Db;
   private readonly statements: ReturnType<typeof prepareStatements>;
@@ -216,7 +216,7 @@ export class FilesRepository {
 
   /**
    * The file `id` is now `file`, below `rootId`: it was renamed or moved, its content unchanged. It
-   * keeps its id, and so all the catalogue knows about it.
+   * keeps its id, and so all the catalog knows about it.
    */
   relocate(id: number, rootId: number, file: FileOnDisk): void {
     const { relPath, mtimeMs, fileId } = file;
@@ -241,7 +241,7 @@ export class FilesRepository {
     this.statements.setSeen.run({ id, mtimeMs: file.mtimeMs, fileId: file.fileId });
   }
 
-  /** The file stays in the catalogue: it may come back, with its drive or from a backup. */
+  /** The file stays in the catalog: it may come back, with its drive or from a backup. */
   setMissing(id: number, now: number): void {
     this.statements.setMissing.run(now, id);
   }
@@ -316,7 +316,7 @@ export class FilesRepository {
       );
   }
 
-  /** The contents of the files of the catalogue, missing ones included. */
+  /** The contents of the files of the catalog, missing ones included. */
   signatures(): string[] {
     return this.statements.signatures.all();
   }

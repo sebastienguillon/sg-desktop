@@ -7,7 +7,7 @@ import { WorkerClient } from './worker-client';
 const log = createLogger('files');
 
 /**
- * What is done with a file outside the catalogue: playing it, showing it in its folder, taking a
+ * What is done with a file outside the catalog: playing it, showing it in its folder, taking a
  * frame of it.
  */
 @Injectable({ providedIn: 'root' })

@@ -93,18 +93,18 @@ export class RootUnreachableError extends Error {
   override readonly name = 'RootUnreachableError';
 
   constructor(root: string) {
-    super(`The folder cannot be reached: ${root}. Its drive may be unplugged.`);
+    super(`Cannot reach the folder: ${root}. Its drive may be unplugged.`);
   }
 }
 
 /**
- * Scans one folder: lists its video files, and brings the catalogue in line with them.
+ * Scans one folder: lists its video files, and brings the catalog in line with them.
  *
  * - A file where it was, with the size and date it had, is not opened.
- * - A file at a new path is recognised when it is a known file, renamed or moved: at once by its
+ * - A file at a new path is recognized when it is a known file, renamed or moved: at once by its
  *   file id on the same volume, otherwise by its signature, which reads 128 KiB of it. It keeps its
- *   catalogue entry.
- * - A file that is no longer found is marked missing and stays in the catalogue. Unless another
+ *   catalog entry.
+ * - A file that is no longer found is marked missing and stays in the catalog. Unless another
  *   copy of it is on disk: that copy carries on for it.
  * - A file that cannot be read is listed as such; the scan goes on.
  *
@@ -148,7 +148,7 @@ export async function scan(
     onDisk = await disk.listVideoFiles(root.path, signal);
   } catch (error) {
     if (signal.aborted) {
-      return report('cancelled', null, NO_COUNTS);
+      return report('canceled', null, NO_COUNTS);
     }
     throw error;
   }
@@ -202,7 +202,7 @@ export async function scan(
 
   // 5. Read the rest: new paths, and paths whose file changed.
   const reachable = new Map<number, Promise<boolean>>();
-  /** A file of another folder, with that content, that is no longer where the catalogue has it. */
+  /** A file of another folder, with that content, that is no longer where the catalog has it. */
   const movedFromOtherRoot = async (twins: readonly FileRecord[]): Promise<FileRecord | null> => {
     for (const twin of twins) {
       const other = twin.rootId === root.id ? undefined : roots.get(twin.rootId);
@@ -222,10 +222,10 @@ export async function scan(
     return null;
   };
 
-  let cancelled = false;
+  let canceled = false;
   for (const [index, file] of unread.entries()) {
     if (signal.aborted) {
-      cancelled = true;
+      canceled = true;
       break;
     }
     progress('reading', index, unread.length);
@@ -267,9 +267,9 @@ export async function scan(
     files.insert(root.id, file, content, now());
     counts.added++;
   }
-  if (cancelled) {
+  if (canceled) {
     // Files not found are left as they were: the scan did not see everything.
-    return report('cancelled', null, counts);
+    return report('canceled', null, counts);
   }
 
   // 6. What was on disk and is not, and was not found elsewhere.
@@ -288,7 +288,7 @@ export async function scan(
       files.setMissing(row.id, now());
       counts.missing++;
     } else {
-      // The same content is in the catalogue at another path: the file was moved there, or was a
+      // The same content is in the catalog at another path: the file was moved there, or was a
       // copy that went. Either way that entry carries on for this one.
       files.handOver(row.id, copy.id);
       counts.moved++;
@@ -352,7 +352,7 @@ interface Pair {
   readonly file: FileOnDisk;
 }
 
-/** The files on disk against what the catalogue knows of the folder, short of their content. */
+/** The files on disk against what the catalog knows of the folder, short of their content. */
 interface Comparison {
   readonly known: readonly FileRecord[];
   readonly byPath: ReadonlyMap<string, FileRecord>;
@@ -449,7 +449,7 @@ function sameTime(a: number, b: number): boolean {
 }
 
 /**
- * The known files that are not where the catalogue has them: a file found at a new path may be one
+ * The known files that are not where the catalog has them: a file found at a new path may be one
  * of them. Each is given to one file at most.
  */
 class Candidates {

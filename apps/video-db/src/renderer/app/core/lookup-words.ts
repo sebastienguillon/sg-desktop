@@ -46,7 +46,7 @@ export function lookupWords(report: LookupReport): string[] {
     case 'done':
       sentences.push(`${plural(report.total, one)} looked up on TMDb: ${results}.`);
       break;
-    case 'cancelled':
+    case 'canceled':
       sentences.push(
         `The lookups stopped ${reached}: ${results}. The ${one}s not reached are as they were.`,
       );

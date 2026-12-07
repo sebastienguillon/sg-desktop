@@ -88,7 +88,7 @@ describe('renderFrame', () => {
 
     it('says why when the file is no video', async () => {
       await expect(renderFrame(path.join(dir, 'nothing.mkv'), 4_000, FFMPEG)).rejects.toThrow(
-        'No frame of this file could be read.',
+        'Cannot read a frame of this file.',
       );
     });
 

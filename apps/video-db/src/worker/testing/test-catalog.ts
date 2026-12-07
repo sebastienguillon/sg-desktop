@@ -12,8 +12,8 @@ import type { Disk } from '../scan/scanner';
 import { DISK, scan } from '../scan/scanner';
 import { makeTempDir, removeTempDir } from './temp-dir';
 
-/** A catalogue in memory over real folders in the temporary directory. */
-export interface TestCatalogue {
+/** A catalog in memory over real folders in the temporary directory. */
+export interface TestCatalog {
   readonly db: Db;
   readonly files: FilesRepository;
   readonly roots: RootsRepository;
@@ -41,7 +41,7 @@ export interface TestCatalogue {
     readonly force?: boolean;
     readonly signal?: AbortSignal;
   }) => Promise<ScanReport>;
-  /** The files of a folder as the catalogue has them, by path. */
+  /** The files of a folder as the catalog has them, by path. */
   readonly records: (root?: RootRecord) => FileRecord[];
   readonly record: (relPath: string, root?: RootRecord) => FileRecord | undefined;
   readonly summaries: (root?: RootRecord) => FileSummary[];
@@ -49,7 +49,7 @@ export interface TestCatalogue {
   readonly dispose: () => void;
 }
 
-export function createTestCatalogue(): TestCatalogue {
+export function createTestCatalog(): TestCatalog {
   const dir = makeTempDir('scan');
   const db = openDatabase(':memory:');
   const files = new FilesRepository(db);

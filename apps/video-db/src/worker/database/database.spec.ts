@@ -4,17 +4,17 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeTempDir, removeTempDir } from '../testing/temp-dir';
 import { backupDaily, DAILY_BACKUPS_KEPT } from './backup';
-import { migrate, NewerCatalogueError, openDatabase, schemaVersion } from './database';
+import { migrate, NewerCatalogError, openDatabase, schemaVersion } from './database';
 import { MIGRATIONS } from './migrations';
 
-describe('the catalogue database', () => {
+describe('the catalog database', () => {
   let dir: string;
   let file: string;
   let backupDir: string;
 
   beforeEach(() => {
     dir = makeTempDir('database');
-    file = path.join(dir, 'catalogue.db');
+    file = path.join(dir, 'catalog.db');
     backupDir = path.join(dir, 'backups');
   });
 
@@ -22,12 +22,12 @@ describe('the catalogue database', () => {
     removeTempDir(dir);
   });
 
-  /** A catalogue file as it is before any migration: the oldest a build can meet. */
-  const olderCatalogue = (): void => {
+  /** A catalog file as it is before any migration: the oldest a build can meet. */
+  const olderCatalog = (): void => {
     new Database(file).close();
   };
 
-  it('creates the catalogue at the latest schema, without a copy', () => {
+  it('creates the catalog at the latest schema, without a copy', () => {
     const db = openDatabase(file, { backupDir });
 
     expect(schemaVersion(db)).toBe(MIGRATIONS.length);
@@ -35,7 +35,7 @@ describe('the catalogue database', () => {
     db.close();
   });
 
-  it('opens a catalogue that is up to date without copying it', () => {
+  it('opens a catalog that is up to date without copying it', () => {
     openDatabase(file, { backupDir }).close();
 
     openDatabase(file, { backupDir }).close();
@@ -43,14 +43,14 @@ describe('the catalogue database', () => {
     expect(existsSync(backupDir)).toBe(false);
   });
 
-  it('copies a catalogue before a migration changes it', () => {
-    olderCatalogue();
+  it('copies a catalog before a migration changes it', () => {
+    olderCatalog();
 
     const db = openDatabase(file, { backupDir, now: () => 1234 });
 
     expect(schemaVersion(db)).toBe(MIGRATIONS.length);
-    expect(readdirSync(backupDir)).toEqual(['catalogue-before-migration-1-1234.db']);
-    const copy = new Database(path.join(backupDir, 'catalogue-before-migration-1-1234.db'));
+    expect(readdirSync(backupDir)).toEqual(['catalog-before-migration-1-1234.db']);
+    const copy = new Database(path.join(backupDir, 'catalog-before-migration-1-1234.db'));
     expect(copy.pragma('user_version', { simple: true })).toBe(0);
     copy.close();
     db.close();
@@ -81,18 +81,91 @@ describe('the catalogue database', () => {
     db.close();
   });
 
-  it('refuses a catalogue made by a newer build, and leaves it as it is', () => {
+  it('rewrites stored cancelled scan outcomes to canceled while leaving other fields alone', () => {
+    const older = new Database(file);
+    older.transaction(() => {
+      for (const migration of MIGRATIONS.slice(0, 7)) {
+        older.exec(migration);
+      }
+      older.pragma('user_version = 7');
+      older.prepare('INSERT INTO roots (id, path, created_at) VALUES (1, ?, 1)').run('/films');
+      const insertScan = older.prepare(
+        'INSERT INTO scans (root_id, finished_at, report) VALUES (1, ?, ?)',
+      );
+      insertScan.run(
+        2,
+        JSON.stringify({
+          rootId: 1,
+          startedAt: 1,
+          finishedAt: 2,
+          outcome: 'cancelled',
+          hold: null,
+          counts: {
+            found: 1,
+            added: 1,
+            changed: 0,
+            moved: 0,
+            returned: 0,
+            missing: 0,
+            unchanged: 0,
+            duplicates: 0,
+            unreadable: 1,
+          },
+          problems: [{ path: 'cancelled.mkv', message: 'cannot read' }],
+        }),
+      );
+      insertScan.run(
+        4,
+        JSON.stringify({
+          rootId: 1,
+          startedAt: 3,
+          finishedAt: 4,
+          outcome: 'done',
+          hold: null,
+          counts: {
+            found: 1,
+            added: 0,
+            changed: 0,
+            moved: 0,
+            returned: 0,
+            missing: 0,
+            unchanged: 1,
+            duplicates: 0,
+            unreadable: 0,
+          },
+          problems: [],
+        }),
+      );
+    })();
+    older.close();
+
+    const db = openDatabase(file, { backupDir, now: () => 5678 });
+
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    expect(readdirSync(backupDir)).toEqual(['catalog-before-migration-8-5678.db']);
+    const reports = (
+      db.prepare('SELECT report FROM scans ORDER BY id').pluck().all() as string[]
+    ).map((raw) => JSON.parse(raw) as { outcome: string; problems: { path: string }[] });
+    expect(reports[0]).toMatchObject({
+      outcome: 'canceled',
+      problems: [{ path: 'cancelled.mkv' }],
+    });
+    expect(reports[1]).toMatchObject({ outcome: 'done' });
+    db.close();
+  });
+
+  it('refuses a catalog made by a newer build, and leaves it as it is', () => {
     const db = new Database(file);
     db.pragma(`user_version = ${MIGRATIONS.length + 1}`);
     db.close();
 
-    expect(() => openDatabase(file, { backupDir })).toThrow(NewerCatalogueError);
+    expect(() => openDatabase(file, { backupDir })).toThrow(NewerCatalogError);
 
     const after = new Database(file);
     expect(after.pragma('user_version', { simple: true })).toBe(MIGRATIONS.length + 1);
     expect(() => {
       migrate(after);
-    }).toThrow(NewerCatalogueError);
+    }).toThrow(NewerCatalogError);
     after.close();
     expect(existsSync(backupDir)).toBe(false);
   });
@@ -124,13 +197,13 @@ describe('the catalogue database', () => {
       const first = backupDaily(db, backupDir, NOON);
       const again = backupDaily(db, backupDir, NOON + 60_000);
 
-      expect(first).toBe(path.join(backupDir, 'catalogue-2026-11-29.db'));
+      expect(first).toBe(path.join(backupDir, 'catalog-2026-11-29.db'));
       expect(again).toBeNull();
-      expect(readdirSync(backupDir)).toEqual(['catalogue-2026-11-29.db']);
+      expect(readdirSync(backupDir)).toEqual(['catalog-2026-11-29.db']);
       db.close();
     });
 
-    it('copies what the catalogue holds', () => {
+    it('copies what the catalog holds', () => {
       const db = openDatabase(file);
       db.prepare('INSERT INTO roots (path, created_at) VALUES (?, ?)').run('/films', 1);
 
@@ -147,15 +220,15 @@ describe('the catalogue database', () => {
       for (let day = 0; day < DAILY_BACKUPS_KEPT + 3; day++) {
         backupDaily(db, backupDir, NOON + day * DAY);
       }
-      writeFileSync(path.join(backupDir, 'catalogue-before-migration-2-1.db'), '');
+      writeFileSync(path.join(backupDir, 'catalog-before-migration-2-1.db'), '');
 
       backupDaily(db, backupDir, NOON + (DAILY_BACKUPS_KEPT + 3) * DAY);
 
       const kept = readdirSync(backupDir).sort();
       expect(kept).toHaveLength(DAILY_BACKUPS_KEPT + 1);
-      expect(kept).toContain('catalogue-before-migration-2-1.db');
-      expect(kept).toContain('catalogue-2026-12-09.db');
-      expect(kept).not.toContain('catalogue-2026-11-29.db');
+      expect(kept).toContain('catalog-before-migration-2-1.db');
+      expect(kept).toContain('catalog-2026-12-09.db');
+      expect(kept).not.toContain('catalog-2026-11-29.db');
       db.close();
     });
   });

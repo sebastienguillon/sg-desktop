@@ -37,7 +37,7 @@ export type TitleTerm =
       readonly kind: 'text';
       /** As typed, for file names. */
       readonly text: string;
-      /** As the catalogue compares names; empty when the text holds no letter or digit. */
+      /** As the catalog compares names; empty when the text holds no letter or digit. */
       readonly folded: string;
       readonly negated: boolean;
     }

@@ -62,7 +62,7 @@ export class RootsRepository {
     return { id, path, kind, volume: null };
   }
 
-  /** Deleting a root takes its files out of the catalogue, and its scans. */
+  /** Deleting a root takes its files out of the catalog, and its scans. */
   delete(id: number): void {
     this.statements.delete.run(id);
   }

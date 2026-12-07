@@ -39,7 +39,11 @@ export interface Disk {
   /** The running time and picture size of a file; rejects when they cannot be read. */
   readonly probe: (filePath: string, signal: AbortSignal) => Promise<MediaInfo>;
   /** A frame of a video file as a JPEG, when the user asks for one; rejects when none is read. */
-  readonly frame: (filePath: string, durationMs: number | null) => Promise<Uint8Array>;
+  readonly frame: (
+    filePath: string,
+    durationMs: number | null,
+    signal?: AbortSignal,
+  ) => Promise<Uint8Array>;
 }
 
 export const DISK: Disk = {
@@ -48,7 +52,7 @@ export const DISK: Disk = {
   listVideoFiles,
   signatureOf,
   probe,
-  frame: (filePath, durationMs) => renderFrame(filePath, durationMs),
+  frame: (filePath, durationMs, signal) => renderFrame(filePath, durationMs, undefined, signal),
   exists: async (filePath) => {
     try {
       await access(filePath);
@@ -64,8 +68,8 @@ export function diskFor(resourcesDir: string | null): Disk {
   return {
     ...DISK,
     probe: (filePath, signal) => probe(filePath, signal, locateMediaTools(resourcesDir).ffprobe),
-    frame: (filePath, durationMs) =>
-      renderFrame(filePath, durationMs, locateMediaTools(resourcesDir).ffmpeg),
+    frame: (filePath, durationMs, signal) =>
+      renderFrame(filePath, durationMs, locateMediaTools(resourcesDir).ffmpeg, signal),
   };
 }
 

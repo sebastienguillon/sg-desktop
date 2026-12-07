@@ -26,12 +26,14 @@ const NO_FRAME = new Set(['iso']);
  * A frame of a video file as a JPEG, a tenth of the way into it (`durationMs`), or its first one
  * when that cannot be read or the length is not known. ffmpeg opens the file for reading alone,
  * and writes the picture to the app, not to disk. Throws `FfmpegUnavailableError` when ffmpeg is
- * not there, and any other error when no frame can be read.
+ * not there, aborts ffmpeg when `signal` aborts, and throws another error when no frame can be
+ * read.
  */
 export async function renderFrame(
   filePath: string,
   durationMs: number | null,
   executable: string | null = locateMediaTools(null).ffmpeg,
+  signal?: AbortSignal,
 ): Promise<Uint8Array> {
   if (NO_FRAME.has(path.extname(filePath).slice(1).toLowerCase())) {
     throw new Error('A disc image holds no frame that can be read.');
@@ -39,18 +41,24 @@ export async function renderFrame(
   if (executable === null) {
     throw new FfmpegUnavailableError();
   }
+  signal?.throwIfAborted();
   const seconds = durationMs !== null && durationMs > 0 ? (durationMs / 1000) * INTO : 0;
   try {
-    return await grab(executable, filePath, seconds);
+    return await grab(executable, filePath, seconds, signal);
   } catch (error) {
-    if (error instanceof FfmpegUnavailableError || seconds === 0) {
+    if (error instanceof FfmpegUnavailableError || signal?.aborted === true || seconds === 0) {
       throw error;
     }
-    return grab(executable, filePath, 0);
+    return grab(executable, filePath, 0, signal);
   }
 }
 
-function grab(executable: string, filePath: string, seconds: number): Promise<Uint8Array> {
+function grab(
+  executable: string,
+  filePath: string,
+  seconds: number,
+  signal?: AbortSignal,
+): Promise<Uint8Array> {
   const args = [
     ...['-hide_banner', '-nostdin', '-loglevel', 'error'],
     // Seeking before the input jumps to the nearest key frame: fast, on any size of file.
@@ -66,9 +74,20 @@ function grab(executable: string, filePath: string, seconds: number): Promise<Ui
     execFile(
       executable,
       args,
-      { windowsHide: true, timeout: TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024, encoding: 'buffer' },
+      {
+        windowsHide: true,
+        timeout: TIMEOUT_MS,
+        maxBuffer: 8 * 1024 * 1024,
+        encoding: 'buffer',
+        signal,
+      },
       (error, stdout, stderr) => {
-        if (error === null && stdout.length > 0) {
+        if (signal?.aborted === true) {
+          reject(
+            error ??
+              Object.assign(new Error('This operation was aborted.'), { name: 'AbortError' }),
+          );
+        } else if (error === null && stdout.length > 0) {
           resolve(new Uint8Array(stdout));
         } else if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
           reject(new FfmpegUnavailableError());

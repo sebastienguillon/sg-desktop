@@ -317,4 +317,49 @@ describe('Tmdb', () => {
       'TMDb answered with an error (the answer cannot be read).',
     ]);
   });
+
+  it('aborts an in-flight request when its signal aborts', async () => {
+    const controller = new AbortController();
+    const started = Promise.withResolvers<AbortSignal | undefined>();
+    const client = new Tmdb(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          const signal = init?.signal ?? undefined;
+          started.resolve(signal);
+          signal?.addEventListener(
+            'abort',
+            () => {
+              reject(new DOMException('Aborted', 'AbortError'));
+            },
+            { once: true },
+          );
+        }),
+      controller.signal,
+    );
+
+    const pending = client.check(GOOD_KEY);
+    const signal = await started.promise;
+    expect(signal?.aborted).toBe(false);
+
+    controller.abort();
+
+    expect(signal?.aborted).toBe(true);
+    expect(await failure(pending)).toEqual([
+      'unreachable',
+      'TMDb could not be reached. Check the connection.',
+    ]);
+  });
+
+  it('does not call fetch once its signal has aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    let called = 0;
+    const client = new Tmdb(() => {
+      called++;
+      return Promise.resolve(new Response());
+    }, controller.signal);
+
+    expect((await failure(client.check(GOOD_KEY)))[0]).toBe('unreachable');
+    expect(called).toBe(0);
+  });
 });

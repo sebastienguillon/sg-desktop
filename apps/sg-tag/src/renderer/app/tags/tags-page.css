@@ -58,12 +58,12 @@
 
 .toggle[aria-pressed='true'] {
   border-color: var(--accent);
-  background: var(--chip-bg);
-  color: var(--chip-text);
+  background: var(--selection-bg);
+  color: var(--selection-text);
 }
 
 .toggle[aria-pressed='true']:hover {
-  background: var(--chip-bg);
+  background: var(--selection-bg);
 }
 
 .list-header {
@@ -118,8 +118,8 @@
 }
 
 .row.selected {
-  background: var(--chip-bg);
-  color: var(--chip-text);
+  background: var(--selection-bg);
+  color: var(--selection-text);
 }
 
 .name {

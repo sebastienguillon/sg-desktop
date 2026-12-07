@@ -16,8 +16,10 @@
  * --success meet WCAG AA (4.5:1) on --bg, --surface and --chrome-bg, in both schemes. --accent as
  * text meets it on --bg and --surface only (4.48:1 on the light --chrome-bg): no accent-colored
  * text on a toolbar or rail. --accent-text meets it on --accent-fill and --accent-fill-hover.
- * Non-text UI parts meet 3:1 in both schemes: --focus-ring and --border-strong on --bg, --surface,
- * --chrome-bg and --field-bg, and --accent-fill on --bg, --surface, --chrome-bg and --tile-bg.
+ * --selection-text and --text meet it on --selection-bg.
+ * Non-text UI parts meet 3:1 in both schemes: --focus-ring on --bg, --surface, --chrome-bg,
+ * --field-bg and --selection-bg, --border-strong on --bg, --surface, --chrome-bg and --field-bg,
+ * and --accent-fill on --bg, --surface, --chrome-bg and --tile-bg.
  * --text-faint is below AA: for icons and decoration only.
  */
 :root {
@@ -45,6 +47,9 @@
     color-mix(in srgb, var(--accent) 10%, transparent),
     color-mix(in srgb, var(--accent) 14%, transparent)
   );
+  /* Selected rows and pressed toggles: tints of the accent hue, at 8:1 or more in both schemes. */
+  --selection-bg: light-dark(#fce3ea, #502634);
+  --selection-text: light-dark(#830f45, #f9c8d6);
   /* Hot pink itself: a ring needs 3:1, which it meets on every background. */
   --focus-ring: light-dark(#ff0088, #ff0088);
   --focus-halo: light-dark(

@@ -35,6 +35,10 @@ colors:
   accent-text-dark: '#ffffff'
   accent-soft-light: 'rgb(210 1 111 / 10%)'
   accent-soft-dark: 'rgb(255 41 140 / 14%)'
+  selection-bg-light: '#fce3ea'
+  selection-bg-dark: '#502634'
+  selection-text-light: '#830f45'
+  selection-text-dark: '#f9c8d6'
   focus-ring-light: '#ff0088'
   focus-ring-dark: '#ff0088'
   focus-halo-light: 'rgb(210 1 111 / 22%)'
@@ -182,9 +186,10 @@ is a token of `packages/ui/src/tokens.css` with a light and a dark value, writte
   label on a primary button and pink text on the light window both meet 4.5:1.
 - **Bright Hot Pink** (accent in the dark scheme): the same hue, lighter, for pink text and marks on
   the dark window.
+- **Selection** (`selection-bg`, `selection-text`): solid tints of the accent hue for selected rows
+  and pressed toggles, meeting 8:1+ in both schemes.
 - **Pink Wash** (accent soft) and **Focus Halo**: the accent at 10–28% alpha, for the current
-  place in a navigation, a selected row, an active drop target, and the glow around a focused
-  field.
+  place in a navigation, an active drop target, and the glow around a focused field.
 
 ### Neutral
 

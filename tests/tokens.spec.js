@@ -28,11 +28,13 @@ const PAIRS = [
   ['--accent', '--surface'],
   ['--accent-text', '--accent-fill'],
   ['--accent-text', '--accent-fill-hover'],
+  ['--selection-text', '--selection-bg'],
+  ['--text', '--selection-bg'],
 ];
 
 /** Non-text UI parts meet 3:1 (WCAG 1.4.11) on every background they sit on, in both schemes. */
 const NON_TEXT_PAIRS = [
-  ...['--bg', '--surface', '--chrome-bg', '--field-bg'].map((background) => [
+  ...['--bg', '--surface', '--chrome-bg', '--field-bg', '--selection-bg'].map((background) => [
     '--focus-ring',
     background,
   ]),

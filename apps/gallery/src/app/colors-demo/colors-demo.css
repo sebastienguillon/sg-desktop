@@ -48,6 +48,7 @@
 }
 
 .primary,
+.selection,
 .raised {
   padding: 8px 14px;
   border-radius: var(--radius-m);
@@ -56,6 +57,11 @@
 .primary {
   background: var(--accent-fill);
   color: var(--accent-text);
+}
+
+.selection {
+  background: var(--selection-bg);
+  color: var(--selection-text);
 }
 
 .raised {

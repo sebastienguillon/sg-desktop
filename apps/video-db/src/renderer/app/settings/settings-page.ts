@@ -1,9 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { DOCUMENT } from '@angular/common';
+import type { ElementRef } from '@angular/core';
+import { Component, DestroyRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { focusAfterRender, focusLost, Icon, ipcErrorMessage } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { LookupKeyStatus } from '@shared/model';
 import { LOOKUP_LANGUAGES } from '@shared/model';
-import { DESKTOP, ipcErrorMessage } from '../core/desktop';
+import { DESKTOP } from '../core/desktop';
 import { PreferencesStore } from '../core/preferences-store';
 import { Nav } from '../ui/nav/nav';
 import { TmdbLogo } from '../ui/tmdb-logo/tmdb-logo';
@@ -24,6 +26,11 @@ const log = createLogger('settings');
 export class SettingsPage {
   private readonly desktop = inject(DESKTOP);
   private readonly preferences = inject(PreferencesStore);
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly keyInput = viewChild<ElementRef<HTMLInputElement>>('key');
+  private readonly forgetButton = viewChild<ElementRef<HTMLButtonElement>>('forgetBtn');
 
   protected readonly languages = LOOKUP_LANGUAGES;
   protected readonly language = this.preferences.lookupLanguage;
@@ -57,6 +64,11 @@ export class SettingsPage {
     try {
       this.status.set(await this.desktop.setLookupKey(key));
       field.value = '';
+      if (!this.destroyRef.destroyed) {
+        focusAfterRender(this.injector, () =>
+          focusLost(this.document) ? this.forgetButton()?.nativeElement : null,
+        );
+      }
     } catch (error) {
       this.error.set(ipcErrorMessage(error));
     } finally {
@@ -68,6 +80,11 @@ export class SettingsPage {
     this.error.set(null);
     try {
       this.status.set(await this.desktop.setLookupKey(null));
+      if (!this.destroyRef.destroyed) {
+        focusAfterRender(this.injector, () =>
+          focusLost(this.document) ? this.keyInput()?.nativeElement : null,
+        );
+      }
     } catch (error) {
       this.error.set(ipcErrorMessage(error));
     }

@@ -295,8 +295,10 @@ describe('FoldersPage', () => {
     expect(text('.confirm')).toContain(
       'Take this folder off the list? Its 500 files leave the catalog. Nothing is deleted on disk.',
     );
+    expect(document.activeElement).toBe(button('Keep'));
     await click('Keep');
     expect(host.querySelector('.confirm')).toBeNull();
+    expect(document.activeElement).toBe(button('Remove this folder from the list'));
     expect(worker.callsTo('removeRoot')).toEqual([]);
 
     await click('Remove this folder from the list');

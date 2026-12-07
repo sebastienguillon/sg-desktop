@@ -2,17 +2,21 @@ import { DatePipe } from '@angular/common';
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   LOCALE_ID,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { focusAfterRender, focusLost, formatFileSize, Icon, revealLabel } from '@sg/ui';
 import { frameUrl, posterUrl } from '@shared/desktop-api';
 import type { Episode, EpisodePatch, ShowDetail as Show, TitleFile } from '@shared/model';
+import { DESKTOP } from '../../core/desktop';
 import { FileActions } from '../../core/file-actions';
 import { missWords } from '../../core/lookup-words';
 import { plural } from '../../core/scan-words';
@@ -20,7 +24,6 @@ import { SeriesStore } from '../../core/series-store';
 import { WorkerClient } from '../../core/worker-client';
 import { TitleLookup } from '../../lookup/title-lookup/title-lookup';
 import { formatDuration } from '../../ui/format/duration-pipe';
-import { formatFileSize } from '../../ui/format/file-size-pipe';
 import { MinutesPipe } from '../../ui/format/minutes-pipe';
 import { SavedValue } from '../../ui/saved-value';
 import { ShowPicker } from '../show-picker/show-picker';
@@ -51,17 +54,29 @@ interface Season {
   imports: [DatePipe, Icon, MinutesPipe, SavedValue, ShowPicker, TitleLookup],
   templateUrl: './show-detail.html',
   styleUrls: ['../../films/film-detail/film-detail.css', './show-detail.css'],
+  host: { tabindex: '-1' },
 })
 export class ShowDetail {
   private readonly store = inject(SeriesStore);
   private readonly worker = inject(WorkerClient);
   private readonly actions = inject(FileActions);
+  private readonly platform = inject(DESKTOP).platform;
   private readonly locale = inject(LOCALE_ID);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly picker = viewChild.required(ShowPicker);
   private readonly lookup = viewChild.required(TitleLookup);
+  private readonly keepButton = viewChild<ElementRef<HTMLButtonElement>>('keepBtn');
+  private readonly removeButton = viewChild<ElementRef<HTMLButtonElement>>('removeBtn');
+  private readonly keepEpisodeButton = viewChild<ElementRef<HTMLButtonElement>>('keepEpisodeBtn');
+  private readonly removeEpisodeButton =
+    viewChild<ElementRef<HTMLButtonElement>>('removeEpisodeBtn');
 
   /** The show to show. */
   readonly showId = input.required<number>();
+
+  protected readonly revealLabel = revealLabel(this.platform);
 
   protected readonly show = signal<Show | null>(null);
   /** The episodes checked, to mark seen or give to another show at once. */
@@ -120,9 +135,14 @@ export class ShowDetail {
       this.worker.generation();
       untracked(() => {
         void this.worker.call('getShow', id).then((show) => {
-          if (this.showId() === id) {
+          if (!this.destroyRef.destroyed && this.showId() === id) {
+            const host = this.host.nativeElement;
+            const hadFocus = host.contains(host.ownerDocument.activeElement);
             this.show.set(show);
             this.forgetGone(show);
+            if (hadFocus) {
+              focusAfterRender(this.injector, () => (focusLost(host.ownerDocument) ? host : null));
+            }
           }
         });
       });
@@ -242,6 +262,7 @@ export class ShowDetail {
 
   protected clearSelection(): void {
     this.selected.set(new Set());
+    focusAfterRender(this.injector, () => this.host.nativeElement);
   }
 
   protected setSeen(event: Event, episode: Episode): void {
@@ -402,10 +423,31 @@ export class ShowDetail {
     void this.store.ownEpisode(file.file.id, episode.id);
   }
 
+  protected askToRemoveEpisode(id: number): void {
+    this.deletingEpisode.set(id);
+    focusAfterRender(this.injector, () => this.keepEpisodeButton()?.nativeElement);
+  }
+
+  protected keepEpisode(): void {
+    this.deletingEpisode.set(null);
+    focusAfterRender(this.injector, () => this.removeEpisodeButton()?.nativeElement);
+  }
+
   protected removeEpisode(episode: Episode): void {
     this.deletingEpisode.set(null);
     this.opened.set(null);
     void this.store.delete(episode.id);
+    focusAfterRender(this.injector, () => this.host.nativeElement);
+  }
+
+  protected askToRemove(): void {
+    this.deleting.set(true);
+    focusAfterRender(this.injector, () => this.keepButton()?.nativeElement);
+  }
+
+  protected keep(): void {
+    this.deleting.set(false);
+    focusAfterRender(this.injector, () => this.removeButton()?.nativeElement);
   }
 
   protected remove(show: Show): void {

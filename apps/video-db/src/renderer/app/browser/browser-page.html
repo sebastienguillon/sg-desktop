@@ -101,11 +101,11 @@
     <button
       type="button"
       class="button"
-      title="Show in its folder (Shift+Enter)"
+      [title]="`${revealLabel} (Shift+Enter)`"
       [disabled]="file.state === 'missing'"
       (click)="reveal(file.id)"
     >
-      <kit-icon name="folder-open" /> Show in folder
+      <kit-icon name="folder-open" /> {{ revealLabel }}
     </button>
   </section>
 }

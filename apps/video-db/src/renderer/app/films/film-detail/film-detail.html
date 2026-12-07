@@ -300,8 +300,8 @@
             <button
               type="button"
               class="icon-button small"
-              aria-label="Show in its folder"
-              title="Show in its folder"
+              [attr.aria-label]="revealLabel"
+              [title]="revealLabel"
               [disabled]="entry.file.state === 'missing'"
               (click)="reveal(entry)"
             >
@@ -377,10 +377,10 @@
         Take this film out of the catalog? Its files stay listed, and nothing is deleted on disk.
       </span>
       <button type="button" class="button danger" (click)="remove(film)">Remove the film</button>
-      <button type="button" class="button" (click)="deleting.set(false)">Keep</button>
+      <button #keepBtn type="button" class="button" (click)="keep()">Keep</button>
     } @else {
       <button type="button" class="button" (click)="merge(film)">Same film as another…</button>
-      <button type="button" class="button" (click)="deleting.set(true)">
+      <button #removeBtn type="button" class="button" (click)="askToRemove()">
         <kit-icon name="trash" /> Remove…
       </button>
     }

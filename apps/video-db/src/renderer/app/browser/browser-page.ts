@@ -8,7 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Icon } from '@sg/ui';
+import { Icon, revealLabel } from '@sg/ui';
 import type { FileSummary, LibraryRoot } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { FilmsStore } from '../core/films-store';
@@ -64,6 +64,7 @@ export class BrowserPage {
   private readonly rootsRevision = signal(0);
   private readonly isMac = this.desktop.platform === 'darwin';
 
+  protected readonly revealLabel = revealLabel(this.desktop.platform);
   protected readonly help = HELP;
   protected readonly query = this.store.query;
 

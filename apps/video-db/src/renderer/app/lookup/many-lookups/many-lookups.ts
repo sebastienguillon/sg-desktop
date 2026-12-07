@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { LookupPlan, LookupSubject } from '@shared/model';
 import { planWords, seenAs, startWords } from '../../core/lookup-words';
@@ -17,6 +17,10 @@ import { LookupsStore } from '../../core/lookups-store';
 })
 export class ManyLookups {
   private readonly lookups = inject(LookupsStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Emits when the panel closes while holding focus so the caller can place focus back. */
+  readonly closed = output();
 
   /** The films, or shows, shown when the panel opened; `null` while it is closed. */
   protected readonly ids = signal<readonly number[] | null>(null);
@@ -68,10 +72,16 @@ export class ManyLookups {
 
   /** Closes the panel: a count still on its way is not shown. */
   protected close(): void {
+    const hadFocus = this.host.nativeElement.contains(
+      this.host.nativeElement.ownerDocument.activeElement,
+    );
     this.turn++;
     this.ids.set(null);
     this.plan.set(null);
     this.error.set(null);
+    if (hadFocus) {
+      this.closed.emit();
+    }
   }
 
   protected onEscape(): void {

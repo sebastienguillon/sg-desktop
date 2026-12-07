@@ -1,25 +1,28 @@
+import { DatePipe } from '@angular/common';
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   LOCALE_ID,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
-import { Icon } from '@sg/ui';
+import { focusAfterRender, focusLost, formatFileSize, Icon, revealLabel } from '@sg/ui';
 import { frameUrl, posterUrl } from '@shared/desktop-api';
 import type { Credit, TitleDetail, TitleFile } from '@shared/model';
 import { MAX_CAST } from '@shared/model';
+import { DESKTOP } from '../../core/desktop';
 import { FileActions } from '../../core/file-actions';
 import { FilmsStore } from '../../core/films-store';
 import { missWords } from '../../core/lookup-words';
 import { WorkerClient } from '../../core/worker-client';
 import { formatDuration } from '../../ui/format/duration-pipe';
-import { formatFileSize } from '../../ui/format/file-size-pipe';
 import { SavedValue } from '../../ui/saved-value';
 import { TitleLookup } from '../../lookup/title-lookup/title-lookup';
 import { FilmPicker } from '../film-picker/film-picker';
@@ -40,18 +43,29 @@ type Field = HTMLInputElement | HTMLTextAreaElement;
   imports: [DatePipe, Icon, TitleLookup, FilmPicker, SavedValue],
   templateUrl: './film-detail.html',
   styleUrl: './film-detail.css',
+  host: { tabindex: '-1' },
 })
 export class FilmDetail {
   private readonly store = inject(FilmsStore);
   private readonly worker = inject(WorkerClient);
   private readonly actions = inject(FileActions);
+  private readonly platform = inject(DESKTOP).platform;
   private readonly locale = inject(LOCALE_ID);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   /** The film to show. */
   readonly titleId = input.required<number>();
 
   private readonly picker = viewChild.required(FilmPicker);
   private readonly lookup = viewChild.required(TitleLookup);
+  private readonly directorField = viewChild<ElementRef<HTMLInputElement>>('director');
+  private readonly actorField = viewChild<ElementRef<HTMLInputElement>>('actor');
+  private readonly keepButton = viewChild<ElementRef<HTMLButtonElement>>('keepBtn');
+  private readonly removeButton = viewChild<ElementRef<HTMLButtonElement>>('removeBtn');
+
+  protected readonly revealLabel = revealLabel(this.platform);
 
   protected readonly film = signal<TitleDetail | null>(null);
   protected readonly directors = computed(() => this.creditsOf('director'));
@@ -82,8 +96,13 @@ export class FilmDetail {
       this.worker.generation();
       untracked(() => {
         void this.worker.call('getTitle', id).then((film) => {
-          if (this.titleId() === id) {
+          if (!this.destroyRef.destroyed && this.titleId() === id) {
+            const host = this.host.nativeElement;
+            const hadFocus = host.contains(host.ownerDocument.activeElement);
             this.film.set(film);
+            if (hadFocus) {
+              focusAfterRender(this.injector, () => (focusLost(host.ownerDocument) ? host : null));
+            }
           }
         });
       });
@@ -182,6 +201,12 @@ export class FilmDetail {
     this.saveCredits(
       film,
       film.credits.filter((each) => each !== credit),
+    );
+    focusAfterRender(
+      this.injector,
+      () =>
+        (credit.role === 'director' ? this.directorField() : this.actorField())?.nativeElement ??
+        this.host.nativeElement,
     );
   }
 
@@ -301,6 +326,16 @@ export class FilmDetail {
     if (into !== null) {
       await this.store.merge(film.id, into);
     }
+  }
+
+  protected askToRemove(): void {
+    this.deleting.set(true);
+    focusAfterRender(this.injector, () => this.keepButton()?.nativeElement);
+  }
+
+  protected keep(): void {
+    this.deleting.set(false);
+    focusAfterRender(this.injector, () => this.removeButton()?.nativeElement);
   }
 
   protected remove(film: TitleDetail): void {

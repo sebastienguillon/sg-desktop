@@ -101,6 +101,7 @@ describe('SettingsPage', () => {
     expect(text('.state')).toContain('A key is saved on this computer, encrypted by the system.');
     expect(keyField()).toBeNull();
     expect(host.textContent).not.toContain('my-key');
+    expect(document.activeElement?.textContent.trim()).toBe('Forget the key');
   });
 
   it('saves no empty key', async () => {
@@ -146,6 +147,7 @@ describe('SettingsPage', () => {
 
     expect(given).toEqual([null]);
     expect(keyField()).not.toBeNull();
+    expect(document.activeElement).toBe(keyField());
   });
 
   it('chooses the language that TMDb is asked in', async () => {

@@ -42,8 +42,7 @@ scripts and data.
   (`3e17c95f2`); product literals live in `src/shared/product.ts`, and file signatures match SG Tag's
   content fingerprint.
 - IPC handlers still answer an untrusted sender with `null` instead of an error.
-- Uses `@sg/ui` tokens, `base.css`, icons and `stylelint`, but does not use its helpers yet.
-- Inline confirmations lack `role="alertdialog"`, initial focus on Cancel and Escape handling.
+- Inline confirmations lack `role="alertdialog"` and Escape handling.
 - Uses a toolbar segmented navigation control and four modal dialogs; nine components load another
   component's stylesheet.
 - The renderer fake bridge does not record calls; 23 public writable signals live in 10 stores under

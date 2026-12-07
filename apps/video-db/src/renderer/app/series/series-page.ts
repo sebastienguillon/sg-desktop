@@ -1,14 +1,16 @@
+import type { ElementRef } from '@angular/core';
 import {
   Component,
   computed,
   DestroyRef,
   inject,
+  Injector,
   resource,
   signal,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Icon } from '@sg/ui';
+import { focusAfterRender, Icon } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { LookupReport } from '@shared/model';
 import type { SearchHelp } from '../browser/search-bar/search-bar';
@@ -84,10 +86,13 @@ export class SeriesPage {
   private readonly router = inject(Router);
   private readonly rescans = inject(RescanStore);
   private readonly lookups = inject(LookupsStore);
+  private readonly injector = inject(Injector);
 
   private readonly searchBar = viewChild.required(SearchBar);
   private readonly list = viewChild(ShowList);
   private readonly manyLookups = viewChild.required(ManyLookups);
+  private readonly lookUpButton = viewChild<ElementRef<HTMLButtonElement>>('lookUpBtn');
+  private readonly stopLookupsButton = viewChild<ElementRef<HTMLButtonElement>>('stopLookupsBtn');
   private readonly rootsRevision = signal(0);
   private readonly isMac = this.desktop.platform === 'darwin';
 
@@ -246,6 +251,13 @@ export class SeriesPage {
       return;
     }
     void this.manyLookups().open(Array.from(this.store.ids()), 'show');
+  }
+
+  protected returnFocusToLookUp(): void {
+    focusAfterRender(
+      this.injector,
+      () => this.lookUpButton()?.nativeElement ?? this.stopLookupsButton()?.nativeElement,
+    );
   }
 
   protected stopLookups(): void {

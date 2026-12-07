@@ -63,7 +63,7 @@
       </span>
       <span class="muted" [title]="file.dir">{{ file.dir }}</span>
       <span class="muted film" [title]="file.titleName ?? ''">{{ file.titleName }}</span>
-      <span class="muted numeric">{{ file.size | fileSize }}</span>
+      <span class="muted numeric">{{ file.size | kitFileSize }}</span>
       <span class="muted date">{{ file.mtimeMs | date: 'yyyy-MM-dd' }}</span>
     }
   </div>

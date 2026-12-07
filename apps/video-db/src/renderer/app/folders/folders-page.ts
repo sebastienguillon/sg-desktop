@@ -1,6 +1,16 @@
-import { DatePipe } from '@angular/common';
-import { Component, computed, DestroyRef, inject, resource, signal } from '@angular/core';
-import { Icon } from '@sg/ui';
+import { DatePipe, DOCUMENT } from '@angular/common';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  resource,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { focusAfterRender, focusLost, Icon } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { FolderKind, LibraryRoot, ScanCounts, ScanProgress } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
@@ -44,11 +54,17 @@ const SECTIONS: readonly {
   imports: [DatePipe, Icon, Nav],
   templateUrl: './folders-page.html',
   styleUrls: ['../ui/page.css', './folders-page.css'],
+  host: { tabindex: '-1' },
 })
 export class FoldersPage {
   private readonly worker = inject(WorkerClient);
   private readonly desktop = inject(DESKTOP);
   private readonly store = inject(LibraryStore);
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly keepButton = viewChild<ElementRef<HTMLButtonElement>>('keepBtn');
 
   private readonly revision = signal(0);
   protected readonly roots = resource({
@@ -86,7 +102,7 @@ export class FoldersPage {
     const unsubscribe = this.worker.on('rootsChanged', () => {
       this.revision.update((value) => value + 1);
     });
-    inject(DestroyRef).onDestroy(unsubscribe);
+    this.destroyRef.onDestroy(unsubscribe);
   }
 
   /** What is known of a folder: "500 files, 3 missing". */
@@ -143,16 +159,29 @@ export class FoldersPage {
       return;
     }
     this.removing.set(id);
+    focusAfterRender(this.injector, () => this.keepButton()?.nativeElement);
   }
 
   protected keep(): void {
+    const id = this.removing();
     this.removing.set(null);
+    if (id !== null) {
+      focusAfterRender(this.injector, () => this.document.getElementById(`remove-root-${id}`));
+    }
   }
 
   protected async remove(id: number): Promise<void> {
     this.error.set(null);
     this.removing.set(null);
+    focusAfterRender(this.injector, () =>
+      focusLost(this.document) ? this.host.nativeElement : null,
+    );
     await this.attempt('remove the folder', () => this.worker.call('removeRoot', id));
+    if (!this.destroyRef.destroyed) {
+      focusAfterRender(this.injector, () =>
+        focusLost(this.document) ? this.host.nativeElement : null,
+      );
+    }
   }
 
   /** Shows why `action` failed, when it does. */

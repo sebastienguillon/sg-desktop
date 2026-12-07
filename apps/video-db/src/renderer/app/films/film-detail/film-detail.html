@@ -373,11 +373,13 @@
 
   <footer class="foot">
     @if (deleting()) {
-      <span class="ask">
-        Take this film out of the catalog? Its files stay listed, and nothing is deleted on disk.
-      </span>
-      <button type="button" class="button danger" (click)="remove(film)">Remove the film</button>
-      <button #keepBtn type="button" class="button" (click)="keep()">Keep</button>
+      <div class="confirm" kitConfirm [returnFocusTo]="returnToRemove" (canceled)="cancelRemove()">
+        <span class="ask" kitConfirmQuestion>
+          Take this film out of the catalog? Its files stay listed, and nothing is deleted on disk.
+        </span>
+        <button type="button" class="button" kitConfirmCancel>Cancel</button>
+        <button type="button" class="button danger" (click)="remove(film)">Remove the film</button>
+      </div>
     } @else {
       <button type="button" class="button" (click)="merge(film)">Same film as another…</button>
       <button #removeBtn type="button" class="button" (click)="askToRemove()">

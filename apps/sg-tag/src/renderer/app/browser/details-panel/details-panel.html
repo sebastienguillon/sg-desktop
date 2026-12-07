@@ -250,23 +250,17 @@
           @if (trashTarget(); as target) {
             <div
               class="confirm"
-              role="alertdialog"
-              aria-label="Confirm"
-              [attr.aria-describedby]="trashQuestionId"
-              (keydown.escape)="onConfirmEscape($event)"
+              [kitConfirm]="target.id"
+              [busy]="trashing()"
+              [returnFocusTo]="trashOpener()"
+              (canceled)="cancelTrash()"
             >
-              <p [id]="trashQuestionId">
+              <p kitConfirmQuestion>
                 Move “{{ target.name }}” to {{ trashName }}? Its tags are first given to
                 {{ trashHeirs() }}.
               </p>
               <div class="actions">
-                <button
-                  #cancel
-                  type="button"
-                  class="button"
-                  [disabled]="trashing()"
-                  (click)="cancelTrash()"
-                >
+                <button type="button" class="button" kitConfirmCancel [disabled]="trashing()">
                   Cancel
                 </button>
                 <button

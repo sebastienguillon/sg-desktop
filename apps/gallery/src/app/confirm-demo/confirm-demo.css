@@ -1,0 +1,11 @@
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.outcome {
+  min-height: 1.4em;
+  margin-top: 8px;
+}

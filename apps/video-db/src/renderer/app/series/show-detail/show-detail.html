@@ -352,25 +352,25 @@
 
                 <div class="episode-foot">
                   @if (deletingEpisode() === episode.id) {
-                    <span class="ask">
-                      Take this episode out of the catalog? Its files stay listed, and nothing is
-                      deleted on disk.
-                    </span>
-                    <button
-                      type="button"
-                      class="button compact danger"
-                      (click)="removeEpisode(episode)"
+                    <div
+                      class="confirm"
+                      [kitConfirm]="episode.id"
+                      [returnFocusTo]="returnToRemoveEpisode"
+                      (canceled)="cancelRemoveEpisode()"
                     >
-                      Remove the episode
-                    </button>
-                    <button
-                      #keepEpisodeBtn
-                      type="button"
-                      class="button compact"
-                      (click)="keepEpisode()"
-                    >
-                      Keep
-                    </button>
+                      <span class="ask" kitConfirmQuestion>
+                        Take this episode out of the catalog? Its files stay listed, and nothing is
+                        deleted on disk.
+                      </span>
+                      <button type="button" class="button compact" kitConfirmCancel>Cancel</button>
+                      <button
+                        type="button"
+                        class="button compact danger"
+                        (click)="removeEpisode(episode)"
+                      >
+                        Remove the episode
+                      </button>
+                    </div>
                   } @else {
                     <button
                       #removeEpisodeBtn
@@ -498,12 +498,14 @@
 
   <footer class="foot">
     @if (deleting()) {
-      <span class="ask">
-        Take this show and its episodes out of the catalog? Their files stay listed, and nothing is
-        deleted on disk.
-      </span>
-      <button type="button" class="button danger" (click)="remove(show)">Remove the show</button>
-      <button #keepBtn type="button" class="button" (click)="keep()">Keep</button>
+      <div class="confirm" kitConfirm [returnFocusTo]="returnToRemove" (canceled)="cancelRemove()">
+        <span class="ask" kitConfirmQuestion>
+          Take this show and its episodes out of the catalog? Their files stay listed, and nothing
+          is deleted on disk.
+        </span>
+        <button type="button" class="button" kitConfirmCancel>Cancel</button>
+        <button type="button" class="button danger" (click)="remove(show)">Remove the show</button>
+      </div>
     } @else {
       <button #removeBtn type="button" class="button" (click)="askToRemove()">
         <kit-icon name="trash" /> Remove…

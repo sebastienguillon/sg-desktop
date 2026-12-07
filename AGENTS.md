@@ -91,8 +91,9 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
   handler. `[disabled]` is only for actions that do not apply.
 - Live regions exist before their content: an always-present `role="status"` element; errors in
   `role="alert"`.
-- Destructive actions confirm inline in a `role="alertdialog"` block: Cancel is focused first,
-  Escape cancels, and focus returns to the trigger. No modal dialog for a confirmation.
+- Destructive actions confirm inline with the kit's `kitConfirm` (`Confirm`, `ConfirmQuestion`,
+  `ConfirmCancel`): it sets `role="alertdialog"`, labels it by the question, focuses Cancel first,
+  cancels on Escape, and returns focus to the trigger. No modal dialog for a confirmation.
 - Focus is never left on `<body>` after an action removes the focused element. The kit's helpers
   place it: `focusAfterRender` once the view shows the change, `keepFocusIn` only if the user has
   not moved it elsewhere meanwhile, and `focusLost` tells whether it fell back to the page.

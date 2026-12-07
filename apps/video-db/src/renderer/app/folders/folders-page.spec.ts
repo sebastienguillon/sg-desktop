@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, NO_COUNTS } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { WorkerClient } from '../core/worker-client';
 import { FakeWorkerClient, fakeDesktop, settle } from '../testing/fake-worker-client';
+import { textOf } from '../testing/fixtures';
 import { FoldersPage } from './folders-page';
 
 const report = (changes: Partial<ScanReport>): ScanReport => ({
@@ -292,11 +293,21 @@ describe('FoldersPage', () => {
     worker.respond('removeRoot', () => undefined);
 
     await click('Remove this folder from the list');
-    expect(text('.confirm')).toContain(
+    const dialog = host.querySelector<HTMLElement>('[role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(textOf(document.getElementById(dialog?.getAttribute('aria-labelledby') ?? ''))).toBe(
       'Take this folder off the list? Its 500 files leave the catalog. Nothing is deleted on disk.',
     );
-    expect(document.activeElement).toBe(button('Keep'));
-    await click('Keep');
+    expect(document.activeElement).toBe(button('Cancel'));
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    button('Cancel').dispatchEvent(escape);
+    await render();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(host.querySelector('.confirm')).toBeNull();
+    expect(document.activeElement).toBe(button('Remove this folder from the list'));
+
+    await click('Remove this folder from the list');
+    await click('Cancel');
     expect(host.querySelector('.confirm')).toBeNull();
     expect(document.activeElement).toBe(button('Remove this folder from the list'));
     expect(worker.callsTo('removeRoot')).toEqual([]);

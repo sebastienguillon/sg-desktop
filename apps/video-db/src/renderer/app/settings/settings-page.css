@@ -74,6 +74,20 @@ p {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  margin: 0 0 10px;
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.confirm > span {
+  flex-basis: 100%;
+  color: var(--text-muted);
 }
 
 .forget {

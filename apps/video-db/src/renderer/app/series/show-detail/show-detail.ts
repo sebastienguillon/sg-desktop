@@ -13,7 +13,16 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { focusAfterRender, focusLost, formatFileSize, Icon, revealLabel } from '@sg/ui';
+import {
+  Confirm,
+  ConfirmCancel,
+  ConfirmQuestion,
+  focusAfterRender,
+  focusLost,
+  formatFileSize,
+  Icon,
+  revealLabel,
+} from '@sg/ui';
 import { frameUrl, posterUrl } from '@shared/desktop-api';
 import type { Episode, EpisodePatch, ShowDetail as Show, TitleFile } from '@shared/model';
 import { DESKTOP } from '../../core/desktop';
@@ -51,7 +60,17 @@ interface Season {
  */
 @Component({
   selector: 'app-show-detail',
-  imports: [DatePipe, Icon, MinutesPipe, SavedValue, ShowPicker, TitleLookup],
+  imports: [
+    Confirm,
+    ConfirmCancel,
+    ConfirmQuestion,
+    DatePipe,
+    Icon,
+    MinutesPipe,
+    SavedValue,
+    ShowPicker,
+    TitleLookup,
+  ],
   templateUrl: './show-detail.html',
   styleUrls: ['../../films/film-detail/film-detail.css', './show-detail.css'],
   host: { tabindex: '-1' },
@@ -67,11 +86,13 @@ export class ShowDetail {
   private readonly injector = inject(Injector);
   private readonly picker = viewChild.required(ShowPicker);
   private readonly lookup = viewChild.required(TitleLookup);
-  private readonly keepButton = viewChild<ElementRef<HTMLButtonElement>>('keepBtn');
   private readonly removeButton = viewChild<ElementRef<HTMLButtonElement>>('removeBtn');
-  private readonly keepEpisodeButton = viewChild<ElementRef<HTMLButtonElement>>('keepEpisodeBtn');
   private readonly removeEpisodeButton =
     viewChild<ElementRef<HTMLButtonElement>>('removeEpisodeBtn');
+  protected readonly returnToRemove = (): HTMLButtonElement | undefined =>
+    this.removeButton()?.nativeElement;
+  protected readonly returnToRemoveEpisode = (): HTMLButtonElement | undefined =>
+    this.removeEpisodeButton()?.nativeElement;
 
   /** The show to show. */
   readonly showId = input.required<number>();
@@ -425,12 +446,10 @@ export class ShowDetail {
 
   protected askToRemoveEpisode(id: number): void {
     this.deletingEpisode.set(id);
-    focusAfterRender(this.injector, () => this.keepEpisodeButton()?.nativeElement);
   }
 
-  protected keepEpisode(): void {
+  protected cancelRemoveEpisode(): void {
     this.deletingEpisode.set(null);
-    focusAfterRender(this.injector, () => this.removeEpisodeButton()?.nativeElement);
   }
 
   protected removeEpisode(episode: Episode): void {
@@ -442,12 +461,10 @@ export class ShowDetail {
 
   protected askToRemove(): void {
     this.deleting.set(true);
-    focusAfterRender(this.injector, () => this.keepButton()?.nativeElement);
   }
 
-  protected keep(): void {
+  protected cancelRemove(): void {
     this.deleting.set(false);
-    focusAfterRender(this.injector, () => this.removeButton()?.nativeElement);
   }
 
   protected remove(show: Show): void {

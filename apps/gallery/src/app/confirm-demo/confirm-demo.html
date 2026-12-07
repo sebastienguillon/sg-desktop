@@ -1,0 +1,37 @@
+<p class="caption">Cancel is focused first; Escape or Cancel closes it and returns focus</p>
+<div class="row">
+  @if (confirming()) {
+    <div class="confirm" kitConfirm [returnFocusTo]="returnToRemove" (canceled)="cancel()">
+      <span kitConfirmQuestion>Remove this folder from the list? Nothing is deleted on disk.</span>
+      <button type="button" class="button" kitConfirmCancel>Cancel</button>
+      <button type="button" class="button danger" (click)="confirm()">Remove</button>
+    </div>
+  } @else {
+    <button #removeTrigger type="button" class="button" (click)="ask()">
+      <kit-icon name="trash" /> Remove…
+    </button>
+  }
+</div>
+
+<p class="caption">While busy, Escape is absorbed without dismissing</p>
+<div class="row">
+  @if (confirmingBusy()) {
+    <div
+      class="confirm"
+      kitConfirm
+      [busy]="busy()"
+      [returnFocusTo]="returnToBusy"
+      (canceled)="cancelBusy()"
+    >
+      <span kitConfirmQuestion>Move “sample.mp4” to Trash?</span>
+      <button type="button" class="button" kitConfirmCancel [disabled]="busy()">Cancel</button>
+      <button type="button" class="button danger" [disabled]="busy()" (click)="startBusy()">
+        {{ busy() ? 'Moving…' : 'Move to Trash' }}
+      </button>
+    </div>
+  } @else {
+    <button #busyTrigger type="button" class="button" (click)="askBusy()">Move to Trash</button>
+  }
+</div>
+
+<p class="hint outcome" role="status">{{ outcome() }}</p>

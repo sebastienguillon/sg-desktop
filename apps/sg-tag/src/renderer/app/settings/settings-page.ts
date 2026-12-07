@@ -12,9 +12,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import type { ElementRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { focusAfterRender, focusLost, Icon } from '@sg/ui';
+import { Confirm, ConfirmCancel, ConfirmQuestion, focusLost, Icon } from '@sg/ui';
 import type { LibraryRoot, TagExportResult } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { WorkerClient } from '../core/worker-client';
@@ -26,7 +25,18 @@ import { TagTransferStore } from './tag-transfer/tag-transfer-store';
 
 @Component({
   selector: 'app-settings-page',
-  imports: [Icon, RouterLink, DecimalPipe, CatalogSettings, FfmpegUpdate, MediaTool, TagTransfer],
+  imports: [
+    Confirm,
+    ConfirmCancel,
+    ConfirmQuestion,
+    Icon,
+    RouterLink,
+    DecimalPipe,
+    CatalogSettings,
+    FfmpegUpdate,
+    MediaTool,
+    TagTransfer,
+  ],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.css',
 })
@@ -38,7 +48,12 @@ export class SettingsPage {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly transfer = inject(TagTransferStore);
   private readonly revision = signal(0);
-  private readonly cancelRemoveButton = viewChild<ElementRef<HTMLButtonElement>>('cancelButton');
+  private readonly removeConfirm = viewChild(Confirm);
+  private lastConfirmedId: number | null = null;
+  protected readonly returnToRemove = (): HTMLElement | null =>
+    this.lastConfirmedId === null
+      ? null
+      : this.document.getElementById(this.removeButtonId(this.lastConfirmedId));
 
   protected readonly roots = resource({
     params: () => ({ connection: this.worker.generation(), revision: this.revision() }),
@@ -94,21 +109,13 @@ export class SettingsPage {
   }
 
   protected confirmRemove(root: LibraryRoot): void {
+    this.lastConfirmedId = root.id;
     this.confirming.set(root.id);
-    // Cancel is the safe default for a destructive action.
-    focusAfterRender(this.injector, () => this.cancelRemoveButton()?.nativeElement);
   }
 
-  /** Cancel or Escape: nothing is removed, and the focus goes back to the remove button. */
-  protected cancelRemove(root: LibraryRoot): void {
+  /** Cancel or Escape: nothing is removed. */
+  protected cancelRemove(): void {
     this.confirming.set(null);
-    focusAfterRender(this.injector, () => this.document.getElementById(this.removeButtonId(root)));
-  }
-
-  protected onConfirmEscape(event: Event, root: LibraryRoot): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.cancelRemove(root);
   }
 
   protected async exportBeforeRemoving(root: LibraryRoot): Promise<void> {
@@ -124,7 +131,7 @@ export class SettingsPage {
       afterNextRender(
         () => {
           if (focusLost(this.document)) {
-            this.cancelRemoveButton()?.nativeElement.focus();
+            this.removeConfirm()?.focus();
           }
         },
         { injector: this.injector },
@@ -144,8 +151,8 @@ export class SettingsPage {
     await this.run(() => this.transfer.removeFolder(root.id));
   }
 
-  protected removeButtonId(root: LibraryRoot): string {
-    return `remove-root-${root.id}`;
+  protected removeButtonId(id: number): string {
+    return `remove-root-${id}`;
   }
 
   private async run(action: () => Promise<unknown>): Promise<void> {

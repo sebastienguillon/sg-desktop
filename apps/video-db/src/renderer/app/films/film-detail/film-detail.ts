@@ -13,7 +13,16 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { focusAfterRender, focusLost, formatFileSize, Icon, revealLabel } from '@sg/ui';
+import {
+  Confirm,
+  ConfirmCancel,
+  ConfirmQuestion,
+  focusAfterRender,
+  focusLost,
+  formatFileSize,
+  Icon,
+  revealLabel,
+} from '@sg/ui';
 import { frameUrl, posterUrl } from '@shared/desktop-api';
 import type { Credit, TitleDetail, TitleFile } from '@shared/model';
 import { MAX_CAST } from '@shared/model';
@@ -40,7 +49,16 @@ type Field = HTMLInputElement | HTMLTextAreaElement;
  */
 @Component({
   selector: 'app-film-detail',
-  imports: [DatePipe, Icon, TitleLookup, FilmPicker, SavedValue],
+  imports: [
+    Confirm,
+    ConfirmCancel,
+    ConfirmQuestion,
+    DatePipe,
+    Icon,
+    TitleLookup,
+    FilmPicker,
+    SavedValue,
+  ],
   templateUrl: './film-detail.html',
   styleUrl: './film-detail.css',
   host: { tabindex: '-1' },
@@ -62,8 +80,9 @@ export class FilmDetail {
   private readonly lookup = viewChild.required(TitleLookup);
   private readonly directorField = viewChild<ElementRef<HTMLInputElement>>('director');
   private readonly actorField = viewChild<ElementRef<HTMLInputElement>>('actor');
-  private readonly keepButton = viewChild<ElementRef<HTMLButtonElement>>('keepBtn');
   private readonly removeButton = viewChild<ElementRef<HTMLButtonElement>>('removeBtn');
+  protected readonly returnToRemove = (): HTMLButtonElement | undefined =>
+    this.removeButton()?.nativeElement;
 
   protected readonly revealLabel = revealLabel(this.platform);
 
@@ -330,12 +349,10 @@ export class FilmDetail {
 
   protected askToRemove(): void {
     this.deleting.set(true);
-    focusAfterRender(this.injector, () => this.keepButton()?.nativeElement);
   }
 
-  protected keep(): void {
+  protected cancelRemove(): void {
     this.deleting.set(false);
-    focusAfterRender(this.injector, () => this.removeButton()?.nativeElement);
   }
 
   protected remove(film: TitleDetail): void {

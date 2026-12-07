@@ -457,8 +457,10 @@ describe('FilmDetail', () => {
     await mount();
 
     await click('Remove…');
-    expect(host.querySelector('.ask')?.textContent).toContain('Its files stay listed');
-    await click('Keep');
+    expect(host.querySelector('[role="alertdialog"] .ask')?.textContent).toContain(
+      'Its files stay listed',
+    );
+    await click('Cancel');
     expect(worker.callsTo('deleteTitle')).toEqual([]);
 
     await click('Remove…');
@@ -561,9 +563,20 @@ describe('FilmDetail', () => {
     expect(document.activeElement).toBe(field('Add a director'));
 
     await click('Remove…');
-    expect(document.activeElement).toBe(button('Keep'));
+    const dialog = host.querySelector<HTMLElement>('[role="alertdialog"]');
+    expect(
+      textOf(document.getElementById(dialog?.getAttribute('aria-labelledby') ?? '')),
+    ).toContain('Take this film out of the catalog?');
+    expect(document.activeElement).toBe(button('Cancel'));
 
-    await click('Keep');
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    button('Cancel').dispatchEvent(escape);
+    await render();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(button('Remove…'));
+
+    await click('Remove…');
+    await click('Cancel');
     expect(document.activeElement).toBe(button('Remove…'));
   });
 });

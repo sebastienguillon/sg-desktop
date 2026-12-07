@@ -478,9 +478,8 @@ describe('TagEditor', () => {
     remove?.focus();
     await click(remove);
     const dialog = confirmation();
-    expect(dialog?.getAttribute('aria-label')).toBe('Confirm');
     expect(
-      document.getElementById(dialog?.getAttribute('aria-describedby') ?? '')?.textContent,
+      document.getElementById(dialog?.getAttribute('aria-labelledby') ?? '')?.textContent,
     ).toBe(
       'Delete the tag “Paris”? 14 files lose it; 2 of them are missing from disk and will be forgotten. Its alias Paname goes too. Its child tag Montmartre moves up to Île-de-France, so that Île-de-France still finds its files. This cannot be undone.',
     );

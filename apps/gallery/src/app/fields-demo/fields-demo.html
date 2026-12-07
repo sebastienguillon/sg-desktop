@@ -35,11 +35,70 @@
   <input type="text" class="input large wide" aria-label="Link" placeholder="Paste a link" />
   <button type="button" class="button primary large">Download</button>
 </div>
-<p class="caption">Input: code, compact, and something dragged over it</p>
+<p class="caption">Code, compact, and something dragged over a field</p>
 <div class="row">
   <input type="text" class="input mono" aria-label="File name" value="%(title)s.%(ext)s" />
   <input type="text" class="input compact" aria-label="Suffix" placeholder="Suffix" />
+  <select class="select compact" aria-label="Kind">
+    <option>Copy</option>
+    <option>Extra</option>
+  </select>
   <input type="text" class="input drop-target" aria-label="Link" placeholder="Drop the link" />
+</div>
+<p class="caption">Multi-line: plain, invalid and disabled</p>
+<div class="row">
+  <label class="sample">
+    Note
+    <textarea class="input" rows="3" placeholder="Write a note" [value]="note"></textarea>
+  </label>
+  <label class="sample">
+    Description
+    <textarea class="input" rows="2" aria-invalid="true">Text longer than the limit.</textarea>
+    <span class="hint error-text">Cannot exceed 200 characters.</span>
+  </label>
+  <label class="sample">
+    Summary
+    <textarea class="input" rows="2" disabled>Locked while the scan runs.</textarea>
+  </label>
+</div>
+<p class="caption">
+  Quiet: plain text at rest, boxed on hover, on focus, when empty or when invalid
+</p>
+<div class="row">
+  <label class="sample">
+    Title
+    <input type="text" class="input quiet" value="Harbor Light" placeholder="Title" />
+  </label>
+  <label class="sample">
+    Year
+    <input type="text" class="input quiet" placeholder="Year" />
+  </label>
+  <label class="sample">
+    Version
+    <input type="text" class="input quiet compact" value="Director cut" placeholder="Version" />
+  </label>
+  <label class="sample">
+    Release year
+    <input type="text" class="input quiet" value="1800" aria-invalid="true" />
+    <span class="hint error-text">Cannot use a year before 1888.</span>
+  </label>
+  <label class="sample">
+    Archived
+    <input type="text" class="input quiet" value="Read-only entry" disabled />
+  </label>
+  <label class="sample">
+    Notes
+    <textarea
+      class="input quiet"
+      rows="3"
+      placeholder="Anything worth remembering"
+      [value]="note"
+    ></textarea>
+  </label>
+  <label class="sample">
+    Other names
+    <textarea class="input quiet" rows="2" placeholder="One per line"></textarea>
+  </label>
 </div>
 <p class="caption">Input group: an icon, icon buttons at its end; large; invalid</p>
 <div class="row">

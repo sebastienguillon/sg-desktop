@@ -312,6 +312,10 @@ rings, never by movement or ornament.
   with 8px corners, as is the action beside it.
 - **Code:** a field for code typed as it is, such as a file name template, takes the 12px
   monospace. **Compact:** 24px high, in a dense list.
+- **Quiet:** an in-place field is plain text at rest and shows its box on hover, on focus, when
+  empty or when invalid.
+- **Multi-line:** a text area grows to its rows with 6px vertical and 8px side padding, and resizes
+  vertically.
 - **Drop target:** while something is dragged over a field, its edge is a dashed accent line, on
   the pink wash with the focus halo.
 - **Input group:** an icon or icon buttons inside the field's box, in muted ink. It shows the ring

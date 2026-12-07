@@ -12,4 +12,5 @@ export class FieldsDemo {
   /** Unique ids for each copy: the gallery shows every demo twice, once per scheme. */
   private static count = 0;
   protected readonly id = `fields-${++FieldsDemo.count}`;
+  protected readonly note = 'Restored print from the 2024 retrospective.\nTwo audio tracks.';
 }

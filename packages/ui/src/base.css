@@ -240,6 +240,14 @@ fieldset {
   user-select: text;
 }
 
+textarea.input {
+  height: auto;
+  min-height: 28px;
+  padding: 6px 8px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
 .input::placeholder,
 .input-group input::placeholder {
   color: var(--text-muted);
@@ -255,8 +263,23 @@ fieldset {
   font-size: 12px;
 }
 
-.input.compact {
+.input.compact,
+.select.compact {
   height: 24px;
+}
+
+/*
+ * An in-place field: plain text at rest, showing its box on hover, on focus, when invalid, or when
+ * empty (a quiet field that may be empty carries a placeholder).
+ */
+.input.quiet {
+  border-color: transparent;
+  background: transparent;
+}
+
+.input.quiet:where(:hover:not(:disabled), :focus, :placeholder-shown, [aria-invalid='true']) {
+  border-color: var(--border-strong);
+  background: var(--field-bg);
 }
 
 /* A text field with an icon or icon buttons inside it. Its icons are muted, its text is not. */
@@ -323,6 +346,10 @@ fieldset {
 .input-group:has(input:disabled),
 .choice:has(input:disabled) {
   opacity: 0.5;
+}
+
+textarea.input:disabled {
+  resize: none;
 }
 
 /* A field something is dragged over, which a drop would fill. */

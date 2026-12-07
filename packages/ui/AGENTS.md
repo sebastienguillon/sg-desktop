@@ -40,21 +40,21 @@ this file adds what is specific to the kit. `README.md` explains how an app uses
 
 ## Adding a piece
 
-1. Only what both apps use today moves here. Start from the better of the two copies, and keep what
-   the other one does that it lacks.
+1. A piece moves to a package when at least two apps hold it today. Start from the best copy, and
+   keep what the others do that it lacks.
 2. Write the piece and its spec here, and export it from `src/index.ts`.
 3. Show it in the gallery: a demo component in `apps/gallery/src/app/` with every variant and state,
    listed with the piece's exports in `pieces.ts`. The gallery's spec fails until each export is
    listed.
 4. A package the source imports is added to this `package.json` as a devDependency with `catalog:`.
    Without it, the build fails with `Could not resolve "<package>"`.
-5. Wire SG Tag first, then Video Tool, each once:
+5. Wire every app that holds a copy, one at a time: SG Tag, then Video Tool, then VideoDB:
    - `"@sg/ui": "workspace:*"` in `devDependencies`. Never `dependencies`: those are left out of the
      bundles and packed into the app.
    - `"@sg/ui": ["../../packages/ui/src/index.ts"]` in `paths` in `tsconfig.base.json`, beside
      `@shared/*`. Without it, `ng test` fails with `Component '…' is not resolved`.
    - A global sheet goes in `angular.json`'s build `styles`, before the app's own sheet.
-6. Delete the apps' own copies in the same pull request, and run each app's check command.
+6. Delete every app's own copy in the same pull request, and run each app's check command.
 
 ## Commands
 

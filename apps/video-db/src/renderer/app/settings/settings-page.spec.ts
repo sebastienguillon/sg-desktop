@@ -139,13 +139,38 @@ describe('SettingsPage', () => {
     expect(text('.state')).toContain('it is not saved');
   });
 
-  it('forgets the key when asked', async () => {
+  it('forgets the key only once confirmed', async () => {
     kept = 'saved';
     await mount();
 
     await click('Forget the key');
+    const dialog = host.querySelector<HTMLElement>('[role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(textOf(document.getElementById(dialog?.getAttribute('aria-labelledby') ?? ''))).toBe(
+      'Forget the key? You will need to enter one again to look films and shows up.',
+    );
+    expect(document.activeElement?.textContent.trim()).toBe('Cancel');
+    expect(given).toEqual([]);
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.activeElement?.dispatchEvent(escape);
+    await render();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.activeElement?.textContent.trim()).toBe('Forget the key');
+    expect(given).toEqual([]);
+
+    await click('Forget the key');
+    await click('Cancel');
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.activeElement?.textContent.trim()).toBe('Forget the key');
+    expect(given).toEqual([]);
+
+    await click('Forget the key');
+    await click('Forget the key');
 
     expect(given).toEqual([null]);
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
     expect(keyField()).not.toBeNull();
     expect(document.activeElement).toBe(keyField());
   });

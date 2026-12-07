@@ -8,9 +8,8 @@ import {
   Injector,
   resource,
   signal,
-  viewChild,
 } from '@angular/core';
-import { focusAfterRender, focusLost, Icon } from '@sg/ui';
+import { Confirm, ConfirmCancel, ConfirmQuestion, focusAfterRender, focusLost, Icon } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { FolderKind, LibraryRoot, ScanCounts, ScanProgress } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
@@ -51,7 +50,7 @@ const SECTIONS: readonly {
  */
 @Component({
   selector: 'app-folders-page',
-  imports: [DatePipe, Icon, Nav],
+  imports: [Confirm, ConfirmCancel, ConfirmQuestion, DatePipe, Icon, Nav],
   templateUrl: './folders-page.html',
   styleUrls: ['../ui/page.css', './folders-page.css'],
   host: { tabindex: '-1' },
@@ -64,7 +63,11 @@ export class FoldersPage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  private readonly keepButton = viewChild<ElementRef<HTMLButtonElement>>('keepBtn');
+  private lastRemovedId: number | null = null;
+  protected readonly returnToRemove = (): HTMLElement | null =>
+    this.lastRemovedId === null
+      ? null
+      : this.document.getElementById(`remove-root-${this.lastRemovedId}`);
 
   private readonly revision = signal(0);
   protected readonly roots = resource({
@@ -158,16 +161,12 @@ export class FoldersPage {
     if (this.scanning() !== null) {
       return;
     }
+    this.lastRemovedId = id;
     this.removing.set(id);
-    focusAfterRender(this.injector, () => this.keepButton()?.nativeElement);
   }
 
-  protected keep(): void {
-    const id = this.removing();
+  protected cancelRemove(): void {
     this.removing.set(null);
-    if (id !== null) {
-      focusAfterRender(this.injector, () => this.document.getElementById(`remove-root-${id}`));
-    }
   }
 
   protected async remove(id: number): Promise<void> {

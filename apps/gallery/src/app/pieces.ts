@@ -2,6 +2,7 @@ import type { Type } from '@angular/core';
 import { InjectionToken } from '@angular/core';
 import { ButtonsDemo } from './buttons-demo/buttons-demo';
 import { ColorsDemo } from './colors-demo/colors-demo';
+import { ConfirmDemo } from './confirm-demo/confirm-demo';
 import { DesktopDemo } from './desktop-demo/desktop-demo';
 import { FieldsDemo } from './fields-demo/fields-demo';
 import { FileSizeDemo } from './file-size-demo/file-size-demo';
@@ -39,6 +40,12 @@ export const PIECES: readonly Piece[] = [
   { name: 'Icons', exports: ['Icon', 'IconSprite', 'ICON_NAMES'], demo: IconsDemo },
   // packages/ui/src/splitter
   { name: 'Splitter', exports: ['Splitter'], demo: SplitterDemo },
+  // packages/ui/src/confirm
+  {
+    name: 'Confirmation',
+    exports: ['Confirm', 'ConfirmCancel', 'ConfirmQuestion'],
+    demo: ConfirmDemo,
+  },
   // packages/ui/src/focus
   { name: 'Focus', exports: ['focusAfterRender', 'focusLost', 'keepFocusIn'], demo: FocusDemo },
   // packages/ui/src/file-size

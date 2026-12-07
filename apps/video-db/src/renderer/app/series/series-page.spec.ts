@@ -523,13 +523,29 @@ describe('SeriesPage', () => {
     line('S01E02').querySelector<HTMLButtonElement>('.summary')?.click();
     await render();
     await click('Remove the episode…', 'app-show-detail');
-    expect(text('app-show-detail .episode-foot .ask')).toBe(
+    const episodeConfirm = host.querySelector<HTMLElement>(
+      'app-show-detail .episode-foot [role="alertdialog"]',
+    );
+    expect(
+      textOf(document.getElementById(episodeConfirm?.getAttribute('aria-labelledby') ?? '')),
+    ).toBe(
       'Take this episode out of the catalog? Its files stay listed, and nothing is deleted on disk.',
     );
+    expect(document.activeElement?.textContent.trim()).toBe('Cancel');
     await click('Remove the episode', 'app-show-detail');
 
     await click('Remove…', 'app-show-detail .foot');
-    await click('Keep', 'app-show-detail .foot');
+    const showConfirm = host.querySelector<HTMLElement>(
+      'app-show-detail .foot [role="alertdialog"]',
+    );
+    expect(
+      textOf(document.getElementById(showConfirm?.getAttribute('aria-labelledby') ?? '')),
+    ).toBe(
+      'Take this show and its episodes out of the catalog? Their files stay listed, and nothing is deleted on disk.',
+    );
+    expect(document.activeElement?.textContent.trim()).toBe('Cancel');
+    await click('Cancel', 'app-show-detail .foot');
+    expect(document.activeElement?.textContent.trim()).toBe('Remove…');
     await click('Remove…', 'app-show-detail .foot');
     await click('Remove the show', 'app-show-detail .foot');
 

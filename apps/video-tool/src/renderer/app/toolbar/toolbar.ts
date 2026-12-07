@@ -1,13 +1,13 @@
 import type { ElementRef } from '@angular/core';
 import { Component, computed, inject, Injector, signal, viewChild } from '@angular/core';
-import { focusAfterRender, Icon } from '@sg/ui';
+import { Confirm, ConfirmCancel, ConfirmQuestion, focusAfterRender, Icon } from '@sg/ui';
 import { DESKTOP } from '../core/desktop';
 import { ItemsStore } from '../core/items-store';
 
 /** The toolbar of the treatments: their name, and the actions on the whole video list. */
 @Component({
   selector: 'app-toolbar',
-  imports: [Icon],
+  imports: [Confirm, ConfirmCancel, ConfirmQuestion, Icon],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.css',
 })
@@ -17,7 +17,8 @@ export class Toolbar {
   private readonly platform = inject(DESKTOP).platform;
   private readonly addButton = viewChild.required<ElementRef<HTMLButtonElement>>('addButton');
   private readonly clearAllButton = viewChild<ElementRef<HTMLButtonElement>>('clearAllButton');
-  private readonly cancelButton = viewChild<ElementRef<HTMLButtonElement>>('cancelButton');
+  protected readonly returnToClearAll = (): HTMLButtonElement | undefined =>
+    this.clearAllButton()?.nativeElement;
 
   protected readonly shortcut = this.platform === 'darwin' ? '⌘O' : 'Ctrl+O';
   protected readonly empty = computed(() => this.items.items().length === 0);
@@ -43,15 +44,11 @@ export class Toolbar {
       return;
     }
     this.confirmingClear.set(true);
-    // Cancel is the safe default for a destructive action.
-    focusAfterRender(this.injector, () => this.cancelButton()?.nativeElement);
   }
 
-  /** Cancel or Escape: nothing is cleared, and the focus goes back to Clear all. */
-  protected cancelClear(event?: Event): void {
-    event?.preventDefault();
+  /** Cancel or Escape: nothing is cleared. */
+  protected cancelClear(): void {
     this.confirmingClear.set(false);
-    focusAfterRender(this.injector, () => this.clearAllButton()?.nativeElement);
   }
 
   protected clearAll(): void {

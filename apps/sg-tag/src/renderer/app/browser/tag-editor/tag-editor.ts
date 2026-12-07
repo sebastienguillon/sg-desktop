@@ -17,7 +17,15 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { focusAfterRender, Icon, ipcErrorMessage, keepFocusIn } from '@sg/ui';
+import {
+  Confirm,
+  ConfirmCancel,
+  ConfirmQuestion,
+  focusAfterRender,
+  Icon,
+  ipcErrorMessage,
+  keepFocusIn,
+} from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { TagDetails, TagEditError, TagEditResult, TagRef } from '@shared/model';
 import { describeTagNameProblem, normalizeTagName, tagKey, tagTerm } from '@shared/tag-names';
@@ -72,7 +80,7 @@ type Confirmation =
  */
 @Component({
   selector: 'app-tag-editor',
-  imports: [Icon, TagInput],
+  imports: [Confirm, ConfirmCancel, ConfirmQuestion, Icon, TagInput],
   templateUrl: './tag-editor.html',
   styleUrl: './tag-editor.css',
   host: { '(keydown.escape)': 'onEscape($event)' },
@@ -114,12 +122,11 @@ export class TagEditor {
   private readonly aliasField = viewChild<ElementRef<HTMLInputElement>>('aliasField');
   private readonly mergePicker = viewChild<TagInput>('mergePicker');
   private readonly mergeArea = viewChild<ElementRef<HTMLElement>>('mergeArea');
-  private readonly cancelButton = viewChild<ElementRef<HTMLButtonElement>>('cancelButton');
+  private readonly confirmDialog = viewChild(Confirm);
   private readonly goneCloseButton = viewChild<ElementRef<HTMLButtonElement>>('goneClose');
 
   private readonly id = nextId++;
   protected readonly titleId = `tag-editor-title-${this.id}`;
-  protected readonly questionId = `tag-editor-question-${this.id}`;
   protected readonly nameRefusalId = `tag-editor-name-refusal-${this.id}`;
   protected readonly aliasRefusalId = `tag-editor-alias-refusal-${this.id}`;
   /** Bumped to read the tag again: after a change, or a refusal saying it is gone. */
@@ -241,7 +248,7 @@ export class TagEditor {
   /** The change confirmed is on its way: the confirmation waits for its answer. */
   protected readonly confirming = signal(false);
   /** The button that asked for the confirmation, or for the merge field: the focus goes back to it. */
-  private confirmOpener: HTMLElement | null = null;
+  protected readonly confirmOpener = signal<HTMLElement | null>(null);
   private mergeOpener: HTMLElement | null = null;
 
   private readonly mergePair = computed(() => {
@@ -469,26 +476,13 @@ export class TagEditor {
   private ask(confirmation: Confirmation, opener: HTMLElement | null): void {
     // One question at a time: the merge field goes, as when its tag is chosen.
     this.pickingMerge.set(false);
+    this.confirmOpener.set(opener);
     this.confirmation.set(confirmation);
-    this.confirmOpener = opener;
-    // Cancel is the safe default for a change that cannot be undone.
-    focusAfterRender(this.injector, () => this.cancelButton()?.nativeElement);
   }
 
-  /** Cancel or Escape: nothing changes, and the focus goes back where it was. */
+  /** Cancel or Escape: nothing changes. */
   protected cancel(): void {
-    // Once under way, the change happens anyway: closing would say otherwise.
-    if (this.confirming()) {
-      return;
-    }
     this.confirmation.set(null);
-    this.confirmOpener?.focus();
-  }
-
-  protected onConfirmEscape(event: Event): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.cancel();
   }
 
   protected async deleteTag(): Promise<void> {
@@ -557,7 +551,7 @@ export class TagEditor {
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
-        keepFocusIn(host, this.cancelButton()?.nativeElement ?? host);
+        keepFocusIn(host, this.confirmDialog() ?? host);
       },
       { injector: this.injector },
     );

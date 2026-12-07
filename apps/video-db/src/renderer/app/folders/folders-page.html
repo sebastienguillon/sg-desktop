@@ -59,15 +59,20 @@
                 }
 
                 @if (removing() === root.id) {
-                  <div class="below confirm">
-                    <span>
+                  <div
+                    class="below confirm"
+                    [kitConfirm]="root.id"
+                    [returnFocusTo]="returnToRemove"
+                    (canceled)="cancelRemove()"
+                  >
+                    <span kitConfirmQuestion>
                       Take this folder off the list? Its {{ files(root.fileCount) }} leave the
                       catalog. Nothing is deleted on disk.
                     </span>
+                    <button type="button" class="button" kitConfirmCancel>Cancel</button>
                     <button type="button" class="button danger" (click)="remove(root.id)">
                       Remove
                     </button>
-                    <button #keepBtn type="button" class="button" (click)="keep()">Keep</button>
                   </div>
                 }
 

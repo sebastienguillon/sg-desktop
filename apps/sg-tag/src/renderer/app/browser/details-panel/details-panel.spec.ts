@@ -522,10 +522,10 @@ describe('DetailsPanel', () => {
     expect(host.querySelector('.confirm')).toBeNull();
   });
 
-  it('describes the confirmation with its question', async () => {
+  it('labels the confirmation with its question', async () => {
     trashButton(copy.path)?.click();
     await render();
-    const id = host.querySelector('[role="alertdialog"]')?.getAttribute('aria-describedby');
+    const id = host.querySelector('[role="alertdialog"]')?.getAttribute('aria-labelledby');
     expect(document.getElementById(id ?? '')?.textContent).toContain(
       'Move “beach copy.jpg” to Trash?',
     );

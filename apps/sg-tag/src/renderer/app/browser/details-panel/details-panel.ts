@@ -13,8 +13,10 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  Confirm,
+  ConfirmCancel,
+  ConfirmQuestion,
   FileSizePipe,
-  focusAfterRender,
   Icon,
   ipcErrorMessage,
   keepFocusIn,
@@ -41,8 +43,6 @@ const TRASH_NAMES: Readonly<Record<string, string>> = {
   win32: 'Recycle Bin',
 };
 
-let nextId = 0;
-
 /** A piece of the "Also found under" line: words, or a tag to search. */
 interface FoundUnderPart {
   readonly text: string;
@@ -61,6 +61,9 @@ function countStaying(group: readonly FileCopy[], id: number): number {
 @Component({
   selector: 'app-details-panel',
   imports: [
+    Confirm,
+    ConfirmCancel,
+    ConfirmQuestion,
     Icon,
     TagInput,
     TagEditor,
@@ -86,9 +89,9 @@ export class DetailsPanel {
   private readonly tagInput = viewChild(TagInput);
   protected readonly preview = viewChild(VideoPreview);
   private readonly editor = viewChild(TagEditor);
-  private readonly cancelTrashButton = viewChild<ElementRef<HTMLButtonElement>>('cancel');
+  private readonly trashConfirm = viewChild(Confirm);
   /** The button that asked to move a file to the Trash: Cancel gives it the focus back. */
-  private trashOpener: HTMLElement | null = null;
+  protected readonly trashOpener = signal<HTMLElement | null>(null);
   /** The edit button that opened the tag editor, or `null` for the tag input. */
   private editorOpener: HTMLElement | null = null;
   /** Bumped when tags or files change, to reload what is displayed. */
@@ -97,8 +100,6 @@ export class DetailsPanel {
 
   protected readonly revealLabel = revealLabel(this.platform);
   protected readonly trashName = TRASH_NAMES[this.platform] ?? 'Trash';
-  /** Ties the trash confirmation to its question. */
-  protected readonly trashQuestionId = `trash-question-${nextId++}`;
   protected readonly selectedIds = computed(() => [...this.store.selection()]);
   protected readonly count = computed(() => this.selectedIds().length);
   private readonly singleId = computed(() =>
@@ -511,26 +512,13 @@ export class DetailsPanel {
 
   protected confirmTrash(id: number, opener: HTMLElement): void {
     this.trashError.set(null);
+    this.trashOpener.set(opener);
     this.confirmingTrash.set(id);
-    this.trashOpener = opener;
-    // Cancel is the safe default for a destructive action.
-    focusAfterRender(this.injector, () => this.cancelTrashButton()?.nativeElement);
   }
 
-  /** Cancel or Escape: nothing moves, and the focus goes back where it was. */
+  /** Cancel or Escape: nothing moves. */
   protected cancelTrash(): void {
-    // Once under way, the move happens anyway: closing would say otherwise.
-    if (this.trashing()) {
-      return;
-    }
     this.confirmingTrash.set(null);
-    this.trashOpener?.focus();
-  }
-
-  protected onConfirmEscape(event: Event): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.cancelTrash();
   }
 
   protected async trash(id: number): Promise<void> {
@@ -558,7 +546,7 @@ export class DetailsPanel {
         afterNextRender(
           () => {
             const host = this.host.nativeElement;
-            keepFocusIn(host, this.cancelTrashButton()?.nativeElement ?? host);
+            keepFocusIn(host, this.trashConfirm() ?? host);
           },
           { injector: this.injector },
         );

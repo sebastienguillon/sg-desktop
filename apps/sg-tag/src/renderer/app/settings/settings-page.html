@@ -33,12 +33,11 @@
           @if (confirming() === root.id) {
             <div
               class="confirm"
-              role="alertdialog"
-              aria-label="Confirm"
-              aria-describedby="remove-question"
-              (keydown.escape)="onConfirmEscape($event, root)"
+              [kitConfirm]="root.id"
+              [returnFocusTo]="returnToRemove"
+              (canceled)="cancelRemove()"
             >
-              <span id="remove-question">
+              <span kitConfirmQuestion>
                 <!-- Remove waits while an export runs: say so first, also once the tags were exported. -->
                 @if (transfer.exportRunning()) {
                   Exporting tags… Remove the folder once it is done.
@@ -91,9 +90,7 @@
                   Export tags…
                 </button>
               }
-              <button #cancelButton type="button" class="button" (click)="cancelRemove(root)">
-                Cancel
-              </button>
+              <button type="button" class="button" kitConfirmCancel>Cancel</button>
               <button
                 type="button"
                 class="button danger"
@@ -109,7 +106,7 @@
               type="button"
               class="icon-button"
               title="Remove from library"
-              [id]="removeButtonId(root)"
+              [id]="removeButtonId(root.id)"
               [attr.aria-label]="`Remove ${root.path}`"
               (click)="confirmRemove(root)"
             >

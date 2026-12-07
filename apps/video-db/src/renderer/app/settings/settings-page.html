@@ -24,22 +24,28 @@
 
     @switch (status()?.kept) {
       @case ('saved') {
-        <p class="state">
+        <div class="state">
           <kit-icon class="ok" name="check" />
-          A key is saved on this computer, encrypted by the system.
-          <button #forgetBtn type="button" class="button forget" (click)="forget()">
-            Forget the key
-          </button>
-        </p>
+          <span>A key is saved on this computer, encrypted by the system.</span>
+          @if (!forgetting()) {
+            <button #forgetBtn type="button" class="button forget" (click)="askToForget()">
+              Forget the key
+            </button>
+          }
+        </div>
       }
       @case ('session') {
-        <p class="state">
+        <div class="state">
           <kit-icon class="warning-text" name="alert" />
-          A key is known until the app closes. This system cannot encrypt it, so it is not saved.
-          <button #forgetBtn type="button" class="button forget" (click)="forget()">
-            Forget the key
-          </button>
-        </p>
+          <span>
+            A key is known until the app closes. This system cannot encrypt it, so it is not saved.
+          </span>
+          @if (!forgetting()) {
+            <button #forgetBtn type="button" class="button forget" (click)="askToForget()">
+              Forget the key
+            </button>
+          }
+        </div>
       }
       @case ('none') {
         <div class="key">
@@ -63,6 +69,25 @@
           </button>
         </div>
       }
+    }
+    @if (forgetting()) {
+      <div
+        class="confirm"
+        kitConfirm
+        [busy]="clearing()"
+        [returnFocusTo]="returnToForget"
+        (canceled)="cancelForget()"
+      >
+        <span kitConfirmQuestion>
+          Forget the key? You will need to enter one again to look films and shows up.
+        </span>
+        <button type="button" class="button" kitConfirmCancel [disabled]="clearing()">
+          Cancel
+        </button>
+        <button type="button" class="button danger" [disabled]="clearing()" (click)="forget()">
+          Forget the key
+        </button>
+      </div>
     }
     <div role="alert">
       @if (error(); as message) {

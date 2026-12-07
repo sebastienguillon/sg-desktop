@@ -340,6 +340,9 @@ rings, never by movement or ornament.
 
 - **Rail (Video Tool):** 64 × 54px entries with an icon over a caption. Hover tints the entry with
   7% ink; the current entry takes the pink wash and a pink icon, while its label stays ink.
+- **Toolbar segmented control (VideoDB):** for a routed app with up to six views, a flat well-gray
+  track (`--tile-bg`, 8px corners) at the start of the toolbar with 28px segments. The current view
+  takes the panel surface (`--surface`) and full ink, flat with no shadow at rest.
 
 ### Splitter
 

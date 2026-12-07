@@ -1,7 +1,7 @@
 @if (person(); as person) {
   <header class="head">
     <input
-      class="title"
+      class="input quiet large title"
       aria-label="Name"
       spellcheck="false"
       [appSavedValue]="person.name"
@@ -23,7 +23,7 @@
   <section>
     <h3>Other spellings</h3>
     <textarea
-      class="wide"
+      class="input quiet wide"
       rows="2"
       aria-label="Other spellings, one per line"
       placeholder="Other spellings of the name, one per line: they find this person too"

@@ -4,7 +4,7 @@
   }
   <header class="head">
     <input
-      class="title"
+      class="input quiet large title"
       aria-label="Name of the show"
       spellcheck="false"
       [appSavedValue]="show.name"
@@ -13,7 +13,7 @@
       (keydown.enter)="leave($event)"
     />
     <input
-      class="year"
+      class="input quiet large year"
       aria-label="Year it began"
       inputmode="numeric"
       placeholder="Year"
@@ -31,11 +31,11 @@
         <span class="mark"></span>
         Proposed from the {{ show.nameSource === 'folder' ? 'folder' : 'file' }} names
       </span>
-      <button type="button" class="button small" (click)="confirm(show)">
+      <button type="button" class="button compact" (click)="confirm(show)">
         <app-icon name="check" /> Confirm
       </button>
     }
-    <span class="progress">{{ progress() }}</span>
+    <span class="watched">{{ progress() }}</span>
     <span class="rating" role="group" aria-label="Rating">
       @for (rating of ratings; track rating) {
         <button
@@ -53,7 +53,7 @@
   </div>
 
   <div class="lookup">
-    <button type="button" class="button small" (click)="lookUp(show)">
+    <button type="button" class="button compact" (click)="lookUp(show)">
       <app-icon name="search" />
       {{ show.tmdbId === null ? 'Look up on TMDb…' : 'Look up again…' }}
     </button>
@@ -74,9 +74,9 @@
   @if (selected().size > 0) {
     <div class="selection" role="toolbar" aria-label="Episodes checked">
       <span class="checked">{{ selected().size }} checked</span>
-      <button type="button" class="button small" (click)="seeSelected(true)">Seen</button>
-      <button type="button" class="button small" (click)="seeSelected(false)">Not seen</button>
-      <button type="button" class="button small" (click)="moveSelected(show)">
+      <button type="button" class="button compact" (click)="seeSelected(true)">Seen</button>
+      <button type="button" class="button compact" (click)="seeSelected(false)">Not seen</button>
+      <button type="button" class="button compact" (click)="moveSelected(show)">
         <app-icon name="external-link" /> Of another show…
       </button>
       <span class="spacer"></span>
@@ -106,7 +106,7 @@
           {{ season.label }}
           <span class="count">{{ count(season) }}</span>
         </h3>
-        <button type="button" class="button small" (click)="seeSeason(season)">
+        <button type="button" class="button compact" (click)="seeSeason(season)">
           @if (season.seen < season.episodes.length) {
             <app-icon name="check" /> All seen
           } @else {
@@ -169,7 +169,8 @@
                 class="icon-button small"
                 aria-label="Show a frame of the episode"
                 title="Show a frame of the episode"
-                [disabled]="!canShowFrame(episode)"
+                [disabled]="!hasPresentCopy(episode)"
+                [attr.aria-disabled]="takingEpisodeFrame(episode) || null"
                 (click)="showFrame(episode)"
               >
                 <app-icon name="image" />
@@ -200,7 +201,7 @@
                   <label>
                     Season
                     <input
-                      class="number"
+                      class="input quiet number"
                       inputmode="numeric"
                       maxlength="4"
                       placeholder="–"
@@ -213,7 +214,7 @@
                   <label>
                     Episode
                     <input
-                      class="number"
+                      class="input quiet number"
                       inputmode="numeric"
                       maxlength="4"
                       placeholder="–"
@@ -226,7 +227,7 @@
                   <label>
                     On
                     <input
-                      class="aired"
+                      class="input quiet aired"
                       placeholder="YYYY-MM-DD"
                       maxlength="10"
                       [appSavedValue]="episode.aired ?? ''"
@@ -237,7 +238,7 @@
                   </label>
                 </div>
                 <input
-                  class="wide"
+                  class="input quiet wide"
                   aria-label="Title of the episode"
                   placeholder="Title of the episode"
                   spellcheck="false"
@@ -247,7 +248,7 @@
                   (keydown.enter)="leave($event)"
                 />
                 <textarea
-                  class="wide"
+                  class="input quiet wide"
                   rows="2"
                   aria-label="Note on the episode"
                   placeholder="A note on this episode"
@@ -277,6 +278,7 @@
                       </div>
                       <div class="file-controls">
                         <select
+                          class="select compact"
                           aria-label="What this file is"
                           (change)="setKind($event, episode.id, entry)"
                         >
@@ -303,9 +305,8 @@
                             class="icon-button small"
                             aria-label="Show a frame"
                             title="Show a frame of this file"
-                            [disabled]="
-                              entry.file.state !== 'present' || taking().has(entry.file.id)
-                            "
+                            [disabled]="entry.file.state !== 'present'"
+                            [attr.aria-disabled]="taking().has(entry.file.id) || null"
                             (click)="takeFrame(entry)"
                           >
                             <app-icon name="image" />
@@ -357,18 +358,22 @@
                     </span>
                     <button
                       type="button"
-                      class="button small danger"
+                      class="button compact danger"
                       (click)="removeEpisode(episode)"
                     >
                       Remove the episode
                     </button>
-                    <button type="button" class="button small" (click)="deletingEpisode.set(null)">
+                    <button
+                      type="button"
+                      class="button compact"
+                      (click)="deletingEpisode.set(null)"
+                    >
                       Keep
                     </button>
                   } @else {
                     <button
                       type="button"
-                      class="button small"
+                      class="button compact"
                       (click)="deletingEpisode.set(episode.id)"
                     >
                       <app-icon name="trash" /> Remove the episode…
@@ -417,7 +422,8 @@
                   class="icon-button small"
                   aria-label="Show a frame"
                   title="Show a frame of this file"
-                  [disabled]="entry.file.state !== 'present' || taking().has(entry.file.id)"
+                  [disabled]="entry.file.state !== 'present'"
+                  [attr.aria-disabled]="taking().has(entry.file.id) || null"
                   (click)="takeFrame(entry)"
                 >
                   <app-icon name="image" />
@@ -478,7 +484,7 @@
   <section>
     <h3>Note</h3>
     <textarea
-      class="wide"
+      class="input quiet wide"
       rows="3"
       aria-label="Note"
       placeholder="Anything worth remembering"

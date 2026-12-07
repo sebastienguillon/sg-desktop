@@ -183,7 +183,7 @@ describe('FilmsPage', () => {
     button('Add folder…').click();
     await render();
 
-    expect(text('.error')).toBe('Not a folder that can be read');
+    expect(text('.error-text')).toBe('Not a folder that can be read');
   });
 
   it('points to the Folders page while a folder is listed and no film is', async () => {
@@ -458,8 +458,8 @@ describe('FilmsPage', () => {
     );
 
   describe('looking up the films shown', () => {
-    const dialog = (): HTMLDialogElement | null => host.querySelector('app-many-lookups dialog');
-    const dialogButton = (label: string): HTMLButtonElement | undefined =>
+    const panel = (): HTMLElement | null => host.querySelector('app-many-lookups .panel');
+    const panelButton = (label: string): HTMLButtonElement | undefined =>
       [...host.querySelectorAll<HTMLButtonElement>('app-many-lookups button')].find(
         (candidate) => candidate.textContent.trim() === label,
       );
@@ -477,7 +477,7 @@ describe('FilmsPage', () => {
       button('Look up…').click();
       await render();
 
-      expect(dialog()?.hasAttribute('open')).toBe(true);
+      expect(panel()).not.toBeNull();
       expect(worker.callsTo('planLookups')).toEqual([[[1, 2], 'film']]);
       expect(textOf(host.querySelector('app-many-lookups .plan'))).toBe(
         'These 2 films were never looked up. ' +
@@ -488,11 +488,11 @@ describe('FilmsPage', () => {
       );
       expect(worker.callsTo('lookUpMany')).toEqual([]);
 
-      dialogButton('Look up 1 film')?.click();
+      panelButton('Look up 1 film')?.click();
       await render();
 
       expect(worker.callsTo('lookUpMany')).toEqual([[[1, 2], 'film']]);
-      expect(dialog()?.hasAttribute('open')).toBe(false);
+      expect(panel()).toBeNull();
     });
 
     it('says what of the films shown it leaves, and when there is nothing to look up', async () => {
@@ -503,14 +503,18 @@ describe('FilmsPage', () => {
       expect(textOf(host.querySelector('app-many-lookups .plan'))).toBe(
         '1 film of the 2 shown was never looked up; the others are left as they are.',
       );
-      dialogButton('Cancel')?.click();
+      panelButton('Cancel')?.click();
       await render();
       expect(worker.callsTo('lookUpMany')).toEqual([]);
 
       worker.respond('planLookups', () => ({ titles: 0, withoutYear: 0 }));
       button('Look up…').click();
       await render();
-      expect(textOf(dialog())).toContain('Every film shown was looked up already.');
+      expect(textOf(panel())).toContain('Every film shown was looked up already.');
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await render();
+      expect(panel()).toBeNull();
     });
 
     it('asks for a key first', async () => {
@@ -520,7 +524,7 @@ describe('FilmsPage', () => {
       button('Look up…').click();
       await render();
 
-      expect(textOf(dialog())).toContain('Looking films up needs a key for TMDb');
+      expect(textOf(panel())).toContain('Looking films up needs a key for TMDb');
       expect(host.querySelector('app-many-lookups a')?.getAttribute('href')).toBe('/settings');
     });
 
@@ -541,7 +545,10 @@ describe('FilmsPage', () => {
 
       await say({ lookups: { subject: 'show', done: 1, total: 40, matched: 1, missed: 0 } });
       expect(text('app-status-bar')).toContain('Looking up shows on TMDb: 2 of 40…');
-      expect(button('Look up…').disabled).toBe(true);
+      expect(button('Look up…').getAttribute('aria-disabled')).toBe('true');
+      button('Look up…').click();
+      await render();
+      expect(panel()).toBeNull();
       expect(button('Look up…').title).toBe(
         'Shows are being looked up: one lookup of many runs at a time',
       );
@@ -599,7 +606,7 @@ describe('FilmsPage', () => {
       button('Look up…').click();
       await render();
 
-      dialogButton('Look up 1 film')?.click();
+      panelButton('Look up 1 film')?.click();
       await render();
 
       expect(text('.news.lookups .news-text')).toBe(
@@ -744,7 +751,10 @@ describe('FilmsPage', () => {
     it('offers no rescan while another scan runs, nor without a film folder', async () => {
       await mount();
       await say({ scan: { rootId: 1, phase: 'listing', done: 0, total: 0 } });
-      expect(button('Rescan').disabled).toBe(true);
+      expect(button('Rescan').getAttribute('aria-disabled')).toBe('true');
+      button('Rescan').click();
+      await render();
+      expect(worker.callsTo('rescan')).toEqual([]);
       expect(text('app-status-bar')).toContain('Scanning: Listing files…');
 
       roots = [{ ...filmsRoot, kind: 'series' }];

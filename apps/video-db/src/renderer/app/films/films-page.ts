@@ -245,6 +245,9 @@ export class FilmsPage {
 
   /** Scans all the film folders again; what it did shows above the films once it ends. */
   protected rescan(): void {
+    if (this.scanBusy()) {
+      return;
+    }
     void this.rescans.rescan('films');
   }
 
@@ -266,6 +269,9 @@ export class FilmsPage {
 
   /** Says what looking up the films shown would do, and does it once the user agrees. */
   protected lookUpShown(): void {
+    if (this.shown() === 0 || this.showsLookedUp()) {
+      return;
+    }
     void this.manyLookups().open(Array.from(this.store.ids()), 'film');
   }
 

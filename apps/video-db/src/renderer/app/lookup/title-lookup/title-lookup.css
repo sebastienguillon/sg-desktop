@@ -1,23 +1,17 @@
-dialog {
+:host {
+  display: contents;
+}
+
+.lookup-dialog {
   width: min(640px, calc(100vw - 48px));
   max-height: min(680px, calc(100vh - 48px));
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow);
   user-select: text;
 }
 
-dialog[open] {
+.lookup-dialog[open] {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-dialog::backdrop {
-  background: rgb(0 0 0 / 35%);
 }
 
 h2 {
@@ -36,23 +30,6 @@ p {
   gap: 8px;
 }
 
-input {
-  min-width: 0;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--field-bg);
-  color: inherit;
-  font: inherit;
-}
-
-input:focus-visible {
-  border-color: var(--accent);
-  outline: none;
-  box-shadow: 0 0 0 3px var(--focus-halo);
-}
-
 .name {
   flex: 1;
 }
@@ -62,10 +39,6 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.query .button {
-  height: 32px;
-}
-
 .sent,
 .applying,
 .credit {
@@ -73,8 +46,8 @@ input:focus-visible {
   font-size: 12px;
 }
 
-.error {
-  color: var(--danger);
+.notes > div > p {
+  margin-top: 8px;
 }
 
 ul {
@@ -137,15 +110,11 @@ ul {
   line-clamp: 3;
 }
 
-.choice {
+.pick {
   display: flex;
   flex: none;
   flex-direction: column;
   gap: 6px;
-}
-
-.choice .button {
-  justify-content: center;
 }
 
 .none {
@@ -166,8 +135,4 @@ li.none {
 
 .credit {
   margin-right: auto;
-}
-
-a.button {
-  text-decoration: none;
 }

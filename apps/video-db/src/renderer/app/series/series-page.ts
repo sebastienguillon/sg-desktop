@@ -218,6 +218,9 @@ export class SeriesPage {
 
   /** Scans all the series folders again; what it did shows above the shows once it ends. */
   protected rescan(): void {
+    if (this.scanBusy()) {
+      return;
+    }
     void this.rescans.rescan('series');
   }
 
@@ -239,6 +242,9 @@ export class SeriesPage {
 
   /** Says what looking up the shows listed would do, and does it once the user agrees. */
   protected lookUpListed(): void {
+    if (this.listedCount() === 0 || this.filmsLookedUp()) {
+      return;
+    }
     void this.manyLookups().open(Array.from(this.store.ids()), 'show');
   }
 

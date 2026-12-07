@@ -352,16 +352,21 @@ export class ShowDetail {
     }
   }
 
-  /** Whether a frame of the episode can be shown: of the copy Play plays, once it can be read. */
-  protected canShowFrame(episode: Episode): boolean {
+  /** Whether the episode has a present copy that a frame can be read from. */
+  protected hasPresentCopy(episode: Episode): boolean {
+    return firstCopy(episode)?.file.state === 'present';
+  }
+
+  /** Whether a frame of the episode's playable copy is currently being taken. */
+  protected takingEpisodeFrame(episode: Episode): boolean {
     const copy = firstCopy(episode);
-    return copy?.file.state === 'present' && !this.taking().has(copy.file.id);
+    return copy !== undefined && this.taking().has(copy.file.id);
   }
 
   /** Opens the episode, where a frame of the copy Play plays is shown; takes it when there is none. */
   protected showFrame(episode: Episode): void {
     const copy = firstCopy(episode);
-    if (copy === undefined) {
+    if (copy?.file.state !== 'present' || this.taking().has(copy.file.id)) {
       return;
     }
     this.opened.set(episode.id);
@@ -386,6 +391,9 @@ export class ShowDetail {
   }
 
   protected takeFrame(file: TitleFile): void {
+    if (file.file.state !== 'present' || this.taking().has(file.file.id)) {
+      return;
+    }
     void this.actions.takeFrame(file.file.id);
   }
 

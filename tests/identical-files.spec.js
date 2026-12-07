@@ -21,9 +21,11 @@ const GROUPS = [
       '.editorconfig',
       '.prettierignore',
       '.prettierrc',
+      'angular.json',
       'scripts/build-electron.ts',
       'src/renderer/main.ts',
       'src/shared/log.ts',
+      'stylelint.config.js',
       'tsconfig.app.json',
       'tsconfig.base.json',
       'tsconfig.json',
@@ -31,8 +33,6 @@ const GROUPS = [
       'tsconfig.spec.json',
     ],
   },
-  // VideoDB joins once it uses the kit's base CSS and stylelint.
-  { apps: ['sg-tag', 'video-tool'], files: ['angular.json', 'stylelint.config.js'] },
   // Until the shared kit takes them.
   {
     apps: ['sg-tag', 'video-db'],

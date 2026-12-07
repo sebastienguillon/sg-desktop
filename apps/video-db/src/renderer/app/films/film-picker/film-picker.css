@@ -1,22 +1,16 @@
-dialog {
-  width: min(520px, calc(100vw - 48px));
-  max-height: min(560px, calc(100vh - 48px));
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow);
+:host {
+  display: contents;
 }
 
-dialog[open] {
+.picker-dialog {
+  width: min(520px, calc(100vw - 48px));
+  max-height: min(560px, calc(100vh - 48px));
+}
+
+.picker-dialog[open] {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: 12px;
-}
-
-dialog::backdrop {
-  background: rgb(0 0 0 / 35%);
 }
 
 h2 {
@@ -24,16 +18,6 @@ h2 {
   font-size: 14px;
   font-weight: 600;
   overflow-wrap: anywhere;
-}
-
-input {
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--field-bg);
-  color: inherit;
-  font: inherit;
 }
 
 ul {

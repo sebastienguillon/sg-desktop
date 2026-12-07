@@ -217,7 +217,7 @@ describe('SeriesPage', () => {
     expect(text('.empty p')).toBe(
       'Each folder in them is taken for a show. Only these folders are ever read, and only when you ask for a scan.',
     );
-    expect(host.querySelector('.toolbar .controls button')).toBeNull();
+    expect(host.querySelector('.toolbar .toolbar-actions button')).toBeNull();
 
     desktop.pickFolder = () => Promise.resolve('D:\\Media\\Series');
     worker.respond('addRoot', () => seriesRoot);
@@ -537,7 +537,7 @@ describe('SeriesPage', () => {
   });
 
   describe('looking up the shows listed', () => {
-    const dialog = (): HTMLDialogElement | null => host.querySelector('app-many-lookups dialog');
+    const panel = (): HTMLElement | null => host.querySelector('app-many-lookups .panel');
 
     beforeEach(() => {
       worker.respond('getStatus', () => status({ showCount: shows.length, lookupReady: true }));
@@ -551,7 +551,7 @@ describe('SeriesPage', () => {
 
       await click('Look up…', '.toolbar');
 
-      expect(dialog()?.hasAttribute('open')).toBe(true);
+      expect(panel()).not.toBeNull();
       expect(text('app-many-lookups h2')).toBe('Look up the shows listed on TMDb');
       expect(worker.callsTo('planLookups')).toEqual([[[1, 2], 'show']]);
       expect(text('app-many-lookups .plan')).toBe('These 2 shows were never looked up.');
@@ -566,7 +566,7 @@ describe('SeriesPage', () => {
       await click('Look up 2 shows', 'app-many-lookups');
 
       expect(worker.callsTo('lookUpMany')).toEqual([[[1, 2], 'show']]);
-      expect(dialog()?.hasAttribute('open')).toBe(false);
+      expect(panel()).toBeNull();
     });
 
     it('says how far the lookups are, and stops them when asked', async () => {
@@ -583,7 +583,9 @@ describe('SeriesPage', () => {
       await mount();
 
       await say({ lookups: { subject: 'film', done: 3, total: 40, matched: 1, missed: 2 } });
-      expect(button('Look up…', '.toolbar').disabled).toBe(true);
+      expect(button('Look up…', '.toolbar').getAttribute('aria-disabled')).toBe('true');
+      await click('Look up…', '.toolbar');
+      expect(panel()).toBeNull();
 
       await say({ lastLookups: lookupReport({ subject: 'film' }) });
       expect(host.querySelector('.news.lookups')).toBeNull();

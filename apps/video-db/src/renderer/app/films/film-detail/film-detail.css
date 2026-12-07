@@ -8,53 +8,11 @@
   user-select: text;
 }
 
-input,
-textarea,
-select {
-  min-width: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-
-input,
-select {
-  height: 28px;
-  padding: 0 8px;
-}
-
-textarea {
-  padding: 6px 8px;
-  resize: vertical;
-}
-
-/* A field shows as one where it is pointed at or typed in, and wherever it is empty. */
-input:hover,
-textarea:hover,
-select:hover,
-input:placeholder-shown,
-textarea:placeholder-shown,
-select {
-  border-color: var(--border);
-  background: var(--field-bg);
-}
-
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  border-color: var(--accent);
-  outline: none;
-  background: var(--field-bg);
-  box-shadow: 0 0 0 3px var(--focus-halo);
-}
-
 input[type='checkbox'] {
   width: auto;
   height: auto;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-fill);
 }
 
 /* The poster stands beside the title, the state and the lookup; the sections start below it. */
@@ -103,15 +61,13 @@ section,
 
 .title {
   flex: 1;
-  height: 34px;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .year {
   width: 64px;
-  height: 34px;
-  font-size: 15px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -172,18 +128,6 @@ section,
   color: var(--text);
 }
 
-.button.small {
-  height: 24px;
-  padding: 0 8px;
-}
-
-.icon-button.small {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  font-size: 14px;
-}
-
 section {
   margin-top: 20px;
 }
@@ -200,7 +144,7 @@ h3 {
 
 .count {
   margin-left: 6px;
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
@@ -286,16 +230,8 @@ h3 {
   margin-top: 6px;
 }
 
-.file-controls select {
-  height: 24px;
-  padding: 0 4px;
-  font-size: 12px;
-}
-
 .version {
   width: 150px;
-  height: 24px;
-  font-size: 12px;
 }
 
 .spacer {

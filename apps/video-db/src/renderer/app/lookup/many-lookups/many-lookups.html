@@ -1,69 +1,85 @@
-<dialog #dialog aria-labelledby="many-lookups-heading" (close)="onClose()">
-  @if (ids() !== null) {
-    <h2 id="many-lookups-heading">Look up the {{ subject() }}s {{ seen() }} on TMDb</h2>
+@if (ids() !== null) {
+  <section class="panel" aria-labelledby="many-lookups-heading">
+    <div class="body">
+      <div class="head">
+        <h2 id="many-lookups-heading">Look up the {{ subject() }}s {{ seen() }} on TMDb</h2>
 
-    @if (!ready()) {
-      <p>
-        Looking {{ subject() }}s up needs a key for TMDb, which you give once in Settings. It is
-        free, and yours.
-      </p>
-      <div class="actions">
-        <a class="button primary" routerLink="/settings" (click)="close()">Go to Settings</a>
-        <button type="button" class="button" (click)="close()">Cancel</button>
-      </div>
-    } @else if (error(); as message) {
-      <p class="error" role="alert">{{ message }}</p>
-      <div class="actions">
-        <button type="button" class="button" (click)="close()">Close</button>
-      </div>
-    } @else if (plan(); as plan) {
-      @if (plan.titles === 0) {
-        <p>Every {{ subject() }} {{ seen() }} was looked up already.</p>
-        <div class="actions">
-          <button type="button" class="button primary" (click)="close()">Close</button>
-        </div>
-      } @else {
-        <div class="plan">
-          @for (sentence of sentences(); track $index) {
-            <p>{{ sentence }}</p>
+        <div role="alert">
+          @if (ready() && error(); as message) {
+            <p class="hint error-text">{{ message }}</p>
           }
         </div>
-        <ul class="rules">
-          @if (subject() === 'film') {
-            <li>Each one is sent to TMDb by its title and its year, and nothing else.</li>
-            <li>
-              When TMDb has exactly one film by that title in that year, the film is given its year,
-              directors, cast and poster. What you typed stays, and the film stays proposed until
-              you confirm it.
-            </li>
-          } @else {
-            <li>
-              Each one is sent to TMDb by its name, and the year it began when it has one, and
-              nothing else.
-            </li>
-            <li>
-              When TMDb has exactly one show by that name (begun that year, when it has one), the
-              show is given its year, creators, cast and poster, and its episodes the titles TMDb
-              has for them. What you typed stays, and the show stays proposed until you confirm it.
-            </li>
+
+        <div role="status">
+          @if (ready() && error() === null && plan() === null) {
+            <p class="hint">Counting the {{ subject() }}s…</p>
           }
-          <li>
-            The others are listed for you to review, and look up one by one:
-            <code>is:unmatched</code> finds them.
-          </li>
-        </ul>
-        <p class="hint">
-          Each {{ subject() }} takes a moment. You can go on meanwhile, and stop the lookups at any
-          time.
+        </div>
+      </div>
+
+      @if (!ready()) {
+        <p>
+          Looking {{ subject() }}s up needs a key for TMDb, which you give once in Settings. It is
+          free, and yours.
         </p>
         <div class="actions">
-          <span class="credit">Data and pictures from TMDb.</span>
+          <a class="button primary" routerLink="/settings" (click)="close()">Go to Settings</a>
           <button type="button" class="button" (click)="close()">Cancel</button>
-          <button type="button" class="button primary" (click)="start()">{{ startLabel() }}</button>
         </div>
+      } @else if (error() !== null) {
+        <div class="actions">
+          <button type="button" class="button" (click)="close()">Close</button>
+        </div>
+      } @else if (plan(); as plan) {
+        @if (plan.titles === 0) {
+          <p>Every {{ subject() }} {{ seen() }} was looked up already.</p>
+          <div class="actions">
+            <button type="button" class="button primary" (click)="close()">Close</button>
+          </div>
+        } @else {
+          <div class="plan">
+            @for (sentence of sentences(); track $index) {
+              <p>{{ sentence }}</p>
+            }
+          </div>
+          <ul class="rules">
+            @if (subject() === 'film') {
+              <li>Each one is sent to TMDb by its title and its year, and nothing else.</li>
+              <li>
+                When TMDb has exactly one film by that title in that year, the film is given its
+                year, directors, cast and poster. What you typed stays, and the film stays proposed
+                until you confirm it.
+              </li>
+            } @else {
+              <li>
+                Each one is sent to TMDb by its name, and the year it began when it has one, and
+                nothing else.
+              </li>
+              <li>
+                When TMDb has exactly one show by that name (begun that year, when it has one), the
+                show is given its year, creators, cast and poster, and its episodes the titles TMDb
+                has for them. What you typed stays, and the show stays proposed until you confirm
+                it.
+              </li>
+            }
+            <li>
+              The others are listed for you to review, and look up one by one:
+              <code>is:unmatched</code> finds them.
+            </li>
+          </ul>
+          <p class="hint">
+            Each {{ subject() }} takes a moment. You can go on meanwhile, and stop the lookups at
+            any time.
+          </p>
+          <div class="actions">
+            <span class="credit">Data and pictures from TMDb.</span>
+            <button type="button" class="button" (click)="close()">Cancel</button>
+            <button type="button" class="button primary" (click)="start()">
+              {{ startLabel() }}
+            </button>
+          </div>
+        }
       }
-    } @else {
-      <p class="hint" role="status">Counting the {{ subject() }}s…</p>
-    }
-  }
-</dialog>
+    </div>
+  </section>
+}

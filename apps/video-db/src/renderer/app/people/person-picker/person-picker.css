@@ -1,5 +1,5 @@
 /* What making two people one does, between the heading and the search field. */
-dialog[open] {
+.picker-dialog[open] {
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
 }
 

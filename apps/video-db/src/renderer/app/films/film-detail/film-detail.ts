@@ -271,6 +271,9 @@ export class FilmDetail {
   }
 
   protected takeFrame(file: TitleFile): void {
+    if (file.file.state !== 'present' || this.taking().has(file.file.id)) {
+      return;
+    }
     void this.actions.takeFrame(file.file.id);
   }
 

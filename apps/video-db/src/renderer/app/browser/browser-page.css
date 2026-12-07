@@ -36,10 +36,6 @@
   user-select: text;
 }
 
-.selection .button {
-  flex: none;
-}
-
 .selection .film {
   flex: 0 1 auto;
   min-width: 0;

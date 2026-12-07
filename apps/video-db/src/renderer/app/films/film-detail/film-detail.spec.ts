@@ -370,7 +370,7 @@ describe('FilmDetail', () => {
     expect(field('Show a frame', 2).disabled).toBe(true);
 
     await click('Show a frame');
-    expect(field('Show a frame').disabled).toBe(true);
+    expect(field('Show a frame').getAttribute('aria-disabled')).toBe('true');
     // As the worker gives the film next: both files of that content have the frame.
     shown = {
       ...shown,

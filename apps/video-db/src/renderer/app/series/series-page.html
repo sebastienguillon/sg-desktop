@@ -8,7 +8,7 @@
     [(query)]="query"
     (leave)="focusList()"
   />
-  <div class="controls">
+  <div class="toolbar-actions">
     @if ((seriesFolders() ?? 0) > 0) {
       @if (rescanning()) {
         <button
@@ -28,7 +28,7 @@
               ? 'A scan is under way'
               : 'Scan all the series folders again, for new, changed, moved and missing files'
           "
-          [disabled]="scanBusy()"
+          [attr.aria-disabled]="scanBusy() || null"
           (click)="rescan()"
         >
           <app-icon name="refresh" /> Rescan
@@ -53,7 +53,8 @@
             ? 'Films are being looked up: one lookup of many runs at a time'
             : 'Look up on TMDb the shows listed that were never looked up'
         "
-        [disabled]="listedCount() === 0 || filmsLookedUp()"
+        [disabled]="listedCount() === 0"
+        [attr.aria-disabled]="filmsLookedUp() || null"
         (click)="lookUpListed()"
       >
         <app-icon name="search" /> Look up…
@@ -92,7 +93,12 @@
         <a class="button" routerLink="/folders"><app-icon name="hard-drive" /> Go to Folders</a>
       }
       @if (shown.type === 'changed') {
-        <button type="button" class="button primary" [disabled]="scanBusy()" (click)="rescan()">
+        <button
+          type="button"
+          class="button primary"
+          [attr.aria-disabled]="scanBusy() || null"
+          (click)="rescan()"
+        >
           <app-icon name="refresh" /> Rescan
         </button>
       }
@@ -168,12 +174,14 @@
           Each folder in them is taken for a show. Only these folders are ever read, and only when
           you ask for a scan.
         </p>
-        <button type="button" class="button primary" (click)="addFolder()">
+        <button type="button" class="button primary empty-action" (click)="addFolder()">
           <app-icon name="plus" /> Add folder…
         </button>
-        @if (addError(); as error) {
-          <p class="error">{{ error }}</p>
-        }
+        <div role="alert">
+          @if (addError(); as error) {
+            <p class="hint error-text">{{ error }}</p>
+          }
+        </div>
       </div>
     }
     @case ('no-shows') {
@@ -181,7 +189,7 @@
         <app-icon class="empty-icon" name="tv" />
         <h2>No shows yet</h2>
         <p>Scan a series folder: a show is proposed for each folder in it, with its episodes.</p>
-        <a class="button primary" routerLink="/folders">
+        <a class="button primary empty-action" routerLink="/folders">
           <app-icon name="hard-drive" /> Go to Folders
         </a>
       </div>

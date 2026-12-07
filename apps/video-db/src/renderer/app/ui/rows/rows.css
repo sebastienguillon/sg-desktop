@@ -4,6 +4,8 @@
  * row height it gives to the virtual scroll.
  */
 :host {
+  --columns: minmax(0, 1fr);
+  --row-height: 30px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
@@ -20,8 +22,6 @@
 
 .header {
   height: 28px;
-  /* The rows scroll under a scrollbar that the header does not have. */
-  padding-right: calc(16px + var(--scrollbar, 0px));
   border-bottom: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);

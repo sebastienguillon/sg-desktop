@@ -3,21 +3,23 @@
   <span class="faint">{{ text }}</span>
 }
 @if (scan(); as text) {
-  <span class="activity" role="status">
+  <span class="activity">
     <app-icon class="spin" name="loader" />
     {{ text }}
   </span>
 }
 @if (lookups(); as text) {
-  <span class="activity" role="status">
+  <span class="activity">
     <app-icon class="spin" name="loader" />
     {{ text }}
   </span>
 }
 <span class="spacer"></span>
-@if (error(); as text) {
-  <span class="warning" role="alert">
-    <app-icon name="alert" />
-    {{ text }}
-  </span>
-}
+<span role="alert">
+  @if (error(); as text) {
+    <span class="warning warning-text">
+      <app-icon name="alert" />
+      {{ text }}
+    </span>
+  }
+</span>

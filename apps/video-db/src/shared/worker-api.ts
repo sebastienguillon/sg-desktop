@@ -34,7 +34,7 @@ export interface ScanOptions {
   readonly force?: boolean;
 }
 
-/** Served by the catalogue worker to the renderer, over a MessagePort that bypasses the main process. */
+/** Served by the catalog worker to the renderer, over a MessagePort that bypasses the main process. */
 export interface LibraryApi {
   readonly search: (request: SearchRequest) => SearchResult;
   readonly getFiles: (ids: readonly number[]) => readonly FileSummary[];
@@ -65,7 +65,7 @@ export interface LibraryApi {
   /** Makes one film of two: `intoId` gets the files of `fromId`, and what it lacks; `fromId` goes. */
   readonly mergeTitles: (fromId: number, intoId: number) => void;
   /**
-   * Takes a film, a show with its episodes, or an episode out of the catalogue. Its files stay
+   * Takes a film, a show with its episodes, or an episode out of the catalog. Its files stay
    * listed, without a title.
    */
   readonly deleteTitle: (id: number) => void;
@@ -85,12 +85,12 @@ export interface LibraryApi {
    */
   readonly moveEpisodes: (ids: readonly number[], to: number | string) => number;
   /**
-   * Names of people of the catalogue that hold `text`, in their name or another of their spellings,
+   * Names of people of the catalog that hold `text`, in their name or another of their spellings,
    * the most credited first.
    */
   readonly suggestPeople: (text: string) => readonly string[];
   /**
-   * Ids of the people credited in the catalogue that match `query`, by name: its words in their
+   * Ids of the people credited in the catalog that match `query`, by name: its words in their
    * name or another of their spellings, `-word`, `"quoted words"`, `is:director`, `is:actor`,
    * `is:lookedup`.
    */
@@ -137,7 +137,7 @@ export interface LibraryApi {
   readonly listRoots: () => readonly LibraryRoot[];
   /** Lists a folder of films or series. It is not scanned: `scanRoot` does that, when asked. */
   readonly addRoot: (path: string, kind: FolderKind) => LibraryRoot;
-  /** Takes a folder off the list, and its files out of the catalogue. */
+  /** Takes a folder off the list, and its files out of the catalog. */
   readonly removeRoot: (id: number) => void;
   /**
    * Scans a folder now and resolves with what it found, once the scan has ended. Nothing else ever
@@ -173,11 +173,11 @@ export interface LibraryEvents {
 export interface WorkerHostApi {
   /** Path of a file that is on disk, to open or reveal it; `null` otherwise. */
   readonly resolvePath: (id: number) => string | null;
-  /** Writes all of the catalogue to `file`, as JSON. */
-  readonly exportCatalogue: (file: string) => ExportSummary;
+  /** Writes all of the catalog to `file`, as JSON. */
+  readonly exportCatalog: (file: string) => ExportSummary;
   /**
    * Asks TMDb whether it takes `key`. Resolves with `null` when it does, else with why not. Nothing
-   * of the catalogue is sent.
+   * of the catalog is sent.
    */
   readonly checkLookupKey: (key: string) => string | null;
   /**
@@ -192,14 +192,14 @@ export interface WorkerHostApi {
 export const RENDERER_PORT_MESSAGE = `${MESSAGE_PREFIX}:renderer-port`;
 
 /**
- * Exit code of the worker when the catalogue was made by a newer version of the app: the main
+ * Exit code of the worker when the catalog was made by a newer version of the app: the main
  * process says so and quits instead of starting the worker again. Apart from the codes Node.js
  * exits with by itself (1 to 13, and above 128 for a signal).
  */
-export const NEWER_CATALOGUE_EXIT_CODE = 100;
+export const NEWER_CATALOG_EXIT_CODE = 100;
 
 /**
- * What the user is told of a catalogue made by a newer version of the app: the message of the
+ * What the user is told of a catalog made by a newer version of the app: the message of the
  * worker's error for it, which goes to its log, and what the main process shows before it quits.
  */
-export const NEWER_CATALOGUE_MESSAGE = `This catalogue was made by a newer version of ${PRODUCT_NAME}. Update ${PRODUCT_NAME} to open it.`;
+export const NEWER_CATALOG_MESSAGE = `This catalog was made by a newer version of ${PRODUCT_NAME}. Update ${PRODUCT_NAME} to open it.`;

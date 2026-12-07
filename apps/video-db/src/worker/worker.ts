@@ -1,15 +1,15 @@
 /**
- * Entry point of the catalogue utility process: owns the SQLite database and the scans, so that
+ * Entry point of the catalog utility process: owns the SQLite database and the scans, so that
  * none of that work ever competes with the UI or the main process.
  */
 import { createLogger } from '@shared/log';
 import type { Channel } from '@shared/rpc';
 import { isRpcMessage, RpcServer } from '@shared/rpc';
 import type { WorkerHostApi } from '@shared/worker-api';
-import { NEWER_CATALOGUE_EXIT_CODE, RENDERER_PORT_MESSAGE } from '@shared/worker-api';
+import { NEWER_CATALOG_EXIT_CODE, RENDERER_PORT_MESSAGE } from '@shared/worker-api';
 import { net } from 'electron';
 import { parseArgs } from 'node:util';
-import { NewerCatalogueError } from './database/database';
+import { NewerCatalogError } from './database/database';
 import type { WorkerConfig } from './library';
 import { Library } from './library';
 
@@ -35,7 +35,7 @@ const dataDir = values['data-dir'];
 const resourcesDir = values['resources-dir'];
 const appVersion = values['app-version'];
 if (typeof dataDir !== 'string') {
-  throw new Error('The catalogue worker requires --data-dir');
+  throw new Error('The catalog worker requires --data-dir');
 }
 
 const library = openLibrary({
@@ -74,7 +74,7 @@ parentPort.on('message', (event) => {
 });
 
 /**
- * Opens the catalogue. One made by a newer version of the app cannot be opened, now or after a
+ * Opens the catalog. One made by a newer version of the app cannot be opened, now or after a
  * restart: the process ends with the exit code that has the main process say so and quit. Left to
  * the handler of uncaught exceptions, as any other failure is, it would stay up and serve nothing.
  */
@@ -82,9 +82,9 @@ function openLibrary(config: WorkerConfig): Library {
   try {
     return new Library(config);
   } catch (error) {
-    if (error instanceof NewerCatalogueError) {
+    if (error instanceof NewerCatalogError) {
       log.error(error.message);
-      process.exit(NEWER_CATALOGUE_EXIT_CODE);
+      process.exit(NEWER_CATALOG_EXIT_CODE);
     }
     throw error;
   }
@@ -110,5 +110,5 @@ function attachRenderer(port: Electron.MessagePortMain): void {
 }
 
 library.start();
-log.info(`Catalogue ready (data: ${dataDir})`);
+log.info(`Catalog ready (data: ${dataDir})`);
 void library.checkAtLaunch();

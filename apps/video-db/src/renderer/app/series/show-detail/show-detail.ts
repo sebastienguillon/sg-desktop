@@ -42,7 +42,7 @@ interface Season {
 }
 
 /**
- * All the catalogue knows of one show: its name, its seasons and their episodes, which the user
+ * All the catalog knows of one show: its name, its seasons and their episodes, which the user
  * marks seen, corrects, and gives to another show. As for films, a field is saved when it is left
  * or Enter is pressed, and nothing is shown as saved before the worker has it.
  */
@@ -64,7 +64,7 @@ export class ShowDetail {
   readonly showId = input.required<number>();
 
   protected readonly show = signal<Show | null>(null);
-  /** The episodes ticked, to mark seen or give to another show at once. */
+  /** The episodes checked, to mark seen or give to another show at once. */
   protected readonly selected = signal<ReadonlySet<number>>(new Set());
   /** The episode whose place, title, note and files are shown. */
   protected readonly opened = signal<number | null>(null);
@@ -220,7 +220,7 @@ export class ShowDetail {
     });
   }
 
-  /** Ticks every episode of a season, or none when all of them are. */
+  /** Checks every episode of a season, or none when all of them are. */
   protected selectSeason(season: Season): void {
     const all = season.episodes.every((episode) => this.selected().has(episode.id));
     this.selected.update((ids) => {
@@ -261,7 +261,7 @@ export class ShowDetail {
     void this.store.setSeen(Array.from(this.selected()), seen);
   }
 
-  /** Gives the episodes ticked to a show that the user picks, or names. */
+  /** Gives the episodes checked to a show that the user picks, or names. */
   protected async moveSelected(show: Show): Promise<void> {
     const ids = Array.from(this.selected());
     const to = await this.picker().pick(
@@ -408,7 +408,7 @@ export class ShowDetail {
     void this.store.updateEpisode(episode.id, patch);
   }
 
-  /** Episodes that are no longer of the show are no longer ticked, nor open. */
+  /** Episodes that are no longer of the show are no longer checked, nor open. */
   private forgetGone(show: Show | null): void {
     const ids = new Set(show?.episodes.map((episode) => episode.id) ?? []);
     if (Array.from(this.selected()).some((id) => !ids.has(id))) {

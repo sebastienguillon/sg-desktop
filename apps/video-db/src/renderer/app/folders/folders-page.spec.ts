@@ -164,7 +164,7 @@ describe('FoldersPage', () => {
     expect(worker.callsTo('scanRoot')).toEqual([]);
   });
 
-  it('adds nothing when the dialog is cancelled, and says why a folder is refused', async () => {
+  it('adds nothing when the dialog is canceled, and says why a folder is refused', async () => {
     await mount();
 
     await click('Add a film folder…');
@@ -273,7 +273,7 @@ describe('FoldersPage', () => {
     roots = [
       {
         ...films,
-        lastScan: report({ outcome: 'cancelled', counts: { ...NO_COUNTS, found: 9, added: 4 } }),
+        lastScan: report({ outcome: 'canceled', counts: { ...NO_COUNTS, found: 9, added: 4 } }),
       },
     ];
     await mount();
@@ -289,7 +289,7 @@ describe('FoldersPage', () => {
 
     await click('Remove this folder from the list');
     expect(text('.confirm')).toContain(
-      'Take this folder off the list? Its 500 files leave the catalogue. Nothing is deleted on disk.',
+      'Take this folder off the list? Its 500 files leave the catalog. Nothing is deleted on disk.',
     );
     await click('Keep');
     expect(host.querySelector('.confirm')).toBeNull();
@@ -303,12 +303,12 @@ describe('FoldersPage', () => {
   it('says why a scan could not start', async () => {
     await mount();
     worker.respond('scanRoot', () =>
-      Promise.reject(new Error('The folder cannot be reached: D:\\Media\\Films.')),
+      Promise.reject(new Error('Cannot reach the folder: D:\\Media\\Films.')),
     );
 
     await click('Scan');
 
-    expect(text('.error')).toBe('The folder cannot be reached: D:\\Media\\Films.');
+    expect(text('.error')).toBe('Cannot reach the folder: D:\\Media\\Films.');
   });
 
   it('shows how far the reading of running times is', async () => {

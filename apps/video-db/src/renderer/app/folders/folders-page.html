@@ -5,9 +5,9 @@
 <main class="page">
   <section>
     <p class="lead">
-      The catalogue lists the video files below these folders. Their files are read only when they
-      are scanned: here, one folder at a time, or all the folders of a kind with Rescan. Scan again
-      after adding, renaming or moving files: a file that was renamed or moved is recognised by its
+      The catalog lists the video files below these folders. Their files are read only when they are
+      scanned: here, one folder at a time, or all the folders of a kind with Rescan. Scan again
+      after adding, renaming or moving files: a file that was renamed or moved is recognized by its
       content. When the app opens, it lists the film folders to say what changed since their last
       scan, without opening any file; Settings can turn that off.
     </p>
@@ -60,7 +60,7 @@
                   <div class="below confirm">
                     <span>
                       Take this folder off the list? Its {{ files(root.fileCount) }} leave the
-                      catalogue. Nothing is deleted on disk.
+                      catalog. Nothing is deleted on disk.
                     </span>
                     <button type="button" class="button danger" (click)="remove(root.id)">
                       Remove
@@ -91,7 +91,7 @@
                             {{ found(report.counts) }}
                           </p>
                         }
-                        @case ('cancelled') {
+                        @case ('canceled') {
                           <p>
                             Scan stopped before its end on
                             {{ report.finishedAt | date: 'yyyy-MM-dd HH:mm' }}.
@@ -107,8 +107,8 @@
                                 <p>
                                   <strong>Nothing was changed.</strong> This folder is on another
                                   disk than at its last scan. If the drive was replaced, scan
-                                  anyway: its files are matched to the catalogue by their content.
-                                  If not, check that the right drive is connected.
+                                  anyway: its files are matched to the catalog by their content. If
+                                  not, check that the right drive is connected.
                                 </p>
                               } @else {
                                 <p>
@@ -116,7 +116,7 @@
                                   {{ report.counts.missing }} of the files known in this folder were
                                   not found. If the drive is not fully connected or readable, see to
                                   that first. If the files are really gone, scan anyway: they stay
-                                  in the catalogue, marked missing.
+                                  in the catalog, marked missing.
                                 </p>
                               }
                               <button
@@ -165,8 +165,8 @@
     @if (probeUnavailable()) {
       <p class="notice" role="status">
         <app-icon name="alert" />
-        The last scan could not read how long the films run: ffprobe, which comes with FFmpeg, was
-        not found on this computer. Install FFmpeg and scan again.
+        Cannot read how long the films run: ffprobe, which comes with FFmpeg, was not found on this
+        computer. Install FFmpeg and scan again.
       </p>
     }
   </section>

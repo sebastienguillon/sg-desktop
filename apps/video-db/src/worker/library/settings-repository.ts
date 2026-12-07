@@ -30,7 +30,7 @@ function prepareStatements(db: Db) {
   };
 }
 
-/** User preferences, stored in the catalogue. A stored value that makes no sense is passed over. */
+/** User preferences, stored in the catalog. A stored value that makes no sense is passed over. */
 export class SettingsRepository {
   private readonly statements: ReturnType<typeof prepareStatements>;
   /** Lookups are in English, whatever the language of the system, until the user says otherwise. */

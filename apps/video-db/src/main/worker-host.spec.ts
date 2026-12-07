@@ -1,4 +1,4 @@
-import { NEWER_CATALOGUE_EXIT_CODE } from '@shared/worker-api';
+import { NEWER_CATALOG_EXIT_CODE } from '@shared/worker-api';
 import type { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkerHost } from './worker-host';
@@ -32,8 +32,8 @@ vi.mock('electron', async () => {
 });
 
 describe('WorkerHost', () => {
-  /** Called when the worker ended because the catalogue was made by a newer version. */
-  let onNewerCatalogue: ReturnType<typeof vi.fn<() => void>>;
+  /** Called when the worker ended because the catalog was made by a newer version. */
+  let onNewerCatalog: ReturnType<typeof vi.fn<() => void>>;
   let host: WorkerHost;
 
   /** Ends the worker process started last, as the process itself would. */
@@ -47,13 +47,13 @@ describe('WorkerHost', () => {
     vi.useFakeTimers();
     // The host logs each exit as an error.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    onNewerCatalogue = vi.fn<() => void>();
+    onNewerCatalog = vi.fn<() => void>();
     host = new WorkerHost({
       entry: 'worker.js',
       dataDir: 'data',
       resourcesDir: 'resources',
       appVersion: '0.0.0',
-      onNewerCatalogue,
+      onNewerCatalog,
     });
     host.start();
   });
@@ -69,16 +69,16 @@ describe('WorkerHost', () => {
     ]);
   });
 
-  it('says once that the catalogue was made by a newer version, and starts no worker again', async () => {
+  it('says once that the catalog was made by a newer version, and starts no worker again', async () => {
     const pending = host.call('resolvePath', 1);
 
-    exit(NEWER_CATALOGUE_EXIT_CODE);
+    exit(NEWER_CATALOG_EXIT_CODE);
 
     await expect(pending).rejects.toThrow('The worker process exited');
-    expect(onNewerCatalogue).toHaveBeenCalledTimes(1);
+    expect(onNewerCatalog).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(forked).toHaveLength(1);
-    expect(onNewerCatalogue).toHaveBeenCalledTimes(1);
+    expect(onNewerCatalog).toHaveBeenCalledTimes(1);
     await expect(host.call('resolvePath', 1)).rejects.toThrow('The worker is not running');
   });
 
@@ -89,17 +89,17 @@ describe('WorkerHost', () => {
     expect(forked).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(forked).toHaveLength(2);
-    expect(onNewerCatalogue).not.toHaveBeenCalled();
+    expect(onNewerCatalog).not.toHaveBeenCalled();
   });
 
   it('says nothing of a worker that ends while the app is stopping', async () => {
     const stopping = host.stop();
 
-    exit(NEWER_CATALOGUE_EXIT_CODE);
+    exit(NEWER_CATALOG_EXIT_CODE);
     await stopping;
 
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(onNewerCatalogue).not.toHaveBeenCalled();
+    expect(onNewerCatalog).not.toHaveBeenCalled();
     expect(forked).toHaveLength(1);
   });
 });

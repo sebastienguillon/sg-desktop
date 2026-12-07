@@ -105,7 +105,7 @@ function prepareStatements(db: Db) {
 }
 
 /**
- * The people the films and shows of the catalogue credit: who directed or created them, who is in
+ * The people the films and shows of the catalog credit: who directed or created them, who is in
  * them. A person has one name, which credits show, and other spellings, which find them too: in a
  * search of people, of films and shows, and when a credit is typed or looked up. Every method that
  * writes leaves the search text of the titles they are credited in up to date.
@@ -151,7 +151,7 @@ export class PeopleRepository {
     return this.statements.summaries.all(jsonIds(ids)).map(summary);
   }
 
-  /** A person with what they are credited in; `null` once they are no longer in the catalogue. */
+  /** A person with what they are credited in; `null` once they are no longer in the catalog. */
   detail(id: number): PersonDetail | null {
     const row = this.statements.summaries.get(jsonIds([id]));
     if (row === undefined) {
@@ -244,7 +244,7 @@ export class PeopleRepository {
   private require(id: number): PersonRow {
     const person = this.statements.get.get(id);
     if (person === undefined) {
-      throw new Error('This person is no longer in the catalogue.');
+      throw new Error('This person is no longer in the catalog.');
     }
     return person;
   }

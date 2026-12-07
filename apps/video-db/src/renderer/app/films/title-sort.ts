@@ -8,7 +8,7 @@ export const TITLE_SORTS: readonly { readonly field: TitleSortField; readonly la
 ];
 
 /**
- * The order after asking to sort by `field`: by it, or the other way round when already by it.
+ * The order after asking to sort by `field`: by it, or the other way around when already by it.
  * What was added last comes first when first sorted by date added.
  */
 export function sortedBy(sort: TitleSortOrder, field: TitleSortField): TitleSortOrder {

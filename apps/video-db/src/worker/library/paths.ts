@@ -40,7 +40,7 @@ export function isIgnoredDirectory(name: string): boolean {
 }
 
 /**
- * A file the catalogue lists, by its name alone. Hidden files (including macOS `._` AppleDouble
+ * A file the catalog lists, by its name alone. Hidden files (including macOS `._` AppleDouble
  * files on external drives) are skipped.
  */
 export function isVideoFile(filePath: string): boolean {
@@ -52,7 +52,7 @@ export function extensionOf(name: string): string {
   return path.extname(name).slice(1).toLowerCase();
 }
 
-/** `filePath`, which lies below `root`, as the catalogue stores it: `/`-separated, as on disk. */
+/** `filePath`, which lies below `root`, as the catalog stores it: `/`-separated, as on disk. */
 export function toRelative(root: string, filePath: string): string {
   return path.relative(root, filePath).split(path.sep).join('/');
 }

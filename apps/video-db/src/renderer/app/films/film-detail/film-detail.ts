@@ -32,7 +32,7 @@ const PARTS = [1, 2, 3, 4, 5, 6] as const;
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
 /**
- * All the catalogue knows of one film, where the user corrects and completes it. A field is saved
+ * All the catalog knows of one film, where the user corrects and completes it. A field is saved
  * when it is left or Enter is pressed; nothing is shown as saved before the worker has it.
  */
 @Component({
@@ -62,7 +62,7 @@ export class FilmDetail {
     const file = film?.poster ?? null;
     return file === null ? null : posterUrl(file, film?.lookedUpAt ?? null);
   });
-  /** Names the catalogue knows that hold what is being typed in a name field. */
+  /** Names the catalog knows that hold what is being typed in a name field. */
   protected readonly suggestions = signal<readonly string[]>([]);
   protected readonly deleting = signal(false);
   protected readonly ratings = [1, 2, 3, 4, 5] as const;

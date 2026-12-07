@@ -1,4 +1,4 @@
-/** Data shared by the catalogue worker, the main process and the renderer. */
+/** Data shared by the catalog worker, the main process and the renderer. */
 
 /**
  * What a listed folder holds: its files become films, or the episodes of series. Each kind is
@@ -24,7 +24,7 @@ export interface LibraryRoot {
 }
 
 /**
- * `missing`: not found by the last scan of its folder; it stays in the catalogue. `unreadable`: on
+ * `missing`: not found by the last scan of its folder; it stays in the catalog. `unreadable`: on
  * disk, but its content could not be read, so it has no signature yet.
  */
 export type FileState = 'present' | 'missing' | 'unreadable';
@@ -80,7 +80,7 @@ export interface SearchResult {
 }
 
 /**
- * Where a value of the catalogue comes from: read from the name of a file or of a folder, typed by
+ * Where a value of the catalog comes from: read from the name of a file or of a folder, typed by
  * the user, or looked up on TMDb. What the user typed is never written over.
  */
 export type Source = 'file' | 'folder' | 'user' | 'tmdb';
@@ -140,7 +140,7 @@ export interface TitleFile {
   readonly version: string;
 }
 
-/** All the catalogue knows of a film. */
+/** All the catalog knows of a film. */
 export interface TitleDetail {
   readonly id: number;
   readonly name: string;
@@ -211,10 +211,10 @@ export interface LookupReport {
   readonly startedAt: number;
   readonly finishedAt: number;
   /**
-   * `cancelled`: stopped when asked. `failed`: stopped by what every lookup would meet, as a key
+   * `canceled`: stopped when asked. `failed`: stopped by what every lookup would meet, as a key
    * TMDb refuses: `error` says what.
    */
-  readonly outcome: 'done' | 'cancelled' | 'failed';
+  readonly outcome: 'done' | 'canceled' | 'failed';
   readonly done: number;
   readonly total: number;
   readonly matched: number;
@@ -224,7 +224,7 @@ export interface LookupReport {
   readonly error: string | null;
 }
 
-/** What a film is looked up by: this, and nothing else of the catalogue, is sent to TMDb. */
+/** What a film is looked up by: this, and nothing else of the catalog, is sent to TMDb. */
 export interface LookupQuery {
   readonly name: string;
   readonly year: number | null;
@@ -325,7 +325,7 @@ export interface Episode {
   readonly lookedUp: boolean;
 }
 
-/** All the catalogue knows of a show. */
+/** All the catalog knows of a show. */
 export interface ShowDetail {
   readonly id: number;
   readonly name: string;
@@ -459,17 +459,17 @@ export interface ScanCounts {
   readonly found: number;
   /** Same path, size and date as before: not opened. */
   readonly unchanged: number;
-  /** New to the catalogue. */
+  /** New to the catalog. */
   readonly added: number;
   /** Among `added`: copies of a file that is still on disk elsewhere. */
   readonly duplicates: number;
-  /** Renamed or moved since the last scan, and recognised: they keep what the catalogue knows. */
+  /** Renamed or moved since the last scan, and recognized: they keep what the catalog knows. */
   readonly moved: number;
   /** Same path, other content. */
   readonly changed: number;
   /** Missing files found again where they were. */
   readonly returned: number;
-  /** No longer found: they stay in the catalogue, marked missing. */
+  /** No longer found: they stay in the catalog, marked missing. */
   readonly missing: number;
   /** On disk, but their content could not be read. */
   readonly unreadable: number;
@@ -494,8 +494,8 @@ export const NO_COUNTS: ScanCounts = {
  */
 export type ScanHold = 'other-volume' | 'mostly-missing';
 
-/** `held`: nothing was written, see `ScanReport.hold`. `cancelled`: what was read so far is kept. */
-export type ScanOutcome = 'done' | 'cancelled' | 'held';
+/** `held`: nothing was written, see `ScanReport.hold`. `canceled`: what was read so far is kept. */
+export type ScanOutcome = 'done' | 'canceled' | 'held';
 
 export interface ScanProblem {
   /** Path below the listed folder, `/`-separated. */
@@ -509,7 +509,7 @@ export interface ScanReport {
   readonly finishedAt: number;
   readonly outcome: ScanOutcome;
   readonly hold: ScanHold | null;
-  /** For a held scan: what it would do. For a cancelled one: what it did before it stopped. */
+  /** For a held scan: what it would do. For a canceled one: what it did before it stopped. */
   readonly counts: ScanCounts;
   /** The first files that could not be read. */
   readonly problems: readonly ScanProblem[];
@@ -521,16 +521,16 @@ export const MAX_SCAN_PROBLEMS = 50;
 /**
  * What changed in the folders of one kind since their last scan, as a listing of them tells it: no
  * file was opened and nothing was written. A file moved in a way that only its content tells, to
- * another disk for instance, counts as one new and one gone until a scan recognises it.
+ * another disk for instance, counts as one new and one gone until a scan recognizes it.
  */
 export interface FolderChanges {
   readonly kind: FolderKind;
   readonly checkedAt: number;
-  /** At a path the catalogue does not know. */
+  /** At a path the catalog does not know. */
   readonly added: number;
   /** At a known path, with another size or date. */
   readonly changed: number;
-  /** Renamed or moved on the same disk: recognised by the listing already. */
+  /** Renamed or moved on the same disk: recognized by the listing already. */
   readonly moved: number;
   /** No longer where they were. */
   readonly gone: number;
@@ -555,8 +555,8 @@ export interface RescanReport {
   readonly kind: FolderKind;
   readonly startedAt: number;
   readonly finishedAt: number;
-  /** `cancelled`: stopped before its end; what it did not reach is as it was. */
-  readonly outcome: 'done' | 'cancelled';
+  /** `canceled`: stopped before its end; what it did not reach is as it was. */
+  readonly outcome: 'done' | 'canceled';
   /** What the scans of its folders found, added up. A held scan changed nothing and counts none. */
   readonly counts: ScanCounts;
   /** Folders whose scan was held for a confirmation (see `ScanHold`): nothing changed in them. */

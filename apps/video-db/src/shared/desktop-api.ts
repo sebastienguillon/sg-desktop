@@ -4,7 +4,7 @@ import { MESSAGE_PREFIX } from './product';
 /** API the preload script exposes to the renderer as `window[BRIDGE_NAME]`. */
 export interface DesktopBridge {
   readonly platform: string;
-  /** Asks the main process for a MessagePort to the catalogue worker (delivered via `window.postMessage`). */
+  /** Asks the main process for a MessagePort to the catalog worker (delivered via `window.postMessage`). */
   readonly requestWorkerPort: () => void;
   readonly pickFolder: () => Promise<string | null>;
   /** Opens a file in the system's player for it. */
@@ -12,10 +12,10 @@ export interface DesktopBridge {
   /** Shows a file in the system's file manager. */
   readonly revealFile: (id: number) => Promise<void>;
   /**
-   * Asks where, then writes all of the catalogue there as JSON. Resolves with what was written, or
+   * Asks where, then writes all of the catalog there as JSON. Resolves with what was written, or
    * `null` when the user gave up.
    */
-  readonly exportCatalogue: () => Promise<ExportSummary | null>;
+  readonly exportCatalog: () => Promise<ExportSummary | null>;
   /** Whether a key for TMDb is known. The key itself never comes back to the page. */
   readonly lookupKeyStatus: () => Promise<LookupKeyStatus>;
   /**
@@ -31,7 +31,7 @@ export const IpcChannel = {
   pickFolder: 'dialog:pick-folder',
   openFile: 'shell:open-file',
   revealFile: 'shell:reveal-file',
-  exportCatalogue: 'catalogue:export',
+  exportCatalog: 'catalog:export',
   lookupKeyStatus: 'lookup:key-status',
   setLookupKey: 'lookup:set-key',
 } as const;

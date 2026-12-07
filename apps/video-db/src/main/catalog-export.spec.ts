@@ -1,10 +1,10 @@
 import type { ExportSummary } from '@shared/model';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { exportCatalogue, isInside } from './catalogue-export';
+import { exportCatalog, isInside } from './catalog-export';
 import type { WorkerHost } from './worker-host';
 
-describe('exportCatalogue', () => {
+describe('exportCatalog', () => {
   const dataDir = path.resolve('/profile/VideoDB');
   const exported: ExportSummary = {
     path: '',
@@ -24,15 +24,15 @@ describe('exportCatalogue', () => {
     return { calls, worker };
   };
 
-  it('has the worker export the catalogue to the chosen file', async () => {
+  it('has the worker export the catalog to the chosen file', async () => {
     const { calls, worker } = setup();
     const destination = path.resolve('/profile/Documents/VideoDB 2026-12-06.json');
 
-    await expect(exportCatalogue(worker, destination, dataDir)).resolves.toEqual({
+    await expect(exportCatalog(worker, destination, dataDir)).resolves.toEqual({
       ...exported,
       path: destination,
     });
-    expect(calls).toEqual([['exportCatalogue', destination]]);
+    expect(calls).toEqual([['exportCatalog', destination]]);
   });
 
   it('refuses a place inside the data folder without asking the worker', async () => {
@@ -40,10 +40,10 @@ describe('exportCatalogue', () => {
 
     for (const destination of [
       dataDir,
-      path.join(dataDir, 'catalogue.db'),
+      path.join(dataDir, 'catalog.db'),
       path.join(dataDir, 'backups', 'export.json'),
     ]) {
-      await expect(exportCatalogue(worker, destination, dataDir)).rejects.toThrow(
+      await expect(exportCatalog(worker, destination, dataDir)).rejects.toThrow(
         "Choose a place outside VideoDB's data folder for the export.",
       );
     }
@@ -55,14 +55,14 @@ describe('isInside', () => {
   it('ignores case on macOS and Windows, and Unicode normalization on macOS', () => {
     const mac = '/Users/Claire/Library/Application Support/VideoDB';
     expect(
-      isInside(mac, '/users/CLAIRE/library/application support/videodb/catalogue.db', 'darwin'),
+      isInside(mac, '/users/CLAIRE/library/application support/videodb/catalog.db', 'darwin'),
     ).toBe(true);
     const accented = '/Users/René/Library/Application Support/VideoDB';
-    expect(isInside(accented, `${accented.normalize('NFD')}/catalogue.db`, 'darwin')).toBe(true);
+    expect(isInside(accented, `${accented.normalize('NFD')}/catalog.db`, 'darwin')).toBe(true);
 
     const windows = 'C:\\Users\\Claire\\AppData\\Roaming\\VideoDB';
     expect(
-      isInside(windows, 'c:\\users\\claire\\appdata\\roaming\\videodb\\catalogue.db', 'win32'),
+      isInside(windows, 'c:\\users\\claire\\appdata\\roaming\\videodb\\catalog.db', 'win32'),
     ).toBe(true);
     expect(
       isInside(windows, 'C:/Users/Claire/AppData/Roaming/VideoDB/backups/a.json', 'win32'),
@@ -71,8 +71,8 @@ describe('isInside', () => {
 
   it('respects case on Linux', () => {
     const linux = '/home/claire/.config/VideoDB';
-    expect(isInside(linux, '/home/claire/.config/VideoDB/catalogue.db', 'linux')).toBe(true);
-    expect(isInside(linux, '/home/claire/.config/videodb/catalogue.db', 'linux')).toBe(false);
+    expect(isInside(linux, '/home/claire/.config/VideoDB/catalog.db', 'linux')).toBe(true);
+    expect(isInside(linux, '/home/claire/.config/videodb/catalog.db', 'linux')).toBe(false);
   });
 
   it('includes the folder itself, but not its parent or a folder sharing its name', () => {

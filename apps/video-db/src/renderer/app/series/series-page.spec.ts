@@ -108,7 +108,7 @@ describe('SeriesPage', () => {
     field.dispatchEvent(new Event('change'));
     await render();
   };
-  const tick = async (box: HTMLInputElement | null | undefined, on = true): Promise<void> => {
+  const check = async (box: HTMLInputElement | null | undefined, on = true): Promise<void> => {
     if (box === null || box === undefined) {
       throw new Error('No such box');
     }
@@ -354,10 +354,10 @@ describe('SeriesPage', () => {
     await mount();
     await focus(0);
 
-    await tick(line('S01E02').querySelector('.seen-box'));
+    await check(line('S01E02').querySelector('.seen-box'));
     expect(worker.callsTo('setEpisodesSeen')).toEqual([[[12], true]]);
 
-    await tick(line('S01E01').querySelector('.seen-box'), false);
+    await check(line('S01E01').querySelector('.seen-box'), false);
     expect(worker.callsTo('setEpisodesSeen').at(-1)).toEqual([[11], false]);
 
     host.querySelectorAll<HTMLButtonElement>('app-show-detail .season-head button')[0]?.click();
@@ -446,14 +446,14 @@ describe('SeriesPage', () => {
     expect(line('S01E02').querySelector('.more img.frame')).not.toBeNull();
   });
 
-  it('gives the episodes ticked to another show, then shows it', async () => {
+  it('gives the episodes checked to another show, then shows it', async () => {
     await mount();
     await focus(0);
     expect(host.querySelector('app-show-detail .selection')).toBeNull();
 
-    await tick(line('S01E02').querySelector('.line input[type=checkbox]'));
-    await tick(line('S02E01').querySelector('.line input[type=checkbox]'));
-    expect(text('app-show-detail .selection')).toBe('2 ticked Seen Not seen Of another show…');
+    await check(line('S01E02').querySelector('.line input[type=checkbox]'));
+    await check(line('S02E01').querySelector('.line input[type=checkbox]'));
+    expect(text('app-show-detail .selection')).toBe('2 checked Seen Not seen Of another show…');
 
     await click('Of another show…', 'app-show-detail');
     const dialog = host.querySelector('app-show-picker dialog');
@@ -476,14 +476,14 @@ describe('SeriesPage', () => {
     );
   });
 
-  it('gives the episodes ticked to a new show named in the picker', async () => {
+  it('gives the episodes checked to a new show named in the picker', async () => {
     await mount();
     await focus(0);
     host
       .querySelectorAll<HTMLInputElement>('app-show-detail .season-head input[type=checkbox]')[1]
       ?.click();
     await render();
-    expect(text('app-show-detail .selection .ticked')).toBe('1 ticked');
+    expect(text('app-show-detail .selection .checked')).toBe('1 checked');
 
     await click('Of another show…', 'app-show-detail');
     await type(host.querySelector('app-show-picker input'), 'Harbor Street: The Specials');
@@ -524,7 +524,7 @@ describe('SeriesPage', () => {
     await render();
     await click('Remove the episode…', 'app-show-detail');
     expect(text('app-show-detail .episode-foot .ask')).toBe(
-      'Take this episode out of the catalogue? Its files stay listed, and nothing is deleted on disk.',
+      'Take this episode out of the catalog? Its files stay listed, and nothing is deleted on disk.',
     );
     await click('Remove the episode', 'app-show-detail');
 
@@ -614,7 +614,7 @@ describe('SeriesPage', () => {
       await click('Look up 2 shows', 'app-many-lookups');
 
       expect(text('.news.lookups .news-text')).toBe(
-        'The shows could not be looked up: Films are being looked up already.',
+        'Cannot look up the shows: Films are being looked up already.',
       );
     });
 

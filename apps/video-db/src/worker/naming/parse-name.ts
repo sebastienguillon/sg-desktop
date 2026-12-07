@@ -367,7 +367,7 @@ function withoutPeople(title: string, people: ReadonlySet<string>): string {
   return dropped && kept.some((part) => /[\p{L}\p{N}]/u.test(part)) ? kept.join('') : title;
 }
 
-function capitalised(text: string): string {
+function capitalized(text: string): string {
   return text.replaceAll(
     /(?<![\p{L}\p{N}'’])\p{L}[\p{L}'’]*/gu,
     (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
@@ -387,7 +387,7 @@ function tidy(text: string, people: ReadonlySet<string>): string {
   const letters = title.replaceAll(/[^\p{L}]+/gu, '');
   const shouting = letters === letters.toUpperCase() && title.includes(' ') && title.length > 8;
   return letters !== '' && (letters === letters.toLowerCase() || shouting)
-    ? capitalised(title)
+    ? capitalized(title)
     : title;
 }
 

@@ -16,7 +16,7 @@ const EVENT_NAMES = Object.keys({
 } satisfies Record<keyof LibraryEvents, true>) as (keyof LibraryEvents)[];
 
 /**
- * Talks to the catalogue worker over a MessagePort that the main process hands to this window.
+ * Talks to the catalog worker over a MessagePort that the main process hands to this window.
  * If the worker restarts, a new port arrives: calls resume on it and `generation` increments so
  * that state derived from the worker can be reloaded.
  */

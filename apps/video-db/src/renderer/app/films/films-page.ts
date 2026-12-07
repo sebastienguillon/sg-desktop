@@ -285,11 +285,11 @@ export class FilmsPage {
     this.lookups.error.set(null);
   }
 
-  /** Writes all of the catalogue to a file that the user chooses. */
+  /** Writes all of the catalog to a file that the user chooses. */
   protected async export(): Promise<void> {
     this.exported.set(null);
     try {
-      const summary = await this.desktop.exportCatalogue();
+      const summary = await this.desktop.exportCatalog();
       if (summary !== null) {
         this.exported.set(
           `Exported ${plural(summary.titles, 'film')}, ${plural(summary.shows, 'show')} and ${plural(summary.files, 'file')} to ${summary.path}`,
@@ -297,7 +297,7 @@ export class FilmsPage {
       }
     } catch (error) {
       log.warn('Cannot export:', error);
-      this.exported.set(`The export failed: ${ipcErrorMessage(error)}`);
+      this.exported.set(`Cannot export the catalog: ${ipcErrorMessage(error)}`);
     }
   }
 

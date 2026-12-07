@@ -51,11 +51,11 @@ export class Frames {
     render: (signal: AbortSignal) => Promise<Uint8Array>,
   ): Promise<string> {
     if (this.stopping.signal.aborted) {
-      return Promise.reject(new Error('The catalogue is closing.'));
+      return Promise.reject(new Error('The catalog is closing.'));
     }
     const name = frameName(signature);
     if (name === null) {
-      return Promise.reject(new Error('This file could not be read: it has no frame.'));
+      return Promise.reject(new Error('Cannot take a frame: this file could not be read.'));
     }
     if (this.names().has(name)) {
       return Promise.resolve(name);
@@ -87,7 +87,7 @@ export class Frames {
     await Promise.allSettled([...this.pending.values()]);
   }
 
-  /** Deletes the frames of contents that no file of the catalogue has any more. */
+  /** Deletes the frames of contents that no file of the catalog has any more. */
   keepOnly(signatures: Iterable<string>): void {
     const kept = new Set<string>();
     for (const signature of signatures) {

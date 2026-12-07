@@ -66,7 +66,7 @@
   @if (rescanError(); as message) {
     <div class="news problem" role="alert">
       <app-icon class="news-icon" name="alert" />
-      <p class="news-text">The folders could not be scanned again: {{ message }}</p>
+      <p class="news-text">Cannot scan the folders again: {{ message }}</p>
       <button
         type="button"
         class="icon-button"
@@ -110,7 +110,7 @@
   @if (lookupError(); as message) {
     <div class="news problem lookups" role="alert">
       <app-icon class="news-icon" name="alert" />
-      <p class="news-text">The shows could not be looked up: {{ message }}</p>
+      <p class="news-text">Cannot look up the shows: {{ message }}</p>
       <button
         type="button"
         class="icon-button"

@@ -72,8 +72,8 @@
   }
 
   @if (selected().size > 0) {
-    <div class="selection" role="toolbar" aria-label="Episodes ticked">
-      <span class="ticked">{{ selected().size }} ticked</span>
+    <div class="selection" role="toolbar" aria-label="Episodes checked">
+      <span class="checked">{{ selected().size }} checked</span>
       <button type="button" class="button small" (click)="seeSelected(true)">Seen</button>
       <button type="button" class="button small" (click)="seeSelected(false)">Not seen</button>
       <button type="button" class="button small" (click)="moveSelected(show)">
@@ -83,8 +83,8 @@
       <button
         type="button"
         class="icon-button small"
-        aria-label="Untick them all"
-        title="Untick them all"
+        aria-label="Uncheck them all"
+        title="Uncheck them all"
         (click)="clearSelection()"
       >
         <app-icon name="x" />
@@ -97,8 +97,8 @@
       <div class="season-head">
         <input
           type="checkbox"
-          [attr.aria-label]="`Tick every episode of ${season.label}`"
-          [title]="`Tick every episode of ${season.label}`"
+          [attr.aria-label]="`Check every episode of ${season.label}`"
+          [title]="`Check every episode of ${season.label}`"
           [checked]="seasonSelected(season)"
           (change)="selectSeason(season)"
         />
@@ -124,7 +124,7 @@
             <div class="line">
               <input
                 type="checkbox"
-                [attr.aria-label]="`Tick ${code(episode)}`"
+                [attr.aria-label]="`Check ${code(episode)}`"
                 [checked]="isSelected(episode)"
                 (change)="select($event, episode)"
               />
@@ -152,7 +152,7 @@
                     >
                   }
                   @case ('none') {
-                    <span class="badge" title="No file of the catalogue is this episode"
+                    <span class="badge" title="No file of the catalog is this episode"
                       >No file</span
                     >
                   }
@@ -345,14 +345,14 @@
                       </div>
                     </li>
                   } @empty {
-                    <li class="none">No file of the catalogue is this episode.</li>
+                    <li class="none">No file of the catalog is this episode.</li>
                   }
                 </ul>
 
                 <div class="episode-foot">
                   @if (deletingEpisode() === episode.id) {
                     <span class="ask">
-                      Take this episode out of the catalogue? Its files stay listed, and nothing is
+                      Take this episode out of the catalog? Its files stay listed, and nothing is
                       deleted on disk.
                     </span>
                     <button
@@ -383,7 +383,7 @@
     </section>
   } @empty {
     <section>
-      <p class="none">No episode of this show is in the catalogue.</p>
+      <p class="none">No episode of this show is in the catalog.</p>
     </section>
   }
 
@@ -491,8 +491,8 @@
   <footer class="foot">
     @if (deleting()) {
       <span class="ask">
-        Take this show and its episodes out of the catalogue? Their files stay listed, and nothing
-        is deleted on disk.
+        Take this show and its episodes out of the catalog? Their files stay listed, and nothing is
+        deleted on disk.
       </span>
       <button type="button" class="button danger" (click)="remove(show)">Remove the show</button>
       <button type="button" class="button" (click)="deleting.set(false)">Keep</button>

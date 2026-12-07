@@ -24,7 +24,7 @@ function prepareStatements(db: Db) {
  * films are only ever added, and files given to them. The files of series folders are left alone:
  * they are episodes.
  *
- * It reads the catalogue alone, never a folder: it may run at any time.
+ * It reads the catalog alone, never a folder: it may run at any time.
  */
 export class Proposer {
   private readonly db: Db;

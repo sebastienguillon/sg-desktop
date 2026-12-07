@@ -94,7 +94,7 @@ function grab(
         } else {
           // What ffmpeg said is for the log; the user is told what it means.
           const said = stderr.toString('utf8').trim().split(/\r?\n/).at(-1) ?? error?.message;
-          reject(new Error('No frame of this file could be read.', { cause: said }));
+          reject(new Error('Cannot read a frame of this file.', { cause: said }));
         }
       },
     );

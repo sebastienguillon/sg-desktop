@@ -214,7 +214,7 @@ describe('Library', () => {
     await client.call('cancelScan');
     proceed.resolve(undefined);
 
-    expect(await first).toMatchObject({ outcome: 'cancelled', counts: { added: 1 } });
+    expect(await first).toMatchObject({ outcome: 'canceled', counts: { added: 1 } });
     expect((await client.call('getStatus')).scan).toBeNull();
     expect((await client.call('scanRoot', root.id)).outcome).toBe('done');
   });
@@ -223,7 +223,7 @@ describe('Library', () => {
     const root = await client.call('addRoot', films, 'films');
     rmSync(films, { recursive: true });
 
-    await expect(client.call('scanRoot', root.id)).rejects.toThrow('cannot be reached');
+    await expect(client.call('scanRoot', root.id)).rejects.toThrow('Cannot reach the folder');
     expect((await client.call('listRoots'))[0]).toMatchObject({ online: false });
     expect((await client.call('getStatus')).scan).toBeNull();
   });
@@ -298,9 +298,9 @@ describe('Library', () => {
     rmSync(path.join(films, 'Amber Road (1997).mkv'));
     await client.call('scanRoot', root.id);
     await expect(client.call('takeFrame', amber?.id ?? 0)).rejects.toThrow('not on disk');
-    await expect(client.call('takeFrame', 9999)).rejects.toThrow('no longer in the catalogue');
+    await expect(client.call('takeFrame', 9999)).rejects.toThrow('no longer in the catalog');
 
-    // The frame goes once no file of the catalogue has its content, when the app starts again.
+    // The frame goes once no file of the catalog has its content, when the app starts again.
     library.start();
     expect(readdirSync(path.join(dataDir, 'frames'))).toEqual([frame]);
     await client.call('removeRoot', root.id);
@@ -322,10 +322,10 @@ describe('Library', () => {
       query: '',
       sort: { field: 'name', direction: 'asc' },
     });
-    disk.frame = () => Promise.reject(new Error('No frame of this file could be read.'));
+    disk.frame = () => Promise.reject(new Error('Cannot read a frame of this file.'));
 
     await expect(client.call('takeFrame', ids[0] ?? 0)).rejects.toThrow(
-      'No frame of this file could be read.',
+      'Cannot read a frame of this file.',
     );
     expect(existsSync(path.join(dataDir, 'frames'))).toBe(false);
   });
@@ -344,7 +344,7 @@ describe('Library', () => {
     await client.call('updateSettings', { titleSort: { field: 'year', direction: 'desc' } });
     await client.call('updateSettings', { titleView: 'grid' });
     await client.call('updateSettings', {
-      sort: { field: 'colour', direction: 'up' } as never,
+      sort: { field: 'color', direction: 'up' } as never,
       titleSort: { field: 'size', direction: 'asc' } as never,
       titleView: 'carousel' as never,
     });
@@ -360,7 +360,7 @@ describe('Library', () => {
     });
   });
 
-  it('copies the catalogue once a day when it is opened, once it lists a folder', async () => {
+  it('copies the catalog once a day when it is opened, once it lists a folder', async () => {
     library.start();
     expect(existsSync(path.join(dataDir, 'backups'))).toBe(false);
 
@@ -371,7 +371,7 @@ describe('Library', () => {
     expect(readdirSync(path.join(dataDir, 'backups'))).toHaveLength(1);
   });
 
-  it('keeps the catalogue from one launch to the next', async () => {
+  it('keeps the catalog from one launch to the next', async () => {
     write('a.mkv');
     const root = await client.call('addRoot', films, 'films');
     await client.call('scanRoot', root.id);
@@ -706,11 +706,11 @@ describe('Library', () => {
       ).toEqual(['x.mkv']);
     });
 
-    it('proposes films at launch for a catalogue that has files and no films yet', async () => {
+    it('proposes films at launch for a catalog that has files and no films yet', async () => {
       write('Cold Harbor - 1996.mkv');
       await scanned();
       await library.close();
-      const db = new Database(path.join(dataDir, 'catalogue.db'));
+      const db = new Database(path.join(dataDir, 'catalog.db'));
       db.exec('DELETE FROM title_text; DELETE FROM titles; UPDATE files SET proposed_at = NULL');
       db.close();
 
@@ -759,7 +759,7 @@ describe('Library', () => {
       expect(await film('Winter Creek')).toMatchObject({ copies: 1, durationMs: 10_800_000 });
     });
 
-    it('writes all of the catalogue to a file', async () => {
+    it('writes all of the catalog to a file', async () => {
       write('Vance, Martin/[Vance, Martin - 1988] Morning Fog.mkv');
       await scanned();
       const morning = await film('Morning Fog');
@@ -770,13 +770,13 @@ describe('Library', () => {
       await client.call('updateTitle', morning.id, { otherNames: ['Brume du matin'], rating: 5 });
       const target = path.join(dir, 'export.json');
 
-      const summary = await library.hostHandlers.exportCatalogue(target);
+      const summary = await library.hostHandlers.exportCatalog(target);
 
       expect(summary).toEqual({ path: target, titles: 1, shows: 0, files: 1 });
       expect(existsSync(`${target}.part`)).toBe(false);
       const written = JSON.parse(readFileSync(target, 'utf8')) as Record<string, unknown>;
       expect(written).toMatchObject({
-        format: 'videodb-catalogue',
+        format: 'videodb-catalog',
         version: 1,
         folders: [{ path: films }],
         files: [
@@ -806,7 +806,7 @@ describe('Library', () => {
     describe('looked up on TMDb', () => {
       const posters = (): string[] =>
         existsSync(path.join(dataDir, 'posters')) ? readdirSync(path.join(dataDir, 'posters')) : [];
-      /** A catalogue with Morning Fog in it, as a scan proposes it, and a key for lookups. */
+      /** A catalog with Morning Fog in it, as a scan proposes it, and a key for lookups. */
       const morningFog = async (
         name = '[Vance, Martin - 1988] Morning Fog.mkv',
       ): Promise<number> => {
@@ -851,7 +851,7 @@ describe('Library', () => {
         expect((await client.call('getStatus')).lookupReady).toBe(false);
       });
 
-      it('sends the name and the year of the film, and nothing else of the catalogue', async () => {
+      it('sends the name and the year of the film, and nothing else of the catalog', async () => {
         const id = await morningFog();
         await client.call('updateTitle', id, { note: 'Private note', seen: true });
 
@@ -1050,9 +1050,9 @@ describe('Library', () => {
         const id = await morningFog();
         tmdb.offline = true;
 
-        await expect(client.call('findMatches', id)).rejects.toThrow('TMDb could not be reached');
+        await expect(client.call('findMatches', id)).rejects.toThrow('Cannot reach TMDb');
         await expect(client.call('applyMatch', id, 4120, false)).rejects.toThrow(
-          'TMDb could not be reached',
+          'Cannot reach TMDb',
         );
         tmdb.offline = false;
         await expect(client.call('applyMatch', id, 1, false)).rejects.toThrow(
@@ -1102,7 +1102,7 @@ describe('Library', () => {
         await client.call('applyMatch', id, 4120, false);
         const target = path.join(dir, 'export.json');
 
-        await library.hostHandlers.exportCatalogue(target);
+        await library.hostHandlers.exportCatalog(target);
 
         const written = JSON.parse(readFileSync(target, 'utf8')) as { films: object[] };
         expect(written.films[0]).toMatchObject({
@@ -1172,7 +1172,7 @@ describe('Library', () => {
         };
 
         /** Six films, as a scan proposes them, and a key for lookups; their ids, by name. */
-        const catalogue = async (): Promise<number[]> => {
+        const catalog = async (): Promise<number[]> => {
           for (const name of [
             'Amber Tide (1984).mkv',
             'Morning Fog (1988).mkv',
@@ -1204,7 +1204,7 @@ describe('Library', () => {
           (await client.call('getTitle', (await film(name)).id))?.lookupMiss;
 
         it('gives each film the one film TMDb has by its title in its year, and lists the others to review', async () => {
-          const ids = await catalogue();
+          const ids = await catalog();
           expect(await client.call('planLookups', ids, 'film')).toEqual({
             titles: 6,
             withoutYear: 1,
@@ -1281,7 +1281,7 @@ describe('Library', () => {
         });
 
         it('takes a film off the list to review once it is looked up by hand', async () => {
-          const ids = await catalogue();
+          const ids = await catalog();
           await client.call('lookUpMany', ids, 'film');
           const harbor = (await film('North Harbor')).id;
 
@@ -1300,7 +1300,7 @@ describe('Library', () => {
         });
 
         it('looks nothing up without a key, and sends nothing', async () => {
-          const ids = await catalogue();
+          const ids = await catalog();
           await library.hostHandlers.setLookupKey(null);
 
           await expect(client.call('lookUpMany', ids, 'film')).rejects.toThrow(
@@ -1312,7 +1312,7 @@ describe('Library', () => {
         });
 
         it('asks again later when TMDb is asked too much, then stops and says why', async () => {
-          const ids = await catalogue();
+          const ids = await catalog();
           tmdb.failWith = 429;
 
           const report = await client.call('lookUpMany', ids, 'film');
@@ -1329,7 +1329,7 @@ describe('Library', () => {
         });
 
         it('stops at once when TMDb refuses the key, and leaves a film it has no more', async () => {
-          const ids = await catalogue();
+          const ids = await catalog();
           // TMDb found Amber Tide, then does not have it.
           tmdb.films = { 4120: MORNING_FOG.film };
           await client.call('lookUpMany', ids.slice(0, 2), 'film');
@@ -1356,7 +1356,7 @@ describe('Library', () => {
         });
 
         it('looks up one lot at a time, and stops after the film under way when asked', async () => {
-          const ids = await catalogue();
+          const ids = await catalog();
           let refused: unknown = null;
           whileWaiting = async () => {
             refused = await client.call('lookUpMany', ids, 'film').catch((error: unknown) => error);
@@ -1366,7 +1366,7 @@ describe('Library', () => {
           const report = await client.call('lookUpMany', ids, 'film');
 
           expect(String(refused)).toContain('Films are being looked up already.');
-          expect(report).toMatchObject({ outcome: 'cancelled', done: 1, total: 6, matched: 1 });
+          expect(report).toMatchObject({ outcome: 'canceled', done: 1, total: 6, matched: 1 });
           expect(await named('is:lookedup')).toEqual(['Amber Tide (1984)']);
           expect(await named('is:unmatched')).toEqual([]);
         });
@@ -1474,7 +1474,7 @@ describe('Library', () => {
         ]);
         expect(await named('director:oliver')).toEqual([]);
         await expect(client.call('updatePerson', 9999, { name: 'Nobody' })).rejects.toThrow(
-          'no longer in the catalogue',
+          'no longer in the catalog',
         );
       });
 
@@ -1530,11 +1530,11 @@ describe('Library', () => {
         const { id } = await person('Martin Vance');
         await expect(client.call('mergePeople', id, id)).rejects.toThrow('themselves');
         await expect(client.call('mergePeople', 9999, id)).rejects.toThrow(
-          'no longer in the catalogue',
+          'no longer in the catalog',
         );
 
         const target = path.join(dir, 'export.json');
-        await library.hostHandlers.exportCatalogue(target);
+        await library.hostHandlers.exportCatalog(target);
         const written = JSON.parse(readFileSync(target, 'utf8')) as Record<string, unknown>;
         expect(written['people']).toEqual([
           { name: 'Martin Vance', otherNames: ['Vance, Martin'], tmdbId: null },
@@ -1726,7 +1726,7 @@ describe('Library', () => {
       await client.call('cancelScan');
       const report = await pending;
 
-      expect(report.outcome).toBe('cancelled');
+      expect(report.outcome).toBe('canceled');
       expect(listed).toEqual([films]);
       expect((await client.call('getStatus')).scan).toBeNull();
     });
@@ -1997,7 +1997,7 @@ describe('Library', () => {
       await client.call('updateEpisode', wager?.id ?? 0, { seen: true, note: 'Classic' });
       const target = path.join(dir, 'export.json');
 
-      const summary = await library.hostHandlers.exportCatalogue(target);
+      const summary = await library.hostHandlers.exportCatalog(target);
 
       expect(summary).toEqual({ path: target, titles: 0, shows: 1, files: 2 });
       const written = JSON.parse(readFileSync(target, 'utf8')) as Record<string, unknown>;
@@ -2214,7 +2214,7 @@ describe('Library', () => {
         await client.call('applyMatch', id, 5200, false);
         const target = path.join(dir, 'export.json');
 
-        await library.hostHandlers.exportCatalogue(target);
+        await library.hostHandlers.exportCatalog(target);
 
         const written = JSON.parse(readFileSync(target, 'utf8')) as Record<string, unknown>;
         expect(written).toMatchObject({
@@ -2274,7 +2274,7 @@ describe('Library', () => {
         };
 
         /** Four shows as a scan proposes them, and a key for lookups; their ids, in this order. */
-        const catalogue = async (): Promise<number[]> => {
+        const catalog = async (): Promise<number[]> => {
           writeShow('Harbor Street/Harbor Street - 1x02 - The Nightwatch.avi');
           writeShow('Flatmates/Flatmates - S01E01.avi');
           writeShow('The Mailroom/The Mailroom - S01E01.avi');
@@ -2310,7 +2310,7 @@ describe('Library', () => {
           (await client.call('getShow', await showId(name)))?.lookupMiss;
 
         it('gives each show the one show TMDb has by its name, its episodes their titles, and lists the others to review', async () => {
-          const ids = await catalogue();
+          const ids = await catalog();
           expect(await client.call('planLookups', ids, 'show')).toEqual({
             titles: 4,
             withoutYear: 0,
@@ -2383,7 +2383,7 @@ describe('Library', () => {
         });
 
         it('reads up to three pages of shows by the name of a show without a year', async () => {
-          const ids = await catalogue();
+          const ids = await catalog();
           tmdb.showPages = 5;
           tmdb.searchShows = (parameters) =>
             ({
@@ -2402,7 +2402,7 @@ describe('Library', () => {
         });
 
         it('looks up films or shows, one lot at a time', async () => {
-          const ids = await catalogue();
+          const ids = await catalog();
           let refused: unknown = null;
           whileWaiting = async () => {
             refused = await client.call('lookUpMany', [], 'film').catch((error: unknown) => error);
@@ -2412,7 +2412,7 @@ describe('Library', () => {
           const report = await client.call('lookUpMany', ids, 'show');
 
           expect(String(refused)).toContain('Shows are being looked up already.');
-          expect(report).toMatchObject({ subject: 'show', outcome: 'cancelled', done: 1 });
+          expect(report).toMatchObject({ subject: 'show', outcome: 'canceled', done: 1 });
         });
       });
     });

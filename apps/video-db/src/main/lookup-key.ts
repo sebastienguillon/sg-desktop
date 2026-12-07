@@ -13,7 +13,7 @@ export interface Safe {
 
 /**
  * Keeps the user's key for TMDb. It is saved encrypted by the system (DPAPI on Windows, the
- * Keychain on macOS, the secret service on Linux), in a file of its own: not in the catalogue,
+ * Keychain on macOS, the secret service on Linux), in a file of its own: not in the catalog,
  * whose copies and exports must be free to leave the computer. Where the system cannot encrypt, the
  * key is kept in memory until the app closes, and nothing is written.
  */

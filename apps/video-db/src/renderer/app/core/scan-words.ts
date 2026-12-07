@@ -53,7 +53,7 @@ export function rescanWords(report: RescanReport): string[] {
   const sentences: string[] = [];
   const counts = countsWords(report.counts);
   const folders = foldersOf(report.kind);
-  if (report.outcome === 'cancelled') {
+  if (report.outcome === 'canceled') {
     const done = counts.length === 0 ? '' : `: ${counts.join(', ')}`;
     sentences.push(
       `The rescan of the ${folders} stopped before its end${done}. Files it did not reach are as they were.`,

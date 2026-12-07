@@ -2,7 +2,7 @@
   "name": "video-db",
   "productName": "VideoDB",
   "version": "2026.11.0-alpha.0",
-  "description": "Catalogue your films and series, and find one fast.",
+  "description": "Catalog your films and series, and find one fast.",
   "author": "Sébastien Guillon",
   "license": "MIT",
   "private": true,

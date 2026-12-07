@@ -74,7 +74,7 @@ export const fakeDesktop: DesktopBridge = {
   pickFolder: () => Promise.resolve(null),
   openFile: () => Promise.resolve(),
   revealFile: () => Promise.resolve(),
-  exportCatalogue: () => Promise.resolve(null),
+  exportCatalog: () => Promise.resolve(null),
   lookupKeyStatus: () => Promise.resolve({ kept: 'none' }),
   setLookupKey: () => Promise.resolve({ kept: 'none' }),
 };

@@ -234,7 +234,7 @@ describe('BrowserPage', () => {
     ]);
   });
 
-  it('counts the files listed, of those the catalogue holds, and the missing ones', async () => {
+  it('counts the files listed, of those the catalog holds, and the missing ones', async () => {
     worker.respond('getStatus', () => status({ fileCount: 2, missingCount: 1 }));
     await mount();
     expect(text('app-status-bar')).toBe('2 files 1 missing');

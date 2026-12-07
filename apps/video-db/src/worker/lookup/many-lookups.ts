@@ -93,7 +93,7 @@ export async function lookUpMany(
       await wait(PAUSE_MS, signal);
     }
     if (signal.aborted) {
-      outcome = 'cancelled';
+      outcome = 'canceled';
       break;
     }
     let result: Outcome;
@@ -105,7 +105,7 @@ export async function lookUpMany(
       break;
     }
     if (result === 'stopped') {
-      outcome = 'cancelled';
+      outcome = 'canceled';
       break;
     }
     if (result === 'matched' || result === 'missed' || result === 'failed') {

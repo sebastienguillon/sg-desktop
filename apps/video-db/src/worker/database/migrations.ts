@@ -1,7 +1,7 @@
 /**
  * Schema migrations, applied in order and tracked with `PRAGMA user_version`.
  * Never edit a released migration: append a new one. A migration never drops what the user
- * entered: the catalogue is built by hand, over years.
+ * entered: the catalog is built by hand, over years.
  */
 export const MIGRATIONS: readonly string[] = [
   /* sql */ `
@@ -245,5 +245,12 @@ export const MIGRATIONS: readonly string[] = [
   ) STRICT;
 
   CREATE INDEX people_merged_person ON people_merged (person_id);
+  `,
+
+  /* sql */ `
+  -- American spelling for the stored scan outcome (was 'cancelled').
+  UPDATE scans
+  SET report = json_set(report, '$.outcome', 'canceled')
+  WHERE json_extract(report, '$.outcome') = 'cancelled';
   `,
 ];

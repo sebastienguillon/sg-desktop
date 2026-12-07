@@ -4,7 +4,7 @@ import { WORKER_SERVICE_NAME } from '@shared/product';
 import type { Channel, RpcArgs, RpcResult } from '@shared/rpc';
 import { isRpcMessage, RpcClient } from '@shared/rpc';
 import type { WorkerHostApi } from '@shared/worker-api';
-import { NEWER_CATALOGUE_EXIT_CODE, RENDERER_PORT_MESSAGE } from '@shared/worker-api';
+import { NEWER_CATALOG_EXIT_CODE, RENDERER_PORT_MESSAGE } from '@shared/worker-api';
 import type { UtilityProcess, WebContents } from 'electron';
 import { MessageChannelMain, utilityProcess } from 'electron';
 
@@ -19,10 +19,10 @@ export interface WorkerHostOptions {
   readonly resourcesDir: string;
   readonly appVersion: string;
   /**
-   * The worker ended because the catalogue was made by a newer version of the app. It is not
+   * The worker ended because the catalog was made by a newer version of the app. It is not
    * started again: it would end the same way each time.
    */
-  readonly onNewerCatalogue: () => void;
+  readonly onNewerCatalog: () => void;
   /**
    * A worker process was started, the first or one after a crash: what the worker only keeps in
    * memory is to be given to it again.
@@ -31,9 +31,9 @@ export interface WorkerHostOptions {
 }
 
 /**
- * Runs the catalogue worker in an Electron utility process, restarts it if it crashes, and gives
+ * Runs the catalog worker in an Electron utility process, restarts it if it crashes, and gives
  * every window a direct MessagePort to it (so searches never transit through the main process). A
- * worker that cannot open the catalogue, made by a newer version of the app, is not restarted.
+ * worker that cannot open the catalog, made by a newer version of the app, is not restarted.
  */
 export class WorkerHost {
   private readonly options: WorkerHostOptions;
@@ -62,9 +62,9 @@ export class WorkerHost {
       if (this.stopping) {
         return;
       }
-      if (code === NEWER_CATALOGUE_EXIT_CODE) {
-        log.error('The worker cannot open a catalogue made by a newer version; not restarting.');
-        this.options.onNewerCatalogue();
+      if (code === NEWER_CATALOG_EXIT_CODE) {
+        log.error('The worker cannot open a catalog made by a newer version; not restarting.');
+        this.options.onNewerCatalog();
         return;
       }
       log.error(`Worker exited with code ${code}; restarting.`);

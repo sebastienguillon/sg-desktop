@@ -25,7 +25,7 @@ const MESSAGES: Readonly<Record<LookupFailure, (subject: LookupSubject) => strin
   'no-key': (subject) => `Looking a ${subject} up needs a key for TMDb. Add one in Settings.`,
   refused: () => 'TMDb refused the key. Check it in Settings.',
   busy: () => 'TMDb is asked too much right now. Try again in a moment.',
-  unreachable: () => 'TMDb could not be reached. Check the connection.',
+  unreachable: () => 'Cannot reach TMDb. Check the connection.',
   'not-found': (subject) => `TMDb does not have this ${subject}.`,
   failed: () => 'TMDb answered with an error.',
 };
@@ -63,7 +63,7 @@ export interface FilmActor extends FilmPerson {
   readonly character: string;
 }
 
-/** What TMDb knows of a film, as much of it as the catalogue keeps. */
+/** What TMDb knows of a film, as much of it as the catalog keeps. */
 export interface FilmRecord extends Omit<FoundFilm, 'overview'> {
   readonly imdbId: string | null;
   readonly runtimeMin: number | null;
@@ -127,7 +127,7 @@ export class Tmdb {
       query: query.name,
       ...(query.year === null ? {} : { year: String(query.year) }),
       language,
-      // The catalogue is the user's own: no film of theirs is left out of what they look up.
+      // The catalog is the user's own: no film of theirs is left out of what they look up.
       include_adult: 'true',
       page: '1',
     });

@@ -152,7 +152,7 @@ export class SeriesPage {
 
   /** Shows listed: what a lookup of many is given. */
   protected readonly listedCount = computed(() => this.store.ids().length);
-  /** The catalogue has shows: they can be looked up. */
+  /** The catalog has shows: they can be looked up. */
   protected readonly hasShows = computed(() => (this.status()?.showCount ?? 0) > 0);
   /** Shows are being looked up. */
   protected readonly lookingUp = computed(() => this.lookups.running()?.subject === 'show');

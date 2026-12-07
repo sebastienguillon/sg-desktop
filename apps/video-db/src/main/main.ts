@@ -7,7 +7,7 @@ import {
   POSTERS_DIR,
   PRODUCT_NAME,
 } from '@shared/product';
-import { NEWER_CATALOGUE_MESSAGE } from '@shared/worker-api';
+import { NEWER_CATALOG_MESSAGE } from '@shared/worker-api';
 import { app, BrowserWindow, dialog, Menu, safeStorage, session } from 'electron';
 import path from 'node:path';
 import { registerIpc } from './ipc';
@@ -29,10 +29,10 @@ if (userDataOverride !== undefined && userDataOverride !== '') {
   app.setPath('userData', path.resolve(userDataOverride));
 }
 
-/** What the app says, before it quits, of a catalogue made by a newer version of itself. */
-const NEWER_CATALOGUE = {
-  title: `${PRODUCT_NAME} cannot open the catalogue`,
-  detail: NEWER_CATALOGUE_MESSAGE,
+/** What the app says, before it quits, of a catalog made by a newer version of itself. */
+const NEWER_CATALOG = {
+  title: `${PRODUCT_NAME} cannot open the catalog`,
+  detail: NEWER_CATALOG_MESSAGE,
 } as const;
 
 registerSchemes();
@@ -65,10 +65,10 @@ async function main(): Promise<void> {
     dataDir,
     resourcesDir: process.resourcesPath,
     appVersion: app.getVersion(),
-    onNewerCatalogue: () => {
-      // Said once: the worker is not started again. It has closed the catalogue, so nothing is
+    onNewerCatalog: () => {
+      // Said once: the worker is not started again. It has closed the catalog, so nothing is
       // left to end cleanly.
-      dialog.showErrorBox(NEWER_CATALOGUE.title, NEWER_CATALOGUE.detail);
+      dialog.showErrorBox(NEWER_CATALOG.title, NEWER_CATALOG.detail);
       app.exit(1);
     },
     onStart: () => {

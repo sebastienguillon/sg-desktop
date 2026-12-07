@@ -172,7 +172,7 @@ describe('Tmdb', () => {
         title: 'Harbor Street',
         originalTitle: 'Harbor Street',
         year: 1991,
-        overview: 'A radio host and three close neighbours cross paths along the waterfront.',
+        overview: 'A radio host and three close neighbors cross paths along the waterfront.',
         posterPath: '/harbor-street.jpg',
       },
     ]);
@@ -305,7 +305,7 @@ describe('Tmdb', () => {
     );
 
     expect(reason).toBe('unreachable');
-    expect(message).toBe('TMDb could not be reached. Check the connection.');
+    expect(message).toBe('Cannot reach TMDb. Check the connection.');
     expect(message).not.toContain('my-secret-key');
   });
 
@@ -346,7 +346,7 @@ describe('Tmdb', () => {
     expect(signal?.aborted).toBe(true);
     expect(await failure(pending)).toEqual([
       'unreachable',
-      'TMDb could not be reached. Check the connection.',
+      'Cannot reach TMDb. Check the connection.',
     ]);
   });
 

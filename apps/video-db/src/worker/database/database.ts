@@ -1,4 +1,4 @@
-import { NEWER_CATALOGUE_MESSAGE } from '@shared/worker-api';
+import { NEWER_CATALOG_MESSAGE } from '@shared/worker-api';
 import Database from 'better-sqlite3';
 import { existsSync } from 'node:fs';
 import { backupBeforeMigration } from './backup';
@@ -7,14 +7,14 @@ import { MIGRATIONS } from './migrations';
 export type Db = Database.Database;
 
 export interface OpenOptions {
-  /** Where a copy of the catalogue goes before a migration changes it; none is made without it. */
+  /** Where a copy of the catalog goes before a migration changes it; none is made without it. */
   readonly backupDir?: string;
   readonly now?: () => number;
 }
 
 /**
- * Opens (or creates) the catalogue database and brings its schema up to date, after copying it to
- * `backupDir` when it has migrations to run. Throws `NewerCatalogueError` for a catalogue this
+ * Opens (or creates) the catalog database and brings its schema up to date, after copying it to
+ * `backupDir` when it has migrations to run. Throws `NewerCatalogError` for a catalog this
  * build cannot read.
  */
 export function openDatabase(file: string, options: OpenOptions = {}): Db {
@@ -29,7 +29,7 @@ export function openDatabase(file: string, options: OpenOptions = {}): Db {
   try {
     const current = schemaVersion(db);
     if (current > MIGRATIONS.length) {
-      throw new NewerCatalogueError();
+      throw new NewerCatalogError();
     }
     if (existed && current < MIGRATIONS.length && options.backupDir !== undefined) {
       backupBeforeMigration(db, options.backupDir, current, (options.now ?? Date.now)());
@@ -44,14 +44,14 @@ export function openDatabase(file: string, options: OpenOptions = {}): Db {
 }
 
 /**
- * The catalogue was last opened by a build that knows more migrations than this one: its schema
+ * The catalog was last opened by a build that knows more migrations than this one: its schema
  * cannot be read here. Its message is the sentence the main process shows the user.
  */
-export class NewerCatalogueError extends Error {
-  override readonly name = 'NewerCatalogueError';
+export class NewerCatalogError extends Error {
+  override readonly name = 'NewerCatalogError';
 
   constructor() {
-    super(NEWER_CATALOGUE_MESSAGE);
+    super(NEWER_CATALOG_MESSAGE);
   }
 }
 
@@ -61,12 +61,12 @@ export function schemaVersion(db: Db): number {
 
 /**
  * Applies the migrations the database has not had yet, each in its own transaction. Throws
- * `NewerCatalogueError`, changing nothing, when it has had more than this build knows.
+ * `NewerCatalogError`, changing nothing, when it has had more than this build knows.
  */
 export function migrate(db: Db): void {
   const current = schemaVersion(db);
   if (current > MIGRATIONS.length) {
-    throw new NewerCatalogueError();
+    throw new NewerCatalogError();
   }
   MIGRATIONS.slice(current).forEach((sql, offset) => {
     db.transaction(() => {

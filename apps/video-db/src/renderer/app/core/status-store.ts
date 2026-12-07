@@ -2,7 +2,7 @@ import { effect, inject, Injectable, signal, untracked } from '@angular/core';
 import type { LibraryStatus } from '@shared/model';
 import { WorkerClient } from './worker-client';
 
-/** What the worker says of the catalogue as a whole: its counts and the scan under way. */
+/** What the worker says of the catalog as a whole: its counts and the scan under way. */
 @Injectable({ providedIn: 'root' })
 export class StatusStore {
   private readonly worker = inject(WorkerClient);

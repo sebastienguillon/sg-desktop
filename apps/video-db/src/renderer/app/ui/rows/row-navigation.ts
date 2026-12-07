@@ -55,14 +55,14 @@ export interface RowNavigation {
 const LAYOUT_FRAMES = 10;
 
 /**
- * What every virtualised list does, of rows or of a grid: fetch the items that are visible (plus a
+ * What every virtualized list does, of rows or of a grid: fetch the items that are visible (plus a
  * buffer), go back to the top for new results, and move with the keyboard and the mouse. Only the
  * visible rows exist in the DOM, so 100k results cost the same as 100.
  *
  * Interaction is delegated to the scroll viewport (one listener instead of one per item), which is
  * also the ARIA listbox that keeps keyboard focus; items carry `data-index`.
  *
- * Call it where `inject` works: in a field initialiser or the constructor of the component.
+ * Call it where `inject` works: in a field initializer or the constructor of the component.
  */
 export function rowNavigation(options: RowNavigationOptions): RowNavigation {
   const { list, viewport, activate } = options;

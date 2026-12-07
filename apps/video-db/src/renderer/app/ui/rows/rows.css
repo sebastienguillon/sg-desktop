@@ -1,5 +1,5 @@
 /*
- * A virtualised list of rows under a header of sortable columns: what the list of files and the
+ * A virtualized list of rows under a header of sortable columns: what the list of files and the
  * list of films share. A list sets `--columns` (its grid) and `--row-height`, which must equal the
  * row height it gives to the virtual scroll.
  */

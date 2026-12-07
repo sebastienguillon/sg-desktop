@@ -11,21 +11,24 @@ export interface MainWindowOptions {
 }
 
 /**
- * The websites the interface links to (`target="_blank"`): the page of a film on TMDb or IMDb, and
- * where a key for TMDb is made. Their pages open in the default browser; no other does.
+ * The web pages the interface links to (`target="_blank"`): a film or show on TMDb, a title on
+ * IMDb, and where a key for TMDb is created. These open in the default browser; no other does.
  */
-const EXTERNAL_SITES: ReadonlySet<string> = new Set([
-  'https://www.themoviedb.org',
-  'https://www.imdb.com',
-]);
+const EXTERNAL_PAGES: readonly RegExp[] = [
+  /^https:\/\/www\.themoviedb\.org\/(?:movie|tv)\/\d+$/,
+  /^https:\/\/www\.themoviedb\.org\/settings\/api$/,
+  /^https:\/\/www\.imdb\.com\/title\/tt\d+\/$/,
+];
 
 /** Whether `url` is a page that the interface may send the default browser to. */
 export function isExternalPage(url: string): boolean {
-  const origin = originOf(url);
-  return origin !== null && EXTERNAL_SITES.has(origin);
+  return EXTERNAL_PAGES.some((pattern) => pattern.test(url));
 }
 
-/** Matches the renderer's background tokens, so the window never flashes white on open. */
+/**
+ * The renderer's `--bg` token in each scheme, so the window never flashes white on open.
+ * window.spec.ts fails when the two drift apart.
+ */
 const BACKGROUND = { light: '#f6f6f7', dark: '#141518' } as const;
 
 /**

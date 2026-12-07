@@ -4,6 +4,7 @@ import { PRODUCT_NAME } from '@shared/product';
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import type { LookupKeyStore } from './lookup-key';
+import { exportCatalogue } from './catalogue-export';
 import { originOf } from './window';
 import type { WorkerHost } from './worker-host';
 
@@ -11,11 +12,17 @@ import type { WorkerHost } from './worker-host';
 const MAX_KEY_LENGTH = 1_000;
 
 /**
- * Main-process services for the renderer: folder picker, open and reveal files, worker port, the
- * key for TMDb. `trustedOrigin` is the origin of the renderer, as `originOf` gives it: no other
- * page may call the main process. The key goes from here to the worker, never back to a window.
+ * Main-process services for the renderer: folder picker, open and reveal files, catalogue export,
+ * worker port, the key for TMDb. `trustedOrigin` is the origin of the renderer, as `originOf` gives
+ * it: no other page may call the main process. An export must stay out of `dataDir`, the worker's
+ * data folder. The key goes from here to the worker, never back to a window.
  */
-export function registerIpc(worker: WorkerHost, trustedOrigin: string, keys: LookupKeyStore): void {
+export function registerIpc(
+  worker: WorkerHost,
+  trustedOrigin: string,
+  keys: LookupKeyStore,
+  dataDir: string,
+): void {
   const trusted = (event: IpcMainEvent | IpcMainInvokeEvent): boolean => {
     const url = event.senderFrame?.url;
     return url !== undefined && originOf(url) === trustedOrigin;
@@ -82,7 +89,7 @@ export function registerIpc(worker: WorkerHost, trustedOrigin: string, keys: Loo
       : await dialog.showSaveDialog(options);
     return result.canceled || result.filePath === ''
       ? null
-      : worker.call('exportCatalogue', result.filePath);
+      : exportCatalogue(worker, result.filePath, dataDir);
   });
 
   ipcMain.handle(IpcChannel.lookupKeyStatus, (event): LookupKeyStatus => {

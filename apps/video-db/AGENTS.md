@@ -41,11 +41,6 @@ scripts and data.
 - Origin: the shell was copied from SG Tag (`410fecf34`) with `originOf` from Video Tool
   (`3e17c95f2`); product literals live in `src/shared/product.ts`, and file signatures match SG Tag's
   content fingerprint.
-- Security catch-up pending: `app://` and `poster://` lack `appFile()` host/decoding guards and a
-  host allowlist; `scripts/dev.ts` does not strip `ELECTRON_RUN_AS_NODE`; second instance does not
-  reopen a destroyed window; catalog export does not refuse a target inside the data folder;
-  external links allow origin-wide TMDb and IMDb URLs; `window.spec.ts` lacks `createMainWindow`
-  suites.
 - IPC handlers still answer an untrusted sender with `null` instead of an error.
 - Does not use `@sg/ui` or `stylelint` yet (owns its own tokens, icons, base styles and CSS).
 - Interface text, comments and docs still use British spelling (`catalogue`), and ⌘/Ctrl+comma does

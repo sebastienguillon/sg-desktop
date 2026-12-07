@@ -15,7 +15,7 @@
     @for (section of sections(); track section.kind) {
       <section class="kind" [attr.aria-labelledby]="`kind-${section.kind}`">
         <h2 [id]="`kind-${section.kind}`">{{ section.title }}</h2>
-        <p class="hint">{{ section.hint }}</p>
+        <p class="hint kind-hint">{{ section.hint }}</p>
         @if (section.roots.length === 0) {
           <p class="none">{{ section.none }}</p>
         } @else {
@@ -27,7 +27,7 @@
                   <span class="root-path" [title]="root.path">{{ root.path }}</span>
                   <span class="root-stats">
                     @if (!root.online) {
-                      <span class="warning">Not reachable right now.</span>
+                      <span class="warning-text">Not reachable right now.</span>
                     }
                     {{ facts(root) }}
                   </span>
@@ -39,7 +39,8 @@
                     type="button"
                     class="button"
                     [class.primary]="root.lastScan === null"
-                    [disabled]="scanning() !== null || !root.online"
+                    [disabled]="!root.online"
+                    [attr.aria-disabled]="scanning() !== null || null"
                     (click)="scan(root.id)"
                   >
                     Scan
@@ -49,7 +50,7 @@
                     class="icon-button"
                     aria-label="Remove this folder from the list"
                     title="Remove from the list"
-                    [disabled]="scanning() !== null"
+                    [attr.aria-disabled]="scanning() !== null || null"
                     (click)="askToRemove(root.id)"
                   >
                     <app-icon name="trash" />
@@ -69,86 +70,93 @@
                   </div>
                 }
 
-                @if (scanning(); as progress) {
-                  @if (progress.rootId === root.id) {
-                    <div class="below progress" role="status">
-                      <app-icon class="spin" name="loader" />
-                      <span>{{ scanWords() }}</span>
-                      @if (progress.total > 0) {
-                        <progress [max]="progress.total" [value]="progress.done"></progress>
+                <div class="below">
+                  <div role="status">
+                    @if (scanning(); as progress) {
+                      @if (progress.rootId === root.id) {
+                        <div class="scan-progress">
+                          <app-icon class="spin" name="loader" />
+                          <span>{{ scanWords() }}</span>
+                          @if (progress.total > 0) {
+                            <progress [max]="progress.total" [value]="progress.done"></progress>
+                          }
+                        </div>
                       }
-                    </div>
-                  }
-                }
+                    }
+                  </div>
 
-                @if (scanning()?.rootId !== root.id) {
-                  @if (root.lastScan; as report) {
-                    <div class="below report">
-                      @switch (report.outcome) {
-                        @case ('done') {
-                          <p>
-                            Scanned on {{ report.finishedAt | date: 'yyyy-MM-dd HH:mm' }}.
-                            {{ found(report.counts) }}
-                          </p>
-                        }
-                        @case ('canceled') {
-                          <p>
-                            Scan stopped before its end on
-                            {{ report.finishedAt | date: 'yyyy-MM-dd HH:mm' }}.
-                            {{ changes(report.counts) }}
-                            Files it did not reach are as they were.
-                          </p>
-                        }
-                        @case ('held') {
-                          <div class="held" role="alert">
-                            <app-icon name="alert" />
-                            <div>
-                              @if (report.hold === 'other-volume') {
-                                <p>
-                                  <strong>Nothing was changed.</strong> This folder is on another
-                                  disk than at its last scan. If the drive was replaced, scan
-                                  anyway: its files are matched to the catalog by their content. If
-                                  not, check that the right drive is connected.
-                                </p>
-                              } @else {
-                                <p>
-                                  <strong>Nothing was changed.</strong>
-                                  {{ report.counts.missing }} of the files known in this folder were
-                                  not found. If the drive is not fully connected or readable, see to
-                                  that first. If the files are really gone, scan anyway: they stay
-                                  in the catalog, marked missing.
-                                </p>
-                              }
-                              <button
-                                type="button"
-                                class="button"
-                                [disabled]="scanning() !== null || !root.online"
-                                (click)="scan(root.id, true)"
-                              >
-                                Scan anyway
-                              </button>
+                  @if (scanning()?.rootId !== root.id) {
+                    @if (root.lastScan; as report) {
+                      <div class="report">
+                        @switch (report.outcome) {
+                          @case ('done') {
+                            <p>
+                              Scanned on {{ report.finishedAt | date: 'yyyy-MM-dd HH:mm' }}.
+                              {{ found(report.counts) }}
+                            </p>
+                          }
+                          @case ('canceled') {
+                            <p>
+                              Scan stopped before its end on
+                              {{ report.finishedAt | date: 'yyyy-MM-dd HH:mm' }}.
+                              {{ changes(report.counts) }}
+                              Files it did not reach are as they were.
+                            </p>
+                          }
+                          @case ('held') {
+                            <div class="held" role="alert">
+                              <app-icon name="alert" />
+                              <div>
+                                @if (report.hold === 'other-volume') {
+                                  <p>
+                                    <strong>Nothing was changed.</strong> This folder is on another
+                                    disk than at its last scan. If the drive was replaced, scan
+                                    anyway: its files are matched to the catalog by their content.
+                                    If not, check that the right drive is connected.
+                                  </p>
+                                } @else {
+                                  <p>
+                                    <strong>Nothing was changed.</strong>
+                                    {{ report.counts.missing }} of the files known in this folder
+                                    were not found. If the drive is not fully connected or readable,
+                                    see to that first. If the files are really gone, scan anyway:
+                                    they stay in the catalog, marked missing.
+                                  </p>
+                                }
+                                <button
+                                  type="button"
+                                  class="button held-action"
+                                  [disabled]="!root.online"
+                                  [attr.aria-disabled]="scanning() !== null || null"
+                                  (click)="scan(root.id, true)"
+                                >
+                                  Scan anyway
+                                </button>
+                              </div>
                             </div>
-                          </div>
+                          }
                         }
-                      }
-                      @if (report.problems.length > 0) {
-                        <details>
-                          <summary>{{ files(report.counts.unreadable) }} could not be read</summary>
-                          <ul class="problems">
-                            @for (problem of report.problems; track problem.path) {
-                              <li>
-                                <span class="problem-path">{{ problem.path }}</span>
-                                {{ problem.message }}
-                              </li>
-                            }
-                          </ul>
-                        </details>
-                      }
-                    </div>
-                  } @else {
-                    <p class="below never">Not scanned yet.</p>
+                        @if (report.problems.length > 0) {
+                          <details>
+                            <summary>
+                              {{ files(report.counts.unreadable) }} could not be read
+                            </summary>
+                            <ul class="problems">
+                              @for (problem of report.problems; track problem.path) {
+                                <li>
+                                  <span class="problem-path">{{ problem.path }}</span>
+                                  {{ problem.message }}
+                                </li>
+                              }
+                            </ul>
+                          </details>
+                        }
+                      </div>
+                    } @else {
+                      <p class="never">Not scanned yet.</p>
+                    }
                   }
-                }
+                </div>
               </li>
             }
           </ul>
@@ -159,15 +167,19 @@
       </section>
     }
 
-    @if (error(); as message) {
-      <p class="error" role="alert">{{ message }}</p>
-    }
-    @if (probeUnavailable()) {
-      <p class="notice" role="status">
-        <app-icon name="alert" />
-        Cannot read how long the films run: ffprobe, which comes with FFmpeg, was not found on this
-        computer. Install FFmpeg and scan again.
-      </p>
-    }
+    <div role="alert">
+      @if (error(); as message) {
+        <p class="hint error-text page-error">{{ message }}</p>
+      }
+    </div>
+    <div role="status">
+      @if (probeUnavailable()) {
+        <p class="notice">
+          <app-icon name="alert" />
+          Cannot read how long the films run: ffprobe, which comes with FFmpeg, was not found on
+          this computer. Install FFmpeg and scan again.
+        </p>
+      }
+    </div>
   </section>
 </main>

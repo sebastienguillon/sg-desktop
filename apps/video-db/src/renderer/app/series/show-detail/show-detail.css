@@ -1,4 +1,4 @@
-.progress {
+.watched {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
@@ -85,11 +85,6 @@
   background: var(--hover);
 }
 
-.summary:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--focus-halo);
-}
-
 .code {
   flex: none;
   min-width: 52px;
@@ -120,7 +115,7 @@
 .aired-on,
 .minutes {
   flex: none;
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }

@@ -1,7 +1,7 @@
 :host {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   height: 100%;
 }
 
@@ -9,11 +9,6 @@
   display: flex;
   gap: 2px;
   margin-right: 8px;
-}
-
-/* A dialog alone, shown above the page: it takes no row of the page. */
-app-many-lookups {
-  display: contents;
 }
 
 /* What the last rescan did, or what changed in the folders since their last scan. */
@@ -45,10 +40,6 @@ app-many-lookups {
 
 .news-text p {
   margin: 0;
-}
-
-.news .button {
-  flex: none;
 }
 
 .content {

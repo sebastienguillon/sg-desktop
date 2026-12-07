@@ -166,14 +166,14 @@ describe('TitleLookup', () => {
       Promise.reject(new Error('Cannot reach TMDb. Check the connection.')),
     );
     await open();
-    expect(text('.error')).toBe('Cannot reach TMDb. Check the connection.');
+    expect(text('.error-text')).toBe('Cannot reach TMDb. Check the connection.');
 
     worker.respond('findMatches', () => found);
     worker.respond('applyMatch', () => Promise.reject(new Error('TMDb does not have this film.')));
     await click('Search');
     await click('It is Morning Fog');
 
-    expect(text('.error')).toBe('TMDb does not have this film.');
+    expect(text('.error-text')).toBe('TMDb does not have this film.');
     expect(host.querySelector('dialog')?.hasAttribute('open')).toBe(true);
   });
 

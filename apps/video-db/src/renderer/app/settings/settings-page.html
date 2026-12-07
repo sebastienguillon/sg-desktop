@@ -27,14 +27,14 @@
         <p class="state">
           <app-icon class="ok" name="check" />
           A key is saved on this computer, encrypted by the system.
-          <button type="button" class="button" (click)="forget()">Forget the key</button>
+          <button type="button" class="button forget" (click)="forget()">Forget the key</button>
         </p>
       }
       @case ('session') {
         <p class="state">
-          <app-icon class="warn" name="alert" />
+          <app-icon class="warning-text" name="alert" />
           A key is known until the app closes. This system cannot encrypt it, so it is not saved.
-          <button type="button" class="button" (click)="forget()">Forget the key</button>
+          <button type="button" class="button forget" (click)="forget()">Forget the key</button>
         </p>
       }
       @case ('none') {
@@ -42,6 +42,7 @@
           <input
             #key
             type="password"
+            class="input mono key-field"
             aria-label="API key or read access token"
             placeholder="API key or read access token"
             autocomplete="off"
@@ -51,7 +52,7 @@
           <button
             type="button"
             class="button primary"
-            [attr.aria-disabled]="checking()"
+            [attr.aria-disabled]="checking() || null"
             (click)="save(key)"
           >
             {{ checking() ? 'Checking…' : 'Save the key' }}
@@ -59,14 +60,16 @@
         </div>
       }
     }
-    @if (error(); as message) {
-      <p class="error" role="alert">{{ message }}</p>
-    }
+    <div role="alert">
+      @if (error(); as message) {
+        <p class="hint error-text key-error">{{ message }}</p>
+      }
+    </div>
 
     <h3>Language</h3>
     <label class="language">
       Ask TMDb for titles and summaries in
-      <select (change)="setLanguage($event)">
+      <select class="select" (change)="setLanguage($event)">
         @for (each of languages; track each.code) {
           <option [value]="each.code" [selected]="each.code === language()">{{ each.name }}</option>
         }
@@ -92,14 +95,19 @@
 
   <section>
     <h2>Changes in the folders</h2>
-    <label class="option">
-      <input type="checkbox" [checked]="checkAtLaunch()" (change)="setCheckAtLaunch($event)" />
-      When the app opens, look for changes in the film folders
-    </label>
-    <p class="hint launch-hint">
-      This lists the files below the film folders, by name, size and date, and opens none of them.
-      The Films page then says what was added, renamed, moved or removed since their last scan.
-      Nothing changes in the catalog until you rescan.
-    </p>
+    <div class="choice">
+      <input
+        id="check-at-launch"
+        type="checkbox"
+        [checked]="checkAtLaunch()"
+        (change)="setCheckAtLaunch($event)"
+      />
+      <label for="check-at-launch">When the app opens, look for changes in the film folders</label>
+      <p class="description launch-hint">
+        This lists the files below the film folders, by name, size and date, and opens none of them.
+        The Films page then says what was added, renamed, moved or removed since their last scan.
+        Nothing changes in the catalog until you rescan.
+      </p>
+    </div>
   </section>
 </main>

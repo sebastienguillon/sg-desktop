@@ -4,7 +4,7 @@
   }
   <header class="head">
     <input
-      class="title"
+      class="input quiet large title"
       aria-label="Title"
       spellcheck="false"
       [appSavedValue]="film.name"
@@ -13,7 +13,7 @@
       (keydown.enter)="leave($event)"
     />
     <input
-      class="year"
+      class="input quiet large year"
       aria-label="Year"
       inputmode="numeric"
       placeholder="Year"
@@ -35,7 +35,7 @@
           Proposed from the {{ film.nameSource === 'folder' ? 'folder' : 'file' }} name
         }
       </span>
-      <button type="button" class="button small" (click)="confirm(film)">
+      <button type="button" class="button compact" (click)="confirm(film)">
         <app-icon name="check" /> Confirm
       </button>
     }
@@ -60,7 +60,7 @@
   </div>
 
   <div class="lookup">
-    <button type="button" class="button small" (click)="lookUp(film)">
+    <button type="button" class="button compact" (click)="lookUp(film)">
       <app-icon name="search" />
       {{ film.tmdbId === null ? 'Look up on TMDb…' : 'Look up again…' }}
     </button>
@@ -89,7 +89,7 @@
       @for (credit of directors(); track $index) {
         <li class="credit">
           <input
-            class="person"
+            class="input quiet person"
             aria-label="Director"
             list="people"
             spellcheck="false"
@@ -112,7 +112,7 @@
       <li class="credit add">
         <input
           #director
-          class="person"
+          class="input quiet person"
           aria-label="Add a director"
           placeholder="Add a director…"
           list="people"
@@ -141,7 +141,7 @@
       @for (credit of cast(); track $index) {
         <li class="credit">
           <input
-            class="person"
+            class="input quiet person"
             aria-label="Actor"
             list="people"
             spellcheck="false"
@@ -151,7 +151,7 @@
             (change)="renameCredit($event, film, credit)"
           />
           <input
-            class="character"
+            class="input quiet character"
             aria-label="Character"
             placeholder="as…"
             spellcheck="false"
@@ -194,7 +194,7 @@
         <li class="credit add">
           <input
             #actor
-            class="person"
+            class="input quiet person"
             aria-label="Add an actor"
             placeholder="Add an actor…"
             list="people"
@@ -204,7 +204,7 @@
           />
           <input
             #role
-            class="character"
+            class="input quiet character"
             aria-label="Character of the actor to add"
             placeholder="as…"
             spellcheck="false"
@@ -249,7 +249,11 @@
             }
           </div>
           <div class="file-controls">
-            <select aria-label="What this file is" (change)="setKind($event, film, entry)">
+            <select
+              class="select compact"
+              aria-label="What this file is"
+              (change)="setKind($event, film, entry)"
+            >
               <option value="copy" [selected]="kindOf(entry) === 'copy'">Copy</option>
               @for (part of parts; track part) {
                 <option [value]="`part-${part}`" [selected]="entry.part === part && !entry.extra">
@@ -260,7 +264,7 @@
             </select>
             @if (!entry.extra) {
               <input
-                class="version"
+                class="input quiet compact version"
                 aria-label="What tells this copy from the others"
                 placeholder="Version…"
                 spellcheck="false"
@@ -276,7 +280,8 @@
                 class="icon-button small"
                 aria-label="Show a frame"
                 title="Show a frame of this file"
-                [disabled]="entry.file.state !== 'present' || taking().has(entry.file.id)"
+                [disabled]="entry.file.state !== 'present'"
+                [attr.aria-disabled]="taking().has(entry.file.id) || null"
                 (click)="takeFrame(entry)"
               >
                 <app-icon name="image" />
@@ -333,7 +338,7 @@
   <section>
     <h3>Other titles</h3>
     <input
-      class="wide"
+      class="input quiet wide"
       aria-label="Original title"
       placeholder="Original title, when it differs"
       spellcheck="false"
@@ -342,7 +347,7 @@
       (change)="setOriginalName($event, film)"
     />
     <textarea
-      class="wide"
+      class="input quiet wide"
       rows="2"
       aria-label="Other titles, one per line"
       placeholder="Other titles it is found by, one per line"
@@ -356,7 +361,7 @@
   <section>
     <h3>Note</h3>
     <textarea
-      class="wide"
+      class="input quiet wide"
       rows="3"
       aria-label="Note"
       placeholder="Anything worth remembering"

@@ -126,6 +126,9 @@ export class FoldersPage {
 
   /** Scans the folder now. `force` applies a scan that was held for a confirmation. */
   protected async scan(id: number, force = false): Promise<void> {
+    if (this.scanning() !== null) {
+      return;
+    }
     this.error.set(null);
     this.removing.set(null);
     await this.attempt('scan the folder', () => this.worker.call('scanRoot', id, { force }));
@@ -136,6 +139,9 @@ export class FoldersPage {
   }
 
   protected askToRemove(id: number): void {
+    if (this.scanning() !== null) {
+      return;
+    }
     this.removing.set(id);
   }
 

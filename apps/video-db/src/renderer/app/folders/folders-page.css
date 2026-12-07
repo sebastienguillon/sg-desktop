@@ -44,10 +44,8 @@
   font-weight: 600;
 }
 
-.hint {
-  margin: 0 0 12px;
-  color: var(--text-muted);
-  font-size: 12px;
+.kind-hint {
+  margin-bottom: 12px;
 }
 
 .roots {
@@ -112,7 +110,7 @@
 }
 
 .confirm,
-.progress {
+.scan-progress {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -122,10 +120,10 @@
   flex: 1;
 }
 
-.progress progress {
+.scan-progress progress {
   flex: 1;
   max-width: 320px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-fill);
 }
 
 .report,
@@ -148,7 +146,7 @@
   font-size: 16px;
 }
 
-.held .button {
+.held-action {
   margin-top: 8px;
 }
 
@@ -176,20 +174,6 @@ summary {
   color: var(--text-muted);
 }
 
-.error {
-  color: var(--danger);
-}
-
-.warning {
-  color: var(--warning);
-}
-
-.spin {
-  animation: spin 1.2s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+.page-error {
+  margin-top: 16px;
 }

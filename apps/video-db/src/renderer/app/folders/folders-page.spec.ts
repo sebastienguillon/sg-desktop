@@ -174,7 +174,7 @@ describe('FoldersPage', () => {
     worker.respond('addRoot', () => Promise.reject(new Error('This folder is already listed.')));
     await click('Add a film folder…');
 
-    expect(text('.error')).toBe('This folder is already listed.');
+    expect(text('.error-text')).toBe('This folder is already listed.');
   });
 
   it('scans a folder when its button is pressed, and then shows what the scan found', async () => {
@@ -200,7 +200,7 @@ describe('FoldersPage', () => {
     worker.emit('status', status({ rootId: 1, phase: 'reading', done: 11, total: 340 }));
     await render();
 
-    expect(text('.progress')).toBe('Reading file 12 of 340…');
+    expect(text('.scan-progress')).toBe('Reading file 12 of 340…');
     expect(host.querySelector('progress')?.value).toBe(11);
     expect(host.querySelector('progress')?.max).toBe(340);
 
@@ -215,8 +215,12 @@ describe('FoldersPage', () => {
     worker.emit('status', status({ rootId: 1, phase: 'listing', done: 0, total: 0 }));
     await render();
 
-    expect(button('Scan').disabled).toBe(true);
-    expect(button('Remove this folder from the list').disabled).toBe(true);
+    expect(button('Scan').getAttribute('aria-disabled')).toBe('true');
+    expect(button('Remove this folder from the list').getAttribute('aria-disabled')).toBe('true');
+    await click('Scan');
+    await click('Remove this folder from the list');
+    expect(worker.callsTo('scanRoot')).toEqual([]);
+    expect(host.querySelector('.confirm')).toBeNull();
   });
 
   it('does not offer to scan a folder that cannot be reached', async () => {
@@ -308,7 +312,7 @@ describe('FoldersPage', () => {
 
     await click('Scan');
 
-    expect(text('.error')).toBe('Cannot reach the folder: D:\\Media\\Films.');
+    expect(text('.error-text')).toBe('Cannot reach the folder: D:\\Media\\Films.');
   });
 
   it('shows how far the reading of running times is', async () => {
@@ -317,7 +321,7 @@ describe('FoldersPage', () => {
     worker.emit('status', status({ rootId: 1, phase: 'probing', done: 41, total: 498 }));
     await render();
 
-    expect(text('.progress')).toBe('Reading the length of file 42 of 498…');
+    expect(text('.scan-progress')).toBe('Reading the length of file 42 of 498…');
   });
 
   it('says when running times could not be read, and what to do about it', async () => {

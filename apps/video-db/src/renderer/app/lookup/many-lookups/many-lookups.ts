@@ -1,25 +1,24 @@
-import type { ElementRef } from '@angular/core';
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { LookupPlan, LookupSubject } from '@shared/model';
 import { planWords, seenAs, startWords } from '../../core/lookup-words';
 import { LookupsStore } from '../../core/lookups-store';
 
 /**
- * A dialog that says what looking up the films shown, or the shows listed, would do, and starts it
- * once the user agrees. Opening it sends nothing: it only counts them.
+ * An inline panel that says what looking up the films shown, or the shows listed, would do, and
+ * starts it once the user agrees. Opening it sends nothing: it only counts them.
  */
 @Component({
   selector: 'app-many-lookups',
   imports: [RouterLink],
   templateUrl: './many-lookups.html',
   styleUrl: './many-lookups.css',
+  host: { '(document:keydown.escape)': 'onEscape()' },
 })
 export class ManyLookups {
   private readonly lookups = inject(LookupsStore);
-  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-  /** The films, or shows, shown when the dialog opened; `null` while it is closed. */
+  /** The films, or shows, shown when the panel opened; `null` while it is closed. */
   protected readonly ids = signal<readonly number[] | null>(null);
   protected readonly subject = signal<LookupSubject>('film');
   /** What looking them up would do; `null` until counted. */
@@ -39,14 +38,13 @@ export class ManyLookups {
 
   private turn = 0;
 
-  /** Opens the dialog on films, or shows, `ids`, and counts those that would be looked up. */
+  /** Opens the panel on films, or shows, `ids`, and counts those that would be looked up. */
   async open(ids: readonly number[], subject: LookupSubject = 'film'): Promise<void> {
     const turn = ++this.turn;
     this.ids.set(ids);
     this.subject.set(subject);
     this.plan.set(null);
     this.error.set(null);
-    this.dialog().nativeElement.showModal();
     try {
       const plan = await this.lookups.plan(ids, subject);
       if (turn === this.turn) {
@@ -68,13 +66,17 @@ export class ManyLookups {
     void this.lookups.start(ids, this.subject());
   }
 
+  /** Closes the panel: a count still on its way is not shown. */
   protected close(): void {
-    this.dialog().nativeElement.close();
-  }
-
-  /** The dialog closed: a count still on its way is not shown. */
-  protected onClose(): void {
     this.turn++;
     this.ids.set(null);
+    this.plan.set(null);
+    this.error.set(null);
+  }
+
+  protected onEscape(): void {
+    if (this.ids() !== null) {
+      this.close();
+    }
   }
 }

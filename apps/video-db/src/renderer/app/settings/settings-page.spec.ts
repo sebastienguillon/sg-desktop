@@ -126,7 +126,7 @@ describe('SettingsPage', () => {
 
     await click('Save the key');
 
-    expect(text('.error')).toBe('TMDb refused the key. Check it in Settings.');
+    expect(text('.error-text')).toBe('TMDb refused the key. Check it in Settings.');
     expect(keyField()?.value).toBe('mistyped');
   });
 
@@ -166,7 +166,7 @@ describe('SettingsPage', () => {
     await mount();
     const box = host.querySelector<HTMLInputElement>('input[type=checkbox]');
     expect(box?.checked).toBe(true);
-    expect(textOf(box?.closest('label') ?? null)).toBe(
+    expect(textOf(host.querySelector('label[for="check-at-launch"]'))).toBe(
       'When the app opens, look for changes in the film folders',
     );
     expect(text('.launch-hint')).toContain('by name, size and date, and opens none of them');

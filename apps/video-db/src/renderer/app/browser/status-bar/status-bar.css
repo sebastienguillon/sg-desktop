@@ -17,7 +17,7 @@
 }
 
 .faint {
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 
 .activity,
@@ -28,18 +28,4 @@
   max-width: 40vw;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.warning {
-  color: var(--warning);
-}
-
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }

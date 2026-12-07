@@ -11,6 +11,7 @@ import { Icon } from '../../ui/icon/icon';
   imports: [Icon],
   templateUrl: './status-bar.html',
   styleUrl: './status-bar.css',
+  host: { role: 'status' },
 })
 export class StatusBar {
   private readonly status = inject(StatusStore).status;

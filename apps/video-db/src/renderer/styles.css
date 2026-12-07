@@ -1,12 +1,15 @@
 /*
- * VideoDB's own global styles. The design tokens are the kit's, in packages/ui/src/tokens.css,
- * which angular.json lists before this sheet.
+ * VideoDB's own global styles. The kit's design tokens and base controls live in
+ * packages/ui/src/tokens.css and packages/ui/src/base.css, listed before this sheet in
+ * angular.json.
  */
 
 /* VideoDB's own tokens. */
 :root {
   /* The star of a favorite, drawn on a badge in both themes: the yellow of the app icon. */
   --favorite: #f4ce23;
+  /* Dimming behind VideoDB's modal dialogs. */
+  --backdrop: rgb(0 0 0 / 35%);
 }
 
 /*
@@ -17,108 +20,16 @@
   --titlebar-inset: calc(68px / var(--zoom, 1));
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html,
-body {
-  height: 100%;
-  margin: 0;
-}
-
-body {
-  overflow: hidden;
-  background: var(--bg);
-  color: var(--text);
-  font: 13px/1.4 var(--font);
-  -webkit-font-smoothing: antialiased;
-  user-select: none;
-}
-
-a {
-  color: var(--accent);
-}
-
-:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
+/* Modal dialogs (title lookup and the three pickers): one chrome across the app. */
+.dialog {
+  padding: 16px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-m);
   background: var(--surface);
   color: var(--text);
-  font: inherit;
+  box-shadow: var(--shadow);
 }
 
-.button:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--hover);
-}
-
-.button.primary {
-  border-color: var(--accent-fill);
-  background: var(--accent-fill);
-  color: var(--accent-text);
-}
-
-.button.primary:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--accent-fill-hover);
-}
-
-.button.danger {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
-.button:disabled {
-  opacity: 0.5;
-}
-
-/* Busy or unavailable, but still focusable: the focus stays where it was. */
-.button[aria-disabled='true'] {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.icon-button {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 16px;
-  -webkit-app-region: no-drag;
-}
-
-.icon-button:hover:not(:disabled),
-.icon-button.active {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.icon-button:disabled {
-  opacity: 0.5;
+.dialog::backdrop {
+  background: var(--backdrop);
 }

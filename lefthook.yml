@@ -41,6 +41,10 @@ pre-commit:
       glob: '**/*.{ts,js,cjs,mjs,html}'
       run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
       stage_fixed: true
+    - name: video-db stylelint
+      root: apps/video-db/
+      glob: '**/*.css'
+      run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
     - name: video-db prettier
       root: apps/video-db/
       glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'

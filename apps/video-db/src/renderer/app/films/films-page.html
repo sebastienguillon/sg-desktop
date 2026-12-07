@@ -8,7 +8,7 @@
     [(query)]="query"
     (leave)="focusList()"
   />
-  <div class="controls">
+  <div class="toolbar-actions">
     <div class="views" role="group" aria-label="Show films">
       @for (each of views; track each.view) {
         <button
@@ -43,7 +43,7 @@
               ? 'A scan is under way'
               : 'Scan all the film folders again, for new, changed, moved and missing files'
           "
-          [disabled]="scanBusy()"
+          [attr.aria-disabled]="scanBusy() || null"
           (click)="rescan()"
         >
           <app-icon name="refresh" /> Rescan
@@ -68,7 +68,8 @@
             ? 'Shows are being looked up: one lookup of many runs at a time'
             : 'Look up on TMDb the films shown that were never looked up'
         "
-        [disabled]="shown() === 0 || showsLookedUp()"
+        [disabled]="shown() === 0"
+        [attr.aria-disabled]="showsLookedUp() || null"
         (click)="lookUpShown()"
       >
         <app-icon name="search" /> Look up…
@@ -115,7 +116,12 @@
         <a class="button" routerLink="/folders"><app-icon name="hard-drive" /> Go to Folders</a>
       }
       @if (shown.type === 'changed') {
-        <button type="button" class="button primary" [disabled]="scanBusy()" (click)="rescan()">
+        <button
+          type="button"
+          class="button primary"
+          [attr.aria-disabled]="scanBusy() || null"
+          (click)="rescan()"
+        >
           <app-icon name="refresh" /> Rescan
         </button>
       }
@@ -194,12 +200,14 @@
         <p>
           Only these folders are ever read. Their files are opened only when you ask for a scan.
         </p>
-        <button type="button" class="button primary" (click)="addFolder()">
+        <button type="button" class="button primary empty-action" (click)="addFolder()">
           <app-icon name="plus" /> Add folder…
         </button>
-        @if (addError(); as error) {
-          <p class="error">{{ error }}</p>
-        }
+        <div role="alert">
+          @if (addError(); as error) {
+            <p class="hint error-text">{{ error }}</p>
+          }
+        </div>
       </div>
     }
     @case ('no-films') {
@@ -207,7 +215,7 @@
         <app-icon class="empty-icon" name="film" />
         <h2>No films yet</h2>
         <p>Scan a folder: a film is proposed for each video file below it.</p>
-        <a class="button primary" routerLink="/folders">
+        <a class="button primary empty-action" routerLink="/folders">
           <app-icon name="hard-drive" /> Go to Folders
         </a>
       </div>

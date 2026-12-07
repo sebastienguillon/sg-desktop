@@ -1,8 +1,14 @@
-<dialog #dialog aria-labelledby="person-picker-heading" (close)="onClose()">
+<dialog
+  #dialog
+  class="dialog picker-dialog"
+  aria-labelledby="person-picker-heading"
+  (close)="onClose()"
+>
   <h2 id="person-picker-heading">{{ heading() }}</h2>
   <p class="explanation">{{ explanation() }}</p>
   <input
     type="search"
+    class="input large"
     aria-label="Search people"
     placeholder="Type a few letters of their name…"
     spellcheck="false"

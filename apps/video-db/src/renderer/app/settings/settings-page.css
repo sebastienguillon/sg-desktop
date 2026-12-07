@@ -33,7 +33,6 @@ p {
 }
 
 .lead,
-.hint,
 .credit {
   color: var(--text-muted);
 }
@@ -62,28 +61,12 @@ p {
   gap: 8px;
 }
 
-input[type='password'],
-select {
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--field-bg);
-  color: inherit;
-  font: inherit;
-}
-
-.key input {
+.key-field {
   flex: 1;
-  min-width: 0;
-  font-family: var(--font-mono);
 }
 
-input[type='password']:focus-visible,
-select:focus-visible {
-  border-color: var(--accent);
-  outline: none;
-  box-shadow: 0 0 0 3px var(--focus-halo);
+.key-error {
+  margin-top: 6px;
 }
 
 .state {
@@ -93,16 +76,12 @@ select:focus-visible {
   gap: 8px;
 }
 
-.state .button {
+.forget {
   margin-left: auto;
 }
 
 .ok {
-  color: var(--accent);
-}
-
-.warn {
-  color: var(--warning);
+  color: var(--success);
 }
 
 .language {
@@ -110,24 +89,4 @@ select:focus-visible {
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-}
-
-.option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.option input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--accent);
-}
-
-/* Under the box it explains, aligned with its label. */
-.launch-hint {
-  padding-left: 24px;
 }

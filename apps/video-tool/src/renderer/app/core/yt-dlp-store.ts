@@ -1,6 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { ipcErrorMessage } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { InstallProgress, YtDlpRelease, YtDlpStatus } from '@shared/model';
 import type { ReleaseComparison } from '@shared/release';
 import { compareWithRelease } from '@shared/yt-dlp-version';

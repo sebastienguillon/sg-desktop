@@ -1,11 +1,11 @@
 import { THUMBNAIL_SCHEME, TRACK_SCHEME } from '@shared/desktop-api';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import { net, protocol } from 'electron';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { AudioLibrary } from './audio-library';
-import { fileResponse } from './file-response';
+import { fileResponse } from '@sg/electron-kit/main';
 import type { Queue } from './queue';
 import { extensionOf } from './video-files';
 

@@ -22,7 +22,7 @@ import {
   keepFocusIn,
   revealLabel,
 } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { FileCopy, FileDetails, Tag, TagRef, TagUsage } from '@shared/model';
 import { describeTagNameProblem, tagTerm } from '@shared/tag-names';
 import { DESKTOP } from '../../core/desktop';

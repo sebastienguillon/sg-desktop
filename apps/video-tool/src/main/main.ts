@@ -1,5 +1,5 @@
 import { IpcChannel } from '@shared/desktop-api';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import { app, BrowserWindow, dialog, session } from 'electron';
 import os from 'node:os';
 import path from 'node:path';

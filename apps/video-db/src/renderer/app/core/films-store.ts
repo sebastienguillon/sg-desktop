@@ -1,5 +1,5 @@
 import { effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { Credit, TitleFilePatch, TitlePatch, TitleSummary } from '@shared/model';
 import { FileActions } from './file-actions';
 import { PreferencesStore } from './preferences-store';

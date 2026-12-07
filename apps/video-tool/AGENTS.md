@@ -23,7 +23,7 @@ features, scripts and architecture, and `PRODUCT.md` describes the product.
 | `src/main`     | Main process: the video, download and audio lists, the queue, settings, dialogs, shell   |
 | `src/preload`  | The bridge, exposed as `window.videoTool`; on macOS, the wheel events that zoom the page |
 | `src/renderer` | Angular: the tools, lists, treatments and download options                               |
-| `src/shared`   | The model, the bridge and its IPC channels, the treatment rules and the logger           |
+| `src/shared`   | The model, the bridge and its IPC channels, and the treatment rules                      |
 
 - There is no worker: the main process runs ffprobe, ffmpeg and yt-dlp as child processes, one job
   at a time each, and sends the lists to the renderer as they change.

@@ -1,5 +1,5 @@
 import { effect, inject, Injectable, signal } from '@angular/core';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { Settings, SortOrder } from '@shared/model';
 import { DEFAULT_SETTINGS } from '@shared/model';
 import { WorkerClient } from './worker-client';

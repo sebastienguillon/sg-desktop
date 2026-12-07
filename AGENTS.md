@@ -6,15 +6,16 @@ what is specific to it.
 
 ## Layout
 
-| Folder            | Holds                                                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------------- |
-| `apps/sg-tag`     | SG Tag: tags and retrieves local images and videos (Angular, Electron, a worker with SQLite)    |
-| `apps/video-tool` | Video Tool: quick ffmpeg treatments for a batch of videos (Angular, Electron)                   |
-| `apps/video-db`   | VideoDB: catalogs films and series from local folders (Angular, Electron, a worker with SQLite) |
-| `apps/gallery`    | Shows every kit piece in both schemes and runs the kit's specs (Angular only, never released)   |
-| `packages/ui`     | `@sg/ui`, the UI kit the apps share: renderer source with no build step (tokens so far)         |
-| `scripts/`        | Scripts of the repository itself: `design-tokens.ts` writes `DESIGN.md`'s colors and radii      |
-| `tests/`          | Checks of the repository itself                                                                 |
+| Folder                  | Holds                                                                                           |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `apps/sg-tag`           | SG Tag: tags and retrieves local images and videos (Angular, Electron, a worker with SQLite)    |
+| `apps/video-tool`       | Video Tool: quick ffmpeg treatments for a batch of videos (Angular, Electron)                   |
+| `apps/video-db`         | VideoDB: catalogs films and series from local folders (Angular, Electron, a worker with SQLite) |
+| `apps/gallery`          | Shows every kit piece in both schemes and runs the kit's specs (Angular only, never released)   |
+| `packages/ui`           | `@sg/ui`, the UI kit the apps share: renderer source with no build step                         |
+| `packages/electron-kit` | `@sg/electron-kit`, the Electron shell, preload and shared utilities the apps share             |
+| `scripts/`              | Scripts of the repository itself: `design-tokens.ts` writes `DESIGN.md`'s colors and radii      |
+| `tests/`                | Checks of the repository itself                                                                 |
 
 Each app began as its own repository: its `package.json`, scripts, configuration, `README.md` and
 `docs/` are in its folder (SG Tag and Video Tool also have `PRODUCT.md`).
@@ -44,7 +45,8 @@ From the root:
 
 From `apps/<name>`, in Git Bash: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`,
 and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<name>`:
-`pnpm lint && pnpm typecheck`; the kit's specs run in the gallery's `pnpm test`.
+`pnpm lint && pnpm typecheck` (plus `pnpm test` for `@sg/electron-kit`; `@sg/ui`'s specs run in
+the gallery's `pnpm test`).
 
 - Never run two apps' Electron-side tests at the same time. When a test fails while the machine is
   busy, run that file alone before concluding anything.
@@ -131,8 +133,8 @@ and `pnpm package:dir` for an unpacked build (not the gallery). From `packages/<
   exact URLs or anchored URL patterns. Every permission request is denied.
 - No network access unless the user asks. External programs run with an argument array, never
   through a shell, and are found only through absolute `PATH` entries.
-- The only console access is `src/shared/log.ts`. Layers (main, preload, renderer, worker) meet only
-  in `src/shared`.
+- The only console access is `packages/electron-kit/src/shared/log.ts` (`createLogger` from
+  `@sg/electron-kit/shared`). Layers (main, preload, renderer, worker) meet only in `src/shared`.
 - Kits are devDependencies, never `dependencies`: every `dependencies` entry stays out of the bundles
   and is packed into the app.
 

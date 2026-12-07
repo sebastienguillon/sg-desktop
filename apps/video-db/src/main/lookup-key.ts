@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { LookupKeyStatus } from '@shared/model';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 

@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { OutputSettings, Recipe } from '@shared/model';
 import { outputLabels, reencodesVideo } from '@shared/recipe';
 import { randomUUID } from 'node:crypto';

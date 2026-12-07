@@ -1,5 +1,5 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { Environment } from '@shared/model';
 import { MIN_FFMPEG_VERSION } from '@shared/model';
 import { DESKTOP } from './desktop';

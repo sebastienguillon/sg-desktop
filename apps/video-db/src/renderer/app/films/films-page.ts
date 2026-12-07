@@ -12,7 +12,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import type { IconName } from '@sg/ui';
 import { focusAfterRender, Icon, ipcErrorMessage } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { LookupReport, TitleView } from '@shared/model';
 import type { SearchHelp } from '../browser/search-bar/search-bar';
 import { SearchBar } from '../browser/search-bar/search-bar';

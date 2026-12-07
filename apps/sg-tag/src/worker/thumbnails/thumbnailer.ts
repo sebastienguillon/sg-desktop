@@ -1,5 +1,5 @@
 import { mapLimit } from '@shared/async';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { FileKind } from '@shared/model';
 import { errorMessage } from '@shared/rpc';
 import type { ThumbnailSource } from '@shared/worker-api';

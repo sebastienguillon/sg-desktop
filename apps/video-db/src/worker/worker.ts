@@ -2,7 +2,7 @@
  * Entry point of the catalog utility process: owns the SQLite database and the scans, so that
  * none of that work ever competes with the UI or the main process.
  */
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { Channel } from '@shared/rpc';
 import { isRpcMessage, RpcServer } from '@shared/rpc';
 import type { WorkerHostApi } from '@shared/worker-api';

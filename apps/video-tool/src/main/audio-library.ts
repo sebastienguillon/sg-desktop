@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { AddResult, AudioTrack } from '@shared/model';
 import { AUDIO_EXTENSIONS } from '@shared/model';
 import { trackSuffix } from '@shared/track-suffix';

@@ -1,7 +1,7 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { ipcErrorMessage } from '@sg/ui';
 import type { ClearScope } from '@shared/desktop-api';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { DownloadItem, DownloadState, DownloadStateKind } from '@shared/model';
 import { DESKTOP } from './desktop';
 import { NoticeBoard } from './notice';

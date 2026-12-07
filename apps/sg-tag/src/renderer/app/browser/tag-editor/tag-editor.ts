@@ -26,7 +26,7 @@ import {
   ipcErrorMessage,
   keepFocusIn,
 } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { TagDetails, TagEditError, TagEditResult, TagRef } from '@shared/model';
 import { describeTagNameProblem, normalizeTagName, tagKey, tagTerm } from '@shared/tag-names';
 import { TagsStore } from '../../core/tags-store';

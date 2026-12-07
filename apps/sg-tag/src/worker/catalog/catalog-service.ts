@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { CatalogEntry, CatalogStatus, CatalogSuggestion } from '@shared/model';
 import { errorMessage } from '@shared/rpc';
 import { stat } from 'node:fs/promises';

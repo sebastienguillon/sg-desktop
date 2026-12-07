@@ -1,0 +1,32 @@
+/* Solution file: editors resolve each source file to one of the referenced projects. */
+/* Strictness matches the apps that bundle this source (main, preload, worker, renderer). */
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "target": "ES2024",
+    "noEmit": true
+  },
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.preload.json" },
+    { "path": "./tsconfig.main.json" },
+    { "path": "./tsconfig.spec.json" }
+  ]
+}

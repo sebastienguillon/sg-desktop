@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { FolderChanges, FolderKind, RescanReport } from '@shared/model';
 import { StatusStore } from './status-store';
 import { WorkerClient } from './worker-client';

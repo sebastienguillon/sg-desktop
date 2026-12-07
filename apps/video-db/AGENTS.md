@@ -23,7 +23,7 @@ scripts and data.
 | `src/preload`  | The bridge, exposed as `window.videoDb`                                           |
 | `src/renderer` | Angular: films, series, people, files, folders, settings                          |
 | `src/worker`   | Catalog utility process: SQLite with FTS5, scans, naming, probing, frames, TMDb   |
-| `src/shared`   | Bridge interface, worker RPC contract, model, product literals and logger         |
+| `src/shared`   | Bridge interface, worker RPC contract, model and product literals                 |
 
 - The renderer reaches the worker over a `MessagePort` through `WorkerClient`; `better-sqlite3`
   ships N-API prebuilt binaries (no rebuild on `pnpm install`), and Electron-side tests run on

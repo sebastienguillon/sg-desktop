@@ -20,7 +20,10 @@
     "resolveJsonModule": true,
     "paths": {
       "@shared/*": ["./src/shared/*"],
-      "@sg/ui": ["../../packages/ui/src/index.ts"]
+      "@sg/ui": ["../../packages/ui/src/index.ts"],
+      "@sg/electron-kit/shared": ["../../packages/electron-kit/src/shared/index.ts"],
+      "@sg/electron-kit/preload": ["../../packages/electron-kit/src/preload/index.ts"],
+      "@sg/electron-kit/main": ["../../packages/electron-kit/src/main/index.ts"]
     }
   }
 }

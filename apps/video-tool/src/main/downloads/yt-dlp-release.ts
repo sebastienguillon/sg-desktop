@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { InstallProgress } from '@shared/model';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';

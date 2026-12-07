@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { LookupPlan, LookupProgress, LookupReport, LookupSubject } from '@shared/model';
 import type { TitleRecord, TitlesRepository } from '../titles/titles-repository';
 import type { LookupService } from './lookup-service';

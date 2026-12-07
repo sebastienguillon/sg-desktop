@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { TagImportFolder } from '@shared/model';
 import type { FilesRepository } from '../library/files-repository';
 import type { RootRecord } from '../library/roots-repository';

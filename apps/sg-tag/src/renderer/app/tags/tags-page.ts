@@ -17,7 +17,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { focusAfterRender, Icon, ipcErrorMessage } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { Tag, TagRef } from '@shared/model';
 import { describeTagNameProblem, normalizeTagName } from '@shared/tag-names';
 import { TagEditor } from '../browser/tag-editor/tag-editor';

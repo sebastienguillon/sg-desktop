@@ -24,7 +24,6 @@ const GROUPS = [
       'angular.json',
       'scripts/build-electron.ts',
       'src/renderer/main.ts',
-      'src/shared/log.ts',
       'stylelint.config.js',
       'tsconfig.app.json',
       'tsconfig.base.json',

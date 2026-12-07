@@ -25,6 +25,8 @@ export class ColorsDemo {
     '--accent-fill-hover',
     '--accent-text',
     '--accent-soft',
+    '--selection-bg',
+    '--selection-text',
     '--focus-ring',
     '--focus-halo',
     '--danger',

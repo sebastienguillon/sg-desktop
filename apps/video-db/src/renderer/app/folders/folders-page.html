@@ -22,7 +22,7 @@
           <ul class="roots">
             @for (root of section.roots; track root.id) {
               <li class="root" [class.offline]="!root.online">
-                <app-icon class="root-icon" name="hard-drive" />
+                <kit-icon class="root-icon" name="hard-drive" />
                 <div class="root-text">
                   <span class="root-path" [title]="root.path">{{ root.path }}</span>
                   <span class="root-stats">
@@ -53,7 +53,7 @@
                     [attr.aria-disabled]="scanning() !== null || null"
                     (click)="askToRemove(root.id)"
                   >
-                    <app-icon name="trash" />
+                    <kit-icon name="trash" />
                   </button>
                 }
 
@@ -75,7 +75,7 @@
                     @if (scanning(); as progress) {
                       @if (progress.rootId === root.id) {
                         <div class="scan-progress">
-                          <app-icon class="spin" name="loader" />
+                          <kit-icon class="spin" name="loader" />
                           <span>{{ scanWords() }}</span>
                           @if (progress.total > 0) {
                             <progress [max]="progress.total" [value]="progress.done"></progress>
@@ -105,7 +105,7 @@
                           }
                           @case ('held') {
                             <div class="held" role="alert">
-                              <app-icon name="alert" />
+                              <kit-icon name="alert" />
                               <div>
                                 @if (report.hold === 'other-volume') {
                                   <p>
@@ -162,7 +162,7 @@
           </ul>
         }
         <button type="button" class="button" (click)="addFolder(section.kind)">
-          <app-icon name="plus" /> {{ section.add }}
+          <kit-icon name="plus" /> {{ section.add }}
         </button>
       </section>
     }
@@ -175,7 +175,7 @@
     <div role="status">
       @if (probeUnavailable()) {
         <p class="notice">
-          <app-icon name="alert" />
+          <kit-icon name="alert" />
           Cannot read how long the films run: ffprobe, which comes with FFmpeg, was not found on
           this computer. Install FFmpeg and scan again.
         </p>

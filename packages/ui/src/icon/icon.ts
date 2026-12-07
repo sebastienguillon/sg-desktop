@@ -17,9 +17,11 @@ export const ICON_NAMES = [
   'film',
   'folder-open',
   'folder-plus',
+  'grid',
   'hard-drive',
   'image',
   'link',
+  'list',
   'loader',
   'music',
   'panel',
@@ -39,6 +41,8 @@ export const ICON_NAMES = [
   'star-filled',
   'tag',
   'trash',
+  'tv',
+  'users',
   'x',
 ] as const;
 

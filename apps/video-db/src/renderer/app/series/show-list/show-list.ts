@@ -5,10 +5,10 @@ import {
 } from '@angular/cdk/scrolling';
 import { DatePipe } from '@angular/common';
 import { Component, inject, viewChild } from '@angular/core';
+import { Icon } from '@sg/ui';
 import type { ShowSummary } from '@shared/model';
 import { plural } from '../../core/scan-words';
 import { SeriesStore } from '../../core/series-store';
-import { Icon } from '../../ui/icon/icon';
 import { rowNavigation } from '../../ui/rows/row-navigation';
 
 /** Must equal `--row-height` in the stylesheet: the virtual scroll counts on it. */

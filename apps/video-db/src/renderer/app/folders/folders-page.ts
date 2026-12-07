@@ -1,12 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, resource, signal } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { FolderKind, LibraryRoot, ScanCounts, ScanProgress } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { LibraryStore } from '../core/library-store';
 import { countsWords, plural, progressWords } from '../core/scan-words';
 import { WorkerClient } from '../core/worker-client';
-import { Icon } from '../ui/icon/icon';
 import { Nav } from '../ui/nav/nav';
 
 const log = createLogger('folders');

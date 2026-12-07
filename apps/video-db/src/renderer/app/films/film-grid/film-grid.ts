@@ -4,11 +4,11 @@ import {
   CdkVirtualScrollViewport,
 } from '@angular/cdk/scrolling';
 import { Component, computed, inject, viewChild } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { posterUrl } from '@shared/desktop-api';
 import type { TitleSortField, TitleSummary } from '@shared/model';
 import { FilmsStore } from '../../core/films-store';
 import { PreferencesStore } from '../../core/preferences-store';
-import { Icon } from '../../ui/icon/icon';
 import { gridLayout } from '../../ui/rows/grid-layout';
 import { rowNavigation } from '../../ui/rows/row-navigation';
 import { sortedBy, TITLE_SORTS } from '../title-sort';

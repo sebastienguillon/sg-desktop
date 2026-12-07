@@ -10,7 +10,7 @@
       >
         {{ column.label }}
         @if (sort().field === field) {
-          <app-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
+          <kit-icon [name]="sort().direction === 'asc' ? 'sort-asc' : 'sort-desc'" />
         }
       </button>
     } @else {
@@ -43,7 +43,7 @@
   >
     @if (summary(id); as file) {
       <span class="name" [class.gone]="file.state === 'missing'" [title]="file.name">
-        <app-icon class="kind" name="film" />
+        <kit-icon class="kind" name="film" />
         <span class="text">{{ file.name }}</span>
         @switch (file.state) {
           @case ('missing') {

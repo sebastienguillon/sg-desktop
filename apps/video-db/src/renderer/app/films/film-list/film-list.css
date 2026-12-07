@@ -42,7 +42,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.rating app-icon {
+.rating kit-icon {
   color: var(--favorite);
 }
 

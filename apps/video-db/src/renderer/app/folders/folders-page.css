@@ -12,7 +12,7 @@
   color: var(--warning);
 }
 
-.notice app-icon {
+.notice kit-icon {
   flex: none;
   margin-top: 2px;
 }
@@ -140,7 +140,7 @@
   color: var(--text);
 }
 
-.held app-icon {
+.held kit-icon {
   margin-top: 1px;
   color: var(--warning);
   font-size: 16px;

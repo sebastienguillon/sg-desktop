@@ -8,6 +8,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import type { IconName } from '@sg/ui';
+import { Icon } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { LookupReport, TitleView } from '@shared/model';
 import type { SearchHelp } from '../browser/search-bar/search-bar';
@@ -23,8 +25,6 @@ import { RescanStore } from '../core/rescan-store';
 import { checkWords, plural, rescanWords } from '../core/scan-words';
 import { StatusStore } from '../core/status-store';
 import { WorkerClient } from '../core/worker-client';
-import type { IconName } from '../ui/icon/icon';
-import { Icon } from '../ui/icon/icon';
 import { isEditable } from '../ui/keys';
 import { Nav } from '../ui/nav/nav';
 import { ManyLookups } from '../lookup/many-lookups/many-lookups';

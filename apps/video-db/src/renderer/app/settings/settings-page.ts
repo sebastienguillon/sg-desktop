@@ -1,10 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
+import { Icon } from '@sg/ui';
 import { createLogger } from '@shared/log';
 import type { LookupKeyStatus } from '@shared/model';
 import { LOOKUP_LANGUAGES } from '@shared/model';
 import { DESKTOP, ipcErrorMessage } from '../core/desktop';
 import { PreferencesStore } from '../core/preferences-store';
-import { Icon } from '../ui/icon/icon';
 import { Nav } from '../ui/nav/nav';
 import { TmdbLogo } from '../ui/tmdb-logo/tmdb-logo';
 

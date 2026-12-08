@@ -1,6 +1,7 @@
 // @ts-check
-// Enforces the three process layers of @sg/electron-kit: shared (no Node, no Electron), preload
-// (no Node, Electron allowed), and main (Node with node: prefix, Electron allowed).
+// Enforces the four process layers of @sg/electron-kit: shared (no Node, no Electron), preload
+// (no Node, Electron allowed), node (Node with node: prefix, no Electron), and main (Node with
+// node: prefix, Electron allowed).
 import eslint from '@eslint/js';
 import prettier from 'eslint-config-prettier/flat';
 import { defineConfig, globalIgnores } from 'eslint/config';
@@ -154,7 +155,7 @@ export default defineConfig(
       'no-restricted-imports': layerImports({
         node: false,
         electron: 'deny',
-        forbiddenLayers: ['main', 'preload'],
+        forbiddenLayers: ['main', 'node', 'preload'],
       }),
     },
   },
@@ -165,7 +166,18 @@ export default defineConfig(
       'no-restricted-imports': layerImports({
         node: false,
         electron: 'allow',
-        forbiddenLayers: ['main'],
+        forbiddenLayers: ['main', 'node'],
+      }),
+    },
+  },
+  {
+    name: 'electron-kit/node',
+    files: ['src/node/**/*.ts'],
+    rules: {
+      'no-restricted-imports': layerImports({
+        node: true,
+        electron: 'deny',
+        forbiddenLayers: ['main', 'preload'],
       }),
     },
   },

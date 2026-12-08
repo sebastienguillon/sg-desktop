@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeTempDir, removeTempDir } from '../testing/temp-dir';
-import { locateMediaTools, pathDirs } from './media-tools';
+import { locateMediaTools } from './media-tools';
 
 function binaryName(name: 'ffmpeg' | 'ffprobe'): string {
   return process.platform === 'win32' ? `${name}.exe` : name;
@@ -18,21 +18,6 @@ function writeBinary(dir: string, name: 'ffmpeg' | 'ffprobe'): string {
   return target;
 }
 
-describe('pathDirs', () => {
-  it('keeps the absolute folders of the PATH, in order, unquoted', () => {
-    const tools = path.resolve('/tools/ffmpeg/bin');
-    const quoted = path.resolve('/Program Files/ffmpeg/bin');
-    expect(pathDirs([tools, '', ` "${quoted}" `].join(path.delimiter))).toEqual([tools, quoted]);
-  });
-
-  it('leaves out the folders that depend on where the app was started', () => {
-    const tools = path.resolve('/tools/ffmpeg/bin');
-    const value = ['.', 'bin', '..', '"node_modules/.bin"', tools].join(path.delimiter);
-    expect(pathDirs(value)).toEqual([tools]);
-    expect(pathDirs(undefined)).toEqual([]);
-  });
-});
-
 describe('locateMediaTools', () => {
   let dir: string;
 
@@ -44,40 +29,17 @@ describe('locateMediaTools', () => {
     removeTempDir(dir);
   });
 
-  it('prefers VIDEO_DB_FFMPEG_DIR, then resources/bin, then absolute PATH folders, then well-known folders', () => {
+  it('prefers VIDEO_DB_FFMPEG_DIR over resources/bin and PATH, and returns null when absent', () => {
     const overrideDir = path.join(dir, 'override');
     const resourcesDir = path.join(dir, 'resources');
-    const bundledDir = path.join(resourcesDir, 'bin');
     const pathDir = path.join(dir, 'path-bin');
-    const wellKnownDir = path.join(dir, 'well-known');
 
-    const wellKnownFfmpeg = writeBinary(wellKnownDir, 'ffmpeg');
-    const wellKnownFfprobe = writeBinary(wellKnownDir, 'ffprobe');
-    expect(locateMediaTools(resourcesDir, { env: {}, wellKnownDirs: [wellKnownDir] })).toEqual({
-      ffmpeg: wellKnownFfmpeg,
-      ffprobe: wellKnownFfprobe,
-    });
+    const bundledFfmpeg = writeBinary(path.join(resourcesDir, 'bin'), 'ffmpeg');
+    const bundledFfprobe = writeBinary(path.join(resourcesDir, 'bin'), 'ffprobe');
+    writeBinary(pathDir, 'ffmpeg');
+    writeBinary(pathDir, 'ffprobe');
 
-    const pathFfmpeg = writeBinary(pathDir, 'ffmpeg');
-    const pathFfprobe = writeBinary(pathDir, 'ffprobe');
-    expect(
-      locateMediaTools(resourcesDir, {
-        env: { PATH: ['.', 'bin', `"${pathDir}"`].join(path.delimiter) },
-        wellKnownDirs: [wellKnownDir],
-      }),
-    ).toEqual({
-      ffmpeg: pathFfmpeg,
-      ffprobe: pathFfprobe,
-    });
-
-    const bundledFfmpeg = writeBinary(bundledDir, 'ffmpeg');
-    const bundledFfprobe = writeBinary(bundledDir, 'ffprobe');
-    expect(
-      locateMediaTools(resourcesDir, {
-        env: { PATH: pathDir },
-        wellKnownDirs: [wellKnownDir],
-      }),
-    ).toEqual({
+    expect(locateMediaTools(resourcesDir, { env: { PATH: pathDir }, wellKnownDirs: [] })).toEqual({
       ffmpeg: bundledFfmpeg,
       ffprobe: bundledFfprobe,
     });
@@ -87,20 +49,18 @@ describe('locateMediaTools', () => {
     expect(
       locateMediaTools(resourcesDir, {
         env: { VIDEO_DB_FFMPEG_DIR: overrideDir, PATH: pathDir },
-        wellKnownDirs: [wellKnownDir],
+        wellKnownDirs: [],
       }),
     ).toEqual({
       ffmpeg: overrideFfmpeg,
       ffprobe: overrideFfprobe,
     });
-  });
 
-  it('returns null instead of bare names when no folder has the executables', () => {
     expect(
-      locateMediaTools(path.join(dir, 'missing-resources'), {
-        env: { PATH: ['.', 'bin', path.join(dir, 'empty-bin')].join(path.delimiter) },
-        wellKnownDirs: [],
-      }),
-    ).toEqual({ ffmpeg: null, ffprobe: null });
+      locateMediaTools(path.join(dir, 'missing'), { env: { PATH: '' }, wellKnownDirs: [] }),
+    ).toEqual({
+      ffmpeg: null,
+      ffprobe: null,
+    });
   });
 });

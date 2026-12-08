@@ -24,10 +24,12 @@ const rendererImports = [
         group: ['node:*', ...nodeBuiltins],
         message: 'Node built-ins are not available in the renderer.',
       },
-      ...['@sg/electron-kit/main', '@sg/electron-kit/preload'].map((name) => ({
-        regex: String.raw`^${escapeRegExp(name)}(?:/|$)`,
-        message: `${name} is for the Electron side, not the renderer.`,
-      })),
+      ...['@sg/electron-kit/main', '@sg/electron-kit/node', '@sg/electron-kit/preload'].map(
+        (name) => ({
+          regex: String.raw`^${escapeRegExp(name)}(?:/|$)`,
+          message: `${name} is for the Electron or Node side, not the renderer.`,
+        }),
+      ),
       {
         group: ['**/apps', '**/apps/**', '@shared/*'],
         message: 'The kit never imports from an app: an app passes what a piece needs.',

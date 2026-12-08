@@ -1,0 +1,10 @@
+/* Plain-Node entry point and shared helpers (Node 24, no DOM globals, no Electron). */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024"],
+    "types": ["node"]
+  },
+  "include": ["src/node/**/*.ts", "src/shared/**/*.ts"],
+  "exclude": ["src/**/*.spec.ts"]
+}

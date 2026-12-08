@@ -1,8 +1,8 @@
 import type { WorkerHost } from '@sg/electron-kit/main';
+import { isInside } from '@sg/electron-kit/node';
 import type { TagExportResult } from '@shared/model';
 import { PRODUCT_NAME } from '@shared/product';
 import type { WorkerHostApi } from '@shared/worker-api';
-import path from 'node:path';
 
 export const TAGS_EXPORT_FILTER: Electron.FileFilter = {
   name: `${PRODUCT_NAME} tags export`,
@@ -15,25 +15,6 @@ export function exportFileName(date: Date): string {
     .map((part) => String(part).padStart(2, '0'))
     .join('-');
   return `${PRODUCT_NAME} tags ${day}.jsonl`;
-}
-
-/**
- * `child` is `parent` or inside it. macOS and Windows volumes ignore case (and macOS, Unicode
- * normalization), so the comparison does too there.
- */
-export function isInside(
-  parent: string,
-  child: string,
-  platform: NodeJS.Platform = process.platform,
-): boolean {
-  const paths = platform === 'win32' ? path.win32 : path.posix;
-  const fold = (value: string): string =>
-    platform === 'darwin' || platform === 'win32' ? value.normalize('NFC').toLowerCase() : value;
-  const relative = paths.relative(fold(parent), fold(child));
-  return (
-    relative === '' ||
-    (relative !== '..' && !relative.startsWith(`..${paths.sep}`) && !paths.isAbsolute(relative))
-  );
 }
 
 /**

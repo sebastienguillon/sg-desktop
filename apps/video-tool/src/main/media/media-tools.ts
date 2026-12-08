@@ -1,8 +1,8 @@
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import { ENV } from '@shared/product';
 import { accessSync, constants, statSync } from 'node:fs';
 import path from 'node:path';
-import { errorMessage, execTool } from './exec';
+import { execTool } from './exec';
 
 const log = createLogger('media-tools');
 

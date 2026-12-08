@@ -1,8 +1,8 @@
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import type { VideoInfo } from '@shared/model';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import { errorMessage, execTool, ToolError } from './exec';
+import { execTool, ToolError } from './exec';
 import type { MediaTools } from './media-tools';
 
 const log = createLogger('probe');

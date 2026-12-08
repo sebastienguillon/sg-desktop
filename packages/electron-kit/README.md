@@ -1,7 +1,8 @@
 # Electron kit
 
 `@sg/electron-kit`: the Electron shell, preload and shared utilities the apps share. So far it
-holds the scoped logger (`@sg/electron-kit/shared`), byte-range file responses (`fileResponse`),
+holds the scoped logger, bounded async helpers (`createLimiter`, `mapLimit`), and `errorMessage`
+(`@sg/electron-kit/shared`), byte-range file responses (`fileResponse`),
 the `app://` protocol kit (`registerSchemes`, `appFile`, `serveApp`, `handleAppProtocol`,
 `contentSecurityPolicy`, `IMMUTABLE_CACHE_HEADERS`), window chrome constants (`WINDOW_BACKGROUND`,
 `TOOLBAR_HEIGHT`, `TRAFFIC_LIGHTS`, `trafficLightPosition`), zoom (`ZOOM_FACTORS`, `zoomCommand`,

@@ -1,4 +1,4 @@
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import type {
   Diagnostics,
   FileCopy,
@@ -9,7 +9,7 @@ import type {
 } from '@shared/model';
 import { DATABASE_FILE, THUMBNAILS_DIR } from '@shared/product';
 import type { Channel, RpcHandlers } from '@shared/rpc';
-import { errorMessage, RpcServer } from '@shared/rpc';
+import { RpcServer } from '@shared/rpc';
 import type { LibraryApi, LibraryEvents, WorkerHostApi } from '@shared/worker-api';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';

@@ -1,7 +1,6 @@
 import { Component, computed, inject, input, linkedSignal } from '@angular/core';
-import { FileSizePipe, Icon } from '@sg/ui';
+import { DurationPipe, FileSizePipe, Icon } from '@sg/ui';
 import { LibraryStore } from '../../core/library-store';
-import { DurationPipe } from '../../ui/format/duration-pipe';
 
 /** One grid cell: the thumbnail, a type badge, and details revealed on hover. */
 @Component({

@@ -288,7 +288,7 @@
         }
         @if (file.durationMs !== null) {
           <dt>Duration</dt>
-          <dd>{{ file.durationMs | duration }}</dd>
+          <dd>{{ file.durationMs | kitDuration }}</dd>
         }
         @if (file.codec !== null) {
           <dt>Codec</dt>

@@ -1,4 +1,4 @@
-import { createLimiter, mapLimit } from '@shared/async';
+import { createLimiter, mapLimit } from '@sg/electron-kit/shared';
 import type { DuplicateCheck } from '@shared/model';
 import { contentHash, fingerprint } from '../indexer/fingerprint';
 import type { ContentCandidate, FilesRepository } from '../library/files-repository';

@@ -1,10 +1,9 @@
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { errorMessage } from '../media/exec';
 import { errorCode, removeFile, removeFileSync } from '../media/output-files';
 import { CanceledError, stopProcess } from '../media/runner';
 

@@ -3,6 +3,7 @@
 export { Confirm, ConfirmCancel, ConfirmQuestion } from './confirm/confirm';
 export type { FocusTarget } from './confirm/confirm';
 export { createDesktopToken, ipcErrorMessage, revealLabel } from './desktop/desktop';
+export { DurationPipe, formatDuration } from './duration/duration';
 export { FileSizePipe, formatFileSize } from './file-size/file-size';
 export { focusAfterRender, focusLost, keepFocusIn } from './focus/focus';
 export type { Focusable } from './focus/focus';

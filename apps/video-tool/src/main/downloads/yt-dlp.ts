@@ -1,11 +1,11 @@
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import type { ImpersonateTarget, JsRuntime, YtDlpInfo, YtDlpStatus } from '@shared/model';
 import { IMPERSONATE_TARGETS } from '@shared/model';
 import { constants, mkdirSync, readdirSync } from 'node:fs';
 import { access, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { errorMessage, execTool } from '../media/exec';
+import { execTool } from '../media/exec';
 import { releaseAssetName } from './yt-dlp-release';
 
 const log = createLogger('yt-dlp');

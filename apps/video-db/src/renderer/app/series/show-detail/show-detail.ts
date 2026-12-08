@@ -19,6 +19,7 @@ import {
   ConfirmQuestion,
   focusAfterRender,
   focusLost,
+  formatDuration,
   formatFileSize,
   Icon,
   revealLabel,
@@ -32,7 +33,6 @@ import { plural } from '../../core/scan-words';
 import { SeriesStore } from '../../core/series-store';
 import { WorkerClient } from '../../core/worker-client';
 import { TitleLookup } from '../../lookup/title-lookup/title-lookup';
-import { formatDuration } from '../../ui/format/duration-pipe';
 import { MinutesPipe } from '../../ui/format/minutes-pipe';
 import { SavedValue } from '../../ui/saved-value';
 import { ShowPicker } from '../show-picker/show-picker';

@@ -4,6 +4,7 @@ import { ButtonsDemo } from './buttons-demo/buttons-demo';
 import { ColorsDemo } from './colors-demo/colors-demo';
 import { ConfirmDemo } from './confirm-demo/confirm-demo';
 import { DesktopDemo } from './desktop-demo/desktop-demo';
+import { DurationDemo } from './duration-demo/duration-demo';
 import { FieldsDemo } from './fields-demo/fields-demo';
 import { FileSizeDemo } from './file-size-demo/file-size-demo';
 import { FocusDemo } from './focus-demo/focus-demo';
@@ -48,6 +49,8 @@ export const PIECES: readonly Piece[] = [
   },
   // packages/ui/src/focus
   { name: 'Focus', exports: ['focusAfterRender', 'focusLost', 'keepFocusIn'], demo: FocusDemo },
+  // packages/ui/src/duration
+  { name: 'Durations', exports: ['formatDuration', 'DurationPipe'], demo: DurationDemo },
   // packages/ui/src/file-size
   { name: 'File sizes', exports: ['formatFileSize', 'FileSizePipe'], demo: FileSizeDemo },
   // packages/ui/src/desktop

@@ -1,5 +1,6 @@
 /** Returns a function that runs at most `concurrency` tasks at once, queueing the rest in FIFO order. */
 export function createLimiter(concurrency: number): <T>(task: () => Promise<T>) => Promise<T> {
+  assertPositiveConcurrency(concurrency);
   let active = 0;
   const queue: (() => void)[] = [];
 
@@ -33,6 +34,7 @@ export async function mapLimit<T, R>(
   concurrency: number,
   fn: (item: T, index: number) => Promise<R>,
 ): Promise<R[]> {
+  assertPositiveConcurrency(concurrency);
   const results = new Array<R>(items.length);
   let next = 0;
   const worker = async (): Promise<void> => {
@@ -43,4 +45,10 @@ export async function mapLimit<T, R>(
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
   return results;
+}
+
+function assertPositiveConcurrency(concurrency: number): void {
+  if (!Number.isInteger(concurrency) || concurrency < 1) {
+    throw new RangeError(`concurrency must be a positive integer (got ${concurrency})`);
+  }
 }

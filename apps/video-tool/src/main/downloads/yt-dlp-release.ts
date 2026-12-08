@@ -1,4 +1,4 @@
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import type { InstallProgress } from '@shared/model';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import { errorMessage, execTool } from '../media/exec';
+import { execTool } from '../media/exec';
 import { CanceledError } from '../media/runner';
 import type { YtDlpWorkspace } from './yt-dlp';
 

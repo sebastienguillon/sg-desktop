@@ -1,4 +1,4 @@
-import { createLimiter } from '@shared/async';
+import { createLimiter } from '@sg/electron-kit/shared';
 import type { DiskFile } from '../indexer/crawler';
 import { inodeOf, statFile } from '../indexer/crawler';
 import type { ContentCandidate, FilesRepository } from '../library/files-repository';

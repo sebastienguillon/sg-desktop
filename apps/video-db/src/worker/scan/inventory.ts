@@ -1,4 +1,4 @@
-import { mapLimit } from '@shared/async';
+import { mapLimit } from '@sg/electron-kit/shared';
 import { fdir } from 'fdir';
 import { stat } from 'node:fs/promises';
 import type { FileOnDisk } from '../library/files-repository';

@@ -1,3 +1,4 @@
+import { errorMessage } from '@sg/electron-kit/shared';
 import type {
   ScanCounts,
   ScanHold,
@@ -8,7 +9,6 @@ import type {
   ScanReport,
 } from '@shared/model';
 import { MAX_SCAN_PROBLEMS, NO_COUNTS } from '@shared/model';
-import { errorMessage } from '@shared/rpc';
 import { access } from 'node:fs/promises';
 import type { Content, FileOnDisk, FileRecord, FilesRepository } from '../library/files-repository';
 import { commonTail, toAbsolute } from '../library/paths';

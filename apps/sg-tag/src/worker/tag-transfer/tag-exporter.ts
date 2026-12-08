@@ -1,7 +1,5 @@
-import { mapLimit } from '@shared/async';
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLogger, errorMessage, mapLimit } from '@sg/electron-kit/shared';
 import type { TagExportResult, TagTransferProgress } from '@shared/model';
-import { errorMessage } from '@shared/rpc';
 import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';

@@ -1,5 +1,5 @@
+import { errorMessage } from '@sg/electron-kit/shared';
 import { FFMPEG_RELEASES_URL, newestRelease } from '@shared/ffmpeg-version';
-import { errorMessage } from '@shared/rpc';
 
 /** The index weighs about 400 kB: room for a slow connection. */
 const TIMEOUT_MS = 20_000;

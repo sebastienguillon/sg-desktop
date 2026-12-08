@@ -122,12 +122,16 @@ the gallery's `pnpm test`).
 - `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`. The renderer is served from
   `app://bundle/`, never `file://`, with the CSP set by the protocol handler. Navigation away from
   the app's own origin is blocked.
-- One typed bridge interface in `src/shared/desktop-api.ts`, exposed as one global, which the
-  renderer injects as `DESKTOP`, made with the kit's `createDesktopToken`; the kit's
-  `ipcErrorMessage` drops the channel name Electron puts before its errors. Every IPC entry point
-  checks the sender frame's origin with `originOf()`, rejects an untrusted sender with an error, and
-  validates each argument at run time. Most of SG Tag's and VideoDB's handlers still answer an
-  untrusted sender with `null`; new handlers reject.
+- One typed bridge interface in `src/shared/desktop-api.ts`, exposed as one global (named in
+  `src/shared/product.ts`), which the renderer injects as `DESKTOP`, made with the kit's
+  `createDesktopToken`; the kit's `ipcErrorMessage` drops the channel name Electron puts before its
+  errors. Every IPC entry point checks the sender frame's origin with `@sg/electron-kit/main`
+  (`isTrustedSender`, `assertTrustedSender`, `originOf`), rejects an untrusted sender with an error,
+  and validates each argument at run time.
+- Main windows are opened through `@sg/electron-kit/main` (`createMainWindow`, `hardenSession`,
+  `installProcessGuards`, `guardSessionEnd`): sandboxed, context-isolated, navigation-locked,
+  persisting window bounds clamped to display work areas, recovering from load failures, renderer
+  crashes and unresponsive windows, and trimming reload/DevTools items from production menus.
 - Custom-protocol URLs carry an id, never a path; a handler serves only files the app already lists.
 - `window.open` is always denied; a URL opens in the browser only if it matches the allowlist of
   exact URLs or anchored URL patterns. Every permission request is denied.

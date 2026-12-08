@@ -10,7 +10,7 @@ export default defineConfig({
     alias: { '@shared': fileURLToPath(new URL('./src/shared', import.meta.url)) },
   },
   test: {
-    include: ['src/{main,worker,shared}/**/*.spec.ts'],
+    include: ['src/{main,preload,worker,shared}/**/*.spec.ts'],
     environment: 'node',
     // These tests read and write files, run SQLite and start ffmpeg: on a busy machine, many take
     // longer than the defaults (5 s for a test, 10 s for a hook) though nothing is wrong. A hook

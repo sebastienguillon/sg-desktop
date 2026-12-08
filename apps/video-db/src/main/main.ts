@@ -1,3 +1,10 @@
+import {
+  guardSessionEnd,
+  hardenSession,
+  installProcessGuards,
+  trustedOriginOf,
+  WINDOW_STATE_FILE,
+} from '@sg/electron-kit/main';
 import { createLogger } from '@sg/electron-kit/shared';
 import {
   COPYRIGHT,
@@ -8,24 +15,24 @@ import {
   PRODUCT_NAME,
 } from '@shared/product';
 import { NEWER_CATALOG_MESSAGE } from '@shared/worker-api';
-import { app, BrowserWindow, dialog, Menu, safeStorage, session } from 'electron';
+import { app, BrowserWindow, dialog, Menu, safeStorage } from 'electron';
 import path from 'node:path';
 import { registerIpc } from './ipc';
 import { LookupKeyStore } from './lookup-key';
 import { applicationMenu } from './menu';
 import { APP_ORIGIN, contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
-import { createMainWindow, originOf } from './window';
+import { createMainWindow } from './window';
 import { WorkerHost } from './worker-host';
 
 const log = createLogger('main');
 
 /** Set by `pnpm dev`: load the renderer from the Angular dev server instead of the bundle. */
-const devServer = process.env[ENV.devServerUrl] ?? null;
+const devServer = nonEmpty(process.env[ENV.devServerUrl]);
 const rendererUrl = devServer ?? `${APP_ORIGIN}/`;
 
 /** Separate profile (database, window state), e.g. for development or tests. */
-const userDataOverride = process.env[ENV.userData];
-if (userDataOverride !== undefined && userDataOverride !== '') {
+const userDataOverride = nonEmpty(process.env[ENV.userData]);
+if (userDataOverride !== null) {
   app.setPath('userData', path.resolve(userDataOverride));
 }
 
@@ -35,6 +42,7 @@ const NEWER_CATALOG = {
   detail: NEWER_CATALOG_MESSAGE,
 } as const;
 
+installProcessGuards();
 registerSchemes();
 
 if (app.requestSingleInstanceLock()) {
@@ -48,7 +56,7 @@ if (app.requestSingleInstanceLock()) {
 
 async function main(): Promise<void> {
   await app.whenReady();
-  Menu.setApplicationMenu(applicationMenu());
+  Menu.setApplicationMenu(applicationMenu({ dev: !app.isPackaged || devServer !== null }));
 
   // App menu › About (macOS). The version is shown once, not as "version (build)".
   app.setAboutPanelOptions({
@@ -80,20 +88,36 @@ async function main(): Promise<void> {
   });
   worker.start();
 
-  const trustedOrigin = originOf(rendererUrl);
-  if (trustedOrigin === null) {
-    throw new Error(`Not a URL to load the interface from: ${rendererUrl}`);
-  }
+  const trustedOrigin = trustedOriginOf(rendererUrl);
   handleProtocols(
     path.join(app.getAppPath(), 'dist', 'renderer', 'browser'),
     path.join(dataDir, POSTERS_DIR),
     path.join(dataDir, FRAMES_DIR),
   );
   registerIpc(worker, trustedOrigin, keys, dataDir);
-  hardenSession();
+  hardenSession({
+    devCsp:
+      devServer === null ? null : { url: devServer, policy: contentSecurityPolicy(devServer) },
+  });
 
-  const openWindow = (): BrowserWindow =>
-    createMainWindow({ url: rendererUrl, preload: path.join(import.meta.dirname, 'preload.cjs') });
+  let stopped = false;
+  const openWindow = (): BrowserWindow => {
+    const opened = createMainWindow({
+      url: rendererUrl,
+      preload: path.join(import.meta.dirname, 'preload.cjs'),
+      stateFile: path.join(dataDir, WINDOW_STATE_FILE),
+    });
+    if (process.platform === 'win32') {
+      guardSessionEnd(opened, {
+        end: () => {
+          log.warn('Windows is ending the session: stopping the worker.');
+          stopped = true;
+          worker.stopNow();
+        },
+      });
+    }
+    return opened;
+  };
   let window = openWindow();
 
   app.on('second-instance', () => {
@@ -117,7 +141,6 @@ async function main(): Promise<void> {
     }
   });
 
-  let stopped = false;
   app.on('before-quit', (event) => {
     if (stopped) {
       return;
@@ -131,23 +154,6 @@ async function main(): Promise<void> {
   });
 }
 
-function hardenSession(): void {
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-    callback(false);
-  });
-  session.defaultSession.setPermissionCheckHandler(() => false);
-  if (devServer !== null) {
-    // In production the `app:` protocol handler sets the CSP; here the dev server's responses need it.
-    session.defaultSession.webRequest.onHeadersReceived(
-      { urls: [`${devServer}/*`] },
-      (details, callback) => {
-        callback({
-          responseHeaders: {
-            ...details.responseHeaders,
-            'Content-Security-Policy': [contentSecurityPolicy(devServer)],
-          },
-        });
-      },
-    );
-  }
+function nonEmpty(value: string | undefined): string | null {
+  return value === undefined || value === '' ? null : value;
 }

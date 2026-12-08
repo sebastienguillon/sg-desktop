@@ -1,53 +1,92 @@
 import { FFMPEG_DOWNLOAD_PAGE, FFMPEG_RELEASES_URL } from '@shared/ffmpeg-version';
+import type { BrowserWindowConstructorOptions } from 'electron';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { createMainWindow, originOf } from './window';
+import { createMainWindow } from './window';
 
 type OpenHandler = (details: { readonly url: string }) => { readonly action: 'allow' | 'deny' };
-type NavigateListener = (event: { readonly preventDefault: () => void }, target: string) => void;
 
 /** Just what `createMainWindow` uses of a window; the last one made is kept. */
-const electron = vi.hoisted(() => {
-  class FakeWindow {
+const electron = await vi.hoisted(async () => {
+  const { EventEmitter } = await import('node:events');
+
+  class FakeWindow extends EventEmitter {
     static last: FakeWindow | null = null;
-    readonly options: { readonly backgroundColor?: string };
+    readonly options: BrowserWindowConstructorOptions;
     openHandler: OpenHandler | null = null;
-    willNavigate: NavigateListener | null = null;
-    readonly webContents = {
+    readonly webContents = Object.assign(new EventEmitter(), {
       setWindowOpenHandler: (handler: OpenHandler): void => {
         this.openHandler = handler;
       },
-      // Zooming listens here too (see zoom.ts).
-      on: (name: string, listener: NavigateListener): void => {
-        if (name === 'will-navigate') {
-          this.willNavigate = listener;
-        }
-      },
-    };
+    });
 
-    constructor(options: { readonly backgroundColor?: string }) {
+    constructor(options: BrowserWindowConstructorOptions) {
+      super();
       this.options = options;
       FakeWindow.last = this;
     }
 
-    once(): void {
+    isVisible(): boolean {
+      return false;
+    }
+
+    isMaximized(): boolean {
+      return false;
+    }
+
+    isMinimized(): boolean {
+      return false;
+    }
+
+    isFullScreen(): boolean {
+      return false;
+    }
+
+    isDestroyed(): boolean {
+      return false;
+    }
+
+    getBounds(): { x: number; y: number; width: number; height: number } {
+      return { x: 0, y: 0, width: 1440, height: 900 };
+    }
+
+    getNormalBounds(): { x: number; y: number; width: number; height: number } {
+      return { x: 0, y: 0, width: 1440, height: 900 };
+    }
+
+    show(): void {
       // Never shown.
+    }
+
+    maximize(): void {
+      // Never maximized.
     }
 
     loadURL(): Promise<void> {
       return Promise.resolve();
     }
   }
+
+  const workArea = { x: 0, y: 0, width: 1920, height: 1080 };
   return {
     FakeWindow,
+    app: { quit: vi.fn() },
+    dialog: { showMessageBox: vi.fn(() => Promise.resolve({ response: 0 })) },
     nativeTheme: { shouldUseDarkColors: false },
+    screen: {
+      getAllDisplays: () => [{ workArea }],
+      getPrimaryDisplay: () => ({ workArea }),
+    },
     openExternal: vi.fn(() => Promise.resolve()),
   };
 });
 
 vi.mock('electron', () => ({
+  app: electron.app,
   BrowserWindow: electron.FakeWindow,
+  dialog: electron.dialog,
   nativeTheme: electron.nativeTheme,
+  screen: electron.screen,
   shell: { openExternal: electron.openExternal },
 }));
 
@@ -63,29 +102,6 @@ function tokenBackground(): {
   const [, light, dark] = /--bg:\s*light-dark\(\s*([^,\s]+)\s*,\s*([^)\s]+)\s*\)/.exec(sheet) ?? [];
   return { light: light?.toLowerCase(), dark: dark?.toLowerCase() };
 }
-
-describe('originOf', () => {
-  it('gives the scheme and host of the app and of the dev server', () => {
-    expect(originOf('app://bundle/index.html')).toBe('app://bundle');
-    expect(originOf('APP://Bundle/settings?x=1')).toBe('app://bundle');
-    expect(originOf('http://localhost:4317/')).toBe('http://localhost:4317');
-  });
-
-  it('tells other pages apart, where URL.origin would say "null" for all of them', () => {
-    const app = originOf('app://bundle/');
-    for (const url of [
-      'file:///C:/Users/Seb/Pictures/%C3%A9t%C3%A9.jpg',
-      'file:///home/seb/photo.jpg',
-      'data:text/html,<p>hi</p>',
-      'about:blank',
-      'app://other/',
-      'http://localhost:4200/',
-    ]) {
-      expect(originOf(url), url).not.toBe(app);
-    }
-    expect(originOf('not a url')).toBeNull();
-  });
-});
 
 describe('createMainWindow', () => {
   const open = (): InstanceType<typeof electron.FakeWindow> => {
@@ -120,12 +136,12 @@ describe('createMainWindow', () => {
     const window = open();
     const navigate = (target: string): boolean => {
       const preventDefault = vi.fn();
-      window.willNavigate?.({ preventDefault }, target);
+      window.webContents.emit('will-navigate', { preventDefault }, target);
       return preventDefault.mock.calls.length === 0;
     };
     expect(navigate('app://bundle/index.html')).toBe(true);
     expect(navigate(FFMPEG_DOWNLOAD_PAGE)).toBe(false);
-    expect(navigate('file:///home/seb/photo.jpg')).toBe(false);
+    expect(navigate('file:///home/alex/photo.jpg')).toBe(false);
     expect(navigate('data:text/html,<p>hi</p>')).toBe(false);
   });
 

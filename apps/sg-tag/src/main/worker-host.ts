@@ -1,5 +1,6 @@
 import { IpcChannel } from '@shared/desktop-api';
 import { createLogger } from '@sg/electron-kit/shared';
+import { WORKER_SERVICE_NAME } from '@shared/product';
 import type { Channel, RpcArgs, RpcResult } from '@shared/rpc';
 import { isRpcMessage, RpcClient } from '@shared/rpc';
 import type { WorkerHostApi } from '@shared/worker-api';
@@ -48,7 +49,7 @@ export class WorkerHost {
         `--resources-dir=${this.options.resourcesDir}`,
         `--app-version=${this.options.appVersion}`,
       ],
-      { serviceName: 'SG Tag Indexer', stdio: 'inherit' },
+      { serviceName: WORKER_SERVICE_NAME, stdio: 'inherit' },
     );
     this.child = child;
     this.client = new RpcClient<WorkerHostApi>(channelFor(child));
@@ -109,6 +110,17 @@ export class WorkerHost {
     const timeout = new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_TIMEOUT_MS));
     await Promise.race([client.call('shutdown').catch(() => undefined), timeout]);
     child.kill();
+  }
+
+  /**
+   * Synchronous best-effort shutdown for Windows `session-end`, where the app exits as soon as the
+   * listener returns: prevents restarts and asks the indexer to close its database immediately.
+   */
+  stopNow(): void {
+    this.stopping = true;
+    if (this.client !== null) {
+      void this.client.call('shutdown').catch(() => undefined);
+    }
   }
 }
 

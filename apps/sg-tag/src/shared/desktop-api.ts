@@ -1,6 +1,7 @@
 import type { CatalogStatus, TagExportResult, TagImportSource } from './model';
+import { MESSAGE_PREFIX } from './product';
 
-/** API the preload script exposes to the renderer as `window.sgTag`. */
+/** API the preload script exposes to the renderer as `window[BRIDGE_NAME]`. */
 export interface DesktopBridge {
   readonly platform: string;
   /** Asks the main process for a MessagePort to the indexer worker (delivered via `window.postMessage`). */
@@ -46,4 +47,4 @@ export const IpcChannel = {
 } as const;
 
 /** `window.postMessage` payload used by the preload script to hand the worker port to the page. */
-export const WORKER_PORT_MESSAGE = 'sg-tag:worker-port';
+export const WORKER_PORT_MESSAGE = `${MESSAGE_PREFIX}:worker-port`;

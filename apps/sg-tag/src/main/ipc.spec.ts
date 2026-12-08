@@ -1,0 +1,236 @@
+import { IpcChannel } from '@shared/desktop-api';
+import type { IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron';
+import path from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseFileId, registerIpc } from './ipc';
+import type { WorkerHost } from './worker-host';
+
+type HandleFn = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
+type OnFn = (event: IpcMainEvent, ...args: unknown[]) => void;
+
+const electron = vi.hoisted(() => {
+  const handles = new Map<string, HandleFn>();
+  const listeners = new Map<string, OnFn>();
+  return {
+    handles,
+    listeners,
+    app: {
+      getPath: vi.fn((name: string) => path.resolve(`/home/alex/${name}`)),
+      getVersion: vi.fn(() => '2026.12.0'),
+    },
+    BrowserWindow: {
+      fromWebContents: vi.fn(() => null),
+    },
+    dialog: {
+      showOpenDialog: vi.fn(),
+      showSaveDialog: vi.fn(),
+    },
+    ipcMain: {
+      handle: vi.fn((channel: string, handler: HandleFn) => {
+        handles.set(channel, handler);
+      }),
+      on: vi.fn((channel: string, listener: OnFn) => {
+        listeners.set(channel, listener);
+      }),
+    },
+    net: {
+      fetch: vi.fn(),
+    },
+    shell: {
+      openPath: vi.fn(() => Promise.resolve('')),
+      showItemInFolder: vi.fn(),
+      trashItem: vi.fn(() => Promise.resolve()),
+    },
+  };
+});
+
+vi.mock('electron', () => ({
+  app: electron.app,
+  BrowserWindow: electron.BrowserWindow,
+  dialog: electron.dialog,
+  ipcMain: electron.ipcMain,
+  net: electron.net,
+  shell: electron.shell,
+}));
+
+const ORIGIN = 'app://bundle';
+const DATA_DIR = path.resolve('/home/alex/data');
+
+function eventFrom(url: string | null): IpcMainInvokeEvent {
+  return {
+    sender: {} as WebContents,
+    senderFrame: url === null ? null : { url },
+  } as unknown as IpcMainInvokeEvent;
+}
+
+describe('parseFileId', () => {
+  it('accepts positive safe integers and rejects anything else', () => {
+    expect(parseFileId(1)).toBe(1);
+    expect(parseFileId(42)).toBe(42);
+    for (const bad of [
+      0,
+      -1,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      '1',
+      null,
+      undefined,
+      {},
+    ]) {
+      expect(() => parseFileId(bad)).toThrow('Invalid id.');
+    }
+  });
+});
+
+describe('registerIpc', () => {
+  let worker: {
+    readonly call: ReturnType<typeof vi.fn>;
+    readonly connect: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(() => {
+    electron.handles.clear();
+    electron.listeners.clear();
+    vi.clearAllMocks();
+    worker = {
+      call: vi.fn(),
+      connect: vi.fn(),
+    };
+    registerIpc(worker as unknown as Pick<WorkerHost, 'call' | 'connect'>, ORIGIN, DATA_DIR);
+  });
+
+  const invoke = async (
+    channel: string,
+    url: string | null,
+    ...args: unknown[]
+  ): Promise<unknown> => {
+    const handler = electron.handles.get(channel);
+    if (handler === undefined) {
+      throw new Error(`No handler registered for ${channel}.`);
+    }
+    return await handler(eventFrom(url), ...args);
+  };
+
+  it('rejects every handle channel from an untrusted or closed frame', async () => {
+    const channels = [
+      IpcChannel.pickFolder,
+      IpcChannel.openFile,
+      IpcChannel.revealFile,
+      IpcChannel.trashFile,
+      IpcChannel.exportTags,
+      IpcChannel.openTagImport,
+      IpcChannel.openTagStudioImport,
+      IpcChannel.chooseCatalog,
+      IpcChannel.latestFfmpegRelease,
+    ];
+    for (const channel of channels) {
+      await expect(invoke(channel, 'https://evil.example/'), channel).rejects.toThrow(
+        /Refused .+ from https:\/\/evil\.example\/\./,
+      );
+      await expect(invoke(channel, null), channel).rejects.toThrow(
+        /Refused .+ from a closed frame\./,
+      );
+    }
+    expect(worker.call).not.toHaveBeenCalled();
+    expect(electron.dialog.showOpenDialog).not.toHaveBeenCalled();
+    expect(electron.dialog.showSaveDialog).not.toHaveBeenCalled();
+    expect(electron.shell.openPath).not.toHaveBeenCalled();
+  });
+
+  it('connects the worker port for trusted senders only', () => {
+    const listener = electron.listeners.get(IpcChannel.requestWorkerPort);
+    expect(listener).toBeDefined();
+
+    listener?.(eventFrom('https://evil.example/') as unknown as IpcMainEvent);
+    listener?.(eventFrom(null) as unknown as IpcMainEvent);
+    expect(worker.connect).not.toHaveBeenCalled();
+
+    const trusted = eventFrom('app://bundle/index.html');
+    listener?.(trusted as unknown as IpcMainEvent);
+    expect(worker.connect).toHaveBeenCalledExactlyOnceWith(trusted.sender);
+  });
+
+  it('validates file ids before calling the worker or shell', async () => {
+    for (const channel of [IpcChannel.openFile, IpcChannel.revealFile, IpcChannel.trashFile]) {
+      await expect(invoke(channel, `${ORIGIN}/`, '1'), channel).rejects.toThrow('Invalid id.');
+      await expect(invoke(channel, `${ORIGIN}/`, 0), channel).rejects.toThrow('Invalid id.');
+      await expect(invoke(channel, `${ORIGIN}/`, -5), channel).rejects.toThrow('Invalid id.');
+    }
+    expect(worker.call).not.toHaveBeenCalled();
+  });
+
+  it('picks a folder, opens and reveals files, and trashes duplicates for trusted senders', async () => {
+    electron.dialog.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ['/media/photos'],
+    });
+    expect(await invoke(IpcChannel.pickFolder, `${ORIGIN}/`)).toBe('/media/photos');
+
+    electron.dialog.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });
+    expect(await invoke(IpcChannel.pickFolder, `${ORIGIN}/`)).toBeNull();
+
+    worker.call.mockResolvedValueOnce('/media/photos/a.jpg');
+    await invoke(IpcChannel.openFile, `${ORIGIN}/`, 7);
+    expect(worker.call).toHaveBeenCalledWith('resolvePath', 7);
+    expect(electron.shell.openPath).toHaveBeenCalledWith('/media/photos/a.jpg');
+
+    worker.call.mockResolvedValueOnce('/media/photos/b.jpg');
+    electron.shell.openPath.mockResolvedValueOnce('No application found');
+    await expect(invoke(IpcChannel.openFile, `${ORIGIN}/`, 8)).rejects.toThrow(
+      'No application found',
+    );
+
+    worker.call.mockResolvedValueOnce('/media/photos/c.jpg');
+    await invoke(IpcChannel.revealFile, `${ORIGIN}/`, 9);
+    expect(electron.shell.showItemInFolder).toHaveBeenCalledWith('/media/photos/c.jpg');
+
+    worker.call.mockResolvedValueOnce('/media/photos/dup.jpg');
+    worker.call.mockResolvedValueOnce(undefined);
+    await invoke(IpcChannel.trashFile, `${ORIGIN}/`, 10);
+    expect(worker.call).toHaveBeenCalledWith('prepareTrash', 10);
+    expect(electron.shell.trashItem).toHaveBeenCalledWith('/media/photos/dup.jpg');
+  });
+
+  it('exports tags outside the data folder and opens tag and catalog imports', async () => {
+    const outFile = path.resolve('/home/alex/exports/tags.jsonl');
+    electron.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: outFile });
+    worker.call.mockResolvedValueOnce({ tags: 3, files: 10, truncatedFiles: 0 });
+    expect(await invoke(IpcChannel.exportTags, `${ORIGIN}/`)).toEqual({
+      tags: 3,
+      files: 10,
+      truncatedFiles: 0,
+    });
+    expect(worker.call).toHaveBeenCalledWith('exportTags', outFile, '2026.12.0');
+
+    const importFile = path.resolve('/home/alex/exports/tags.jsonl');
+    electron.dialog.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: [importFile],
+    });
+    worker.call.mockResolvedValueOnce({ kind: 'export', path: importFile });
+    expect(await invoke(IpcChannel.openTagImport, `${ORIGIN}/`)).toEqual({
+      kind: 'export',
+      path: importFile,
+    });
+
+    const studioFolder = path.resolve('/home/alex/studio');
+    electron.dialog.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: [studioFolder],
+    });
+    worker.call.mockResolvedValueOnce({ kind: 'tagstudio', path: studioFolder });
+    expect(await invoke(IpcChannel.openTagStudioImport, `${ORIGIN}/`)).toEqual({
+      kind: 'tagstudio',
+      path: studioFolder,
+    });
+
+    const csv = path.resolve('/home/alex/media_catalogue.csv');
+    electron.dialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [csv] });
+    worker.call.mockResolvedValueOnce({ file: csv, entries: 12 });
+    expect(await invoke(IpcChannel.chooseCatalog, `${ORIGIN}/`)).toEqual({
+      file: csv,
+      entries: 12,
+    });
+  });
+});

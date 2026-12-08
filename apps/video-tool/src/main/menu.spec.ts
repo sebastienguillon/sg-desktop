@@ -7,18 +7,28 @@ const getFocusedWebContents = vi.hoisted(() => vi.fn<() => WebContents | null>()
 vi.mock('electron', () => ({ Menu: {}, webContents: { getFocusedWebContents } }));
 
 /** The View menu's items. */
-function viewItems(platform: NodeJS.Platform): MenuItemConstructorOptions[] {
-  const view = appMenuTemplate(platform).find((menu) => menu.label === 'View');
+function viewItems(platform: NodeJS.Platform, dev = false): MenuItemConstructorOptions[] {
+  const view = appMenuTemplate(platform, { dev }).find((menu) => menu.label === 'View');
   return view?.submenu as MenuItemConstructorOptions[];
 }
 
 describe('appMenuTemplate', () => {
-  it('is the default menu of Electron, with the app menu on macOS only', () => {
+  it('omits reload and developer tools in production and includes the app menu on macOS only', () => {
     const roles = (platform: NodeJS.Platform): (string | undefined)[] =>
       appMenuTemplate(platform).map((menu) => menu.role ?? menu.label);
     expect(roles('darwin')).toEqual(['appMenu', 'fileMenu', 'editMenu', 'View', 'windowMenu']);
     expect(roles('win32')).toEqual(['fileMenu', 'editMenu', 'View', 'windowMenu']);
     expect(viewItems('linux').map((item) => item.role ?? item.label ?? item.type)).toEqual([
+      'Actual Size',
+      'Zoom In',
+      'Zoom Out',
+      'separator',
+      'togglefullscreen',
+    ]);
+  });
+
+  it('includes reload and developer tools when dev is true', () => {
+    expect(viewItems('linux', true).map((item) => item.role ?? item.label ?? item.type)).toEqual([
       'reload',
       'forceReload',
       'toggleDevTools',

@@ -6,6 +6,7 @@
 import type { DesktopBridge, ZoomWheel } from '@shared/desktop-api';
 import { IpcChannel } from '@shared/desktop-api';
 import type { AudioTrack, DownloadItem, InstallProgress, QueueItem } from '@shared/model';
+import { BRIDGE_NAME } from '@shared/product';
 import type { IpcRendererEvent } from 'electron';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
@@ -91,7 +92,7 @@ const bridge: DesktopBridge = {
   openDownloadFolder: invoke('openDownloadFolder'),
 };
 
-contextBridge.exposeInMainWorld('videoTool', bridge);
+contextBridge.exposeInMainWorld(BRIDGE_NAME, bridge);
 
 /** Chromium's `wheelDeltaY`, which the DOM typings leave out: 120 per notch of a mouse wheel. */
 type ChromiumWheelEvent = WheelEvent & { readonly wheelDeltaY: number };

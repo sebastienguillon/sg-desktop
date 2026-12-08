@@ -7,6 +7,7 @@ import type {
   TagAddOutcome,
   TagEditResult,
 } from '@shared/model';
+import { DATABASE_FILE, THUMBNAILS_DIR } from '@shared/product';
 import type { Channel, RpcHandlers } from '@shared/rpc';
 import { errorMessage, RpcServer } from '@shared/rpc';
 import type { LibraryApi, LibraryEvents, WorkerHostApi } from '@shared/worker-api';
@@ -308,7 +309,7 @@ export class Library {
   constructor(config: WorkerConfig) {
     this.config = config;
     mkdirSync(config.dataDir, { recursive: true });
-    this.db = openDatabase(path.join(config.dataDir, 'library.db'));
+    this.db = openDatabase(path.join(config.dataDir, DATABASE_FILE));
     this.files = new FilesRepository(this.db);
     this.tags = new TagsRepository(this.db);
     this.roots = new RootsRepository(this.db);
@@ -325,7 +326,7 @@ export class Library {
     this.searchService = new SearchService(this.db, () => this.indexer.offlineRootIds);
     this.thumbnails = new Thumbnailer({
       files: this.files,
-      cacheDir: path.join(config.dataDir, 'thumbnails'),
+      cacheDir: path.join(config.dataDir, THUMBNAILS_DIR),
       tools: this.tools,
       isOnline: (rootId) => this.indexer.isOnline(rootId),
       offlineRootIds: () => this.indexer.offlineRootIds,

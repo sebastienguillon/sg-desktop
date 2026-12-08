@@ -1,4 +1,5 @@
 import type { MediaToolInfo } from '@shared/model';
+import { ENV } from '@shared/product';
 import { execFile } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import path from 'node:path';
@@ -21,7 +22,7 @@ const WELL_KNOWN_DIRS =
  */
 export function locateMediaTools(resourcesDir: string | null): MediaTools {
   const dirs = [
-    process.env['SG_TAG_FFMPEG_DIR'],
+    process.env[ENV.ffmpegDir],
     resourcesDir === null ? undefined : path.join(resourcesDir, 'bin'),
     ...pathDirs(process.env['PATH']),
     ...WELL_KNOWN_DIRS,

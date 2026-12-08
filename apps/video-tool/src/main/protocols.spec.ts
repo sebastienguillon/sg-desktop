@@ -1,18 +1,37 @@
 import { THUMBNAIL_SCHEME, thumbnailUrl, TRACK_SCHEME, trackUrl } from '@shared/desktop-api';
 import { AUDIO_EXTENSIONS } from '@shared/model';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   appFile,
   audioContentType,
   contentSecurityPolicy,
+  handleProtocols,
   resourceId,
   THUMBNAIL_HOST,
   ThumbnailCache,
   TRACK_HOST,
 } from './protocols';
 
-vi.mock('electron', () => ({ net: {}, protocol: {} }));
+type ProtocolHandler = (request: Request) => Promise<Response>;
+
+const electron = vi.hoisted(() => {
+  const handlers = new Map<string, ProtocolHandler>();
+  return {
+    handlers,
+    net: { fetch: vi.fn() },
+    protocol: {
+      handle: vi.fn((scheme: string, handler: ProtocolHandler) => {
+        handlers.set(scheme, handler);
+      }),
+      registerSchemesAsPrivileged: vi.fn(),
+    },
+  };
+});
+
+vi.mock('electron', () => ({ net: electron.net, protocol: electron.protocol }));
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 1));
 
@@ -164,5 +183,78 @@ describe('ThumbnailCache', () => {
     await cache.get('big', 'big.mp4', 1);
     await cache.get('big', 'big.mp4', 1);
     expect(render).toHaveBeenCalledTimes(6);
+  });
+});
+
+describe('handleProtocols', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'video-tool-protocols-'));
+    writeFileSync(path.join(dir, 'index.html'), '<!doctype html>', 'utf8');
+    writeFileSync(path.join(dir, 'main.js'), 'export {};', 'utf8');
+    electron.handlers.clear();
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('serves app:// bundle assets with CSP on HTML and rejects foreign hosts', async () => {
+    handleProtocols({
+      rendererRoot: dir,
+      queue: { list: () => [] },
+      library: { resolve: () => null },
+      renderThumbnail: null,
+    });
+    const serveApp = electron.handlers.get('app')!;
+
+    expect((await serveApp(new Request('app://other/index.html'))).status).toBe(403);
+
+    electron.net.fetch.mockResolvedValueOnce(
+      new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } }),
+    );
+    const html = await serveApp(new Request('app://bundle/'));
+    expect(html.status).toBe(200);
+    expect(html.headers.get('Content-Security-Policy')).toBe(contentSecurityPolicy(null));
+  });
+
+  it('serves video thumbnails and audio track byte ranges for listed items only', async () => {
+    const trackFile = path.join(dir, 'song.mp3');
+    writeFileSync(trackFile, 'abcdefghij');
+    const renderThumbnail = vi.fn(() => Promise.resolve(new Uint8Array([1, 2, 3])));
+    handleProtocols({
+      rendererRoot: dir,
+      queue: {
+        list: () =>
+          [
+            {
+              id: 'v1',
+              path: path.join(dir, 'clip.mp4'),
+              state: { kind: 'ready' },
+              info: { durationSec: 10 },
+            },
+          ] as unknown as ReturnType<Parameters<typeof handleProtocols>[0]['queue']['list']>,
+      },
+      library: { resolve: (id) => (id === 't1' ? trackFile : null) },
+      renderThumbnail,
+    });
+
+    const serveThumb = electron.handlers.get(THUMBNAIL_SCHEME)!;
+    expect((await serveThumb(new Request(thumbnailUrl('missing')))).status).toBe(404);
+    const thumb = await serveThumb(new Request(thumbnailUrl('v1')));
+    expect(thumb.status).toBe(200);
+    expect(thumb.headers.get('Content-Type')).toBe('image/jpeg');
+    expect(thumb.headers.get('Cache-Control')).toContain('immutable');
+
+    const serveTrack = electron.handlers.get(TRACK_SCHEME)!;
+    expect((await serveTrack(new Request(trackUrl('missing')))).status).toBe(404);
+    const partial = await serveTrack(
+      new Request(trackUrl('t1'), { headers: { Range: 'bytes=1-4' } }),
+    );
+    expect(partial.status).toBe(206);
+    expect(partial.headers.get('Content-Type')).toBe('audio/mpeg');
+    expect(await partial.text()).toBe('bcde');
   });
 });

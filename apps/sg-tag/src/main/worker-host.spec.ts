@@ -92,4 +92,13 @@ describe('WorkerHost', () => {
     expect(onNewerLibrary).not.toHaveBeenCalled();
     expect(forked).toHaveLength(1);
   });
+
+  it('stops restarts synchronously when stopNow is called for session end', async () => {
+    host.stopNow();
+    exit(1);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(forked).toHaveLength(1);
+    expect(onNewerLibrary).not.toHaveBeenCalled();
+  });
 });

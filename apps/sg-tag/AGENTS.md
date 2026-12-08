@@ -7,12 +7,13 @@ and `PRODUCT.md` describes the product.
 ## Identity and data
 
 - `name` `sg-tag`, `productName` `SG Tag`, `appId` `com.sebastienguillon.sgtag`. The bridge is
-  `window.sgTag`.
+  `window.sgTag` (defined in `src/shared/product.ts`).
 - Environment variables start with `SG_TAG_`: `SG_TAG_USER_DATA` (another data folder),
   `SG_TAG_DEV_PORT` (the `pnpm dev` port, 4317 by default), `SG_TAG_FFMPEG_DIR` (the ffmpeg and
   ffprobe to use first) and `SG_TAG_DEV_SERVER_URL` (set by `scripts/dev.ts`).
-- The data folder holds `library.db` and the `thumbnails/` cache. Tags exist only in `library.db`.
-  `pnpm start` opens the real library: set `SG_TAG_USER_DATA` to a new, empty folder first.
+- The data folder holds `library.db`, `window-state.json` and the `thumbnails/` cache. Tags exist
+  only in `library.db`. `pnpm start` opens the real library: set `SG_TAG_USER_DATA` to a new, empty
+  folder first.
 - A later version opening a library last opened by 2026.10.0-alpha.3 or earlier drops its tags, with
   no way back.
 
@@ -45,7 +46,6 @@ and `PRODUCT.md` describes the product.
 
 ## Not yet up to the root rules
 
-- Most IPC handlers answer an untrusted sender with `null` instead of an error.
 - Some state is exposed as public writable signals, and five components call `WorkerClient`
   directly. New code goes through stores; existing code changes when it is reworked anyway.
 

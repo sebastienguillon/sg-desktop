@@ -1,10 +1,28 @@
-import { frameUrl, posterUrl } from '@shared/desktop-api';
+import { frameUrl, POSTER_SCHEME, posterUrl } from '@shared/desktop-api';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
-import { appFile, contentSecurityPolicy, pictureOf } from './protocols';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { appFile, contentSecurityPolicy, handleProtocols, pictureOf } from './protocols';
+
+type ProtocolHandler = (request: Request) => Promise<Response>;
+
+const electron = vi.hoisted(() => {
+  const handlers = new Map<string, ProtocolHandler>();
+  return {
+    handlers,
+    net: { fetch: vi.fn() },
+    protocol: {
+      handle: vi.fn((scheme: string, handler: ProtocolHandler) => {
+        handlers.set(scheme, handler);
+      }),
+      registerSchemesAsPrivileged: vi.fn(),
+    },
+  };
+});
 
 // Electron is only there inside the app; what is tested here uses none of it.
-vi.mock('electron', () => ({ net: {}, protocol: {} }));
+vi.mock('electron', () => ({ net: electron.net, protocol: electron.protocol }));
 
 const FRAME = '0123456789abcdef0123456789abcdef.jpg';
 
@@ -81,5 +99,56 @@ describe('contentSecurityPolicy', () => {
     expect(contentSecurityPolicy('http://localhost:4320')).toContain(
       "connect-src 'self' ws://localhost:4320;",
     );
+  });
+});
+
+describe('handleProtocols', () => {
+  let dir: string;
+  let rendererRoot: string;
+  let postersDir: string;
+  let framesDir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'video-db-protocols-'));
+    rendererRoot = path.join(dir, 'renderer');
+    postersDir = path.join(dir, 'posters');
+    framesDir = path.join(dir, 'frames');
+    mkdirSync(rendererRoot);
+    mkdirSync(postersDir);
+    mkdirSync(framesDir);
+    writeFileSync(path.join(rendererRoot, 'index.html'), '<!doctype html>', 'utf8');
+    writeFileSync(path.join(postersDir, '12.jpg'), 'poster-bytes');
+    writeFileSync(path.join(framesDir, FRAME), 'frame-bytes');
+    electron.handlers.clear();
+    vi.clearAllMocks();
+    handleProtocols(rendererRoot, postersDir, framesDir);
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('serves app:// bundle HTML with CSP and refuses foreign hosts', async () => {
+    const serveApp = electron.handlers.get('app')!;
+    expect((await serveApp(new Request('app://other/index.html'))).status).toBe(403);
+
+    electron.net.fetch.mockResolvedValueOnce(
+      new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } }),
+    );
+    const response = await serveApp(new Request('app://bundle/films'));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Security-Policy')).toBe(contentSecurityPolicy(null));
+  });
+
+  it('serves existing posters and frames on poster:// and returns 404 otherwise', async () => {
+    const servePicture = electron.handlers.get(POSTER_SCHEME)!;
+    expect((await servePicture(new Request('poster://film/../catalog.db'))).status).toBe(404);
+    expect((await servePicture(new Request('poster://film/999.jpg'))).status).toBe(404);
+
+    electron.net.fetch.mockResolvedValueOnce(new Response('poster-bytes'));
+    expect((await servePicture(new Request(posterUrl('12.jpg', 1)))).status).toBe(200);
+
+    electron.net.fetch.mockResolvedValueOnce(new Response('frame-bytes'));
+    expect((await servePicture(new Request(frameUrl(FRAME)))).status).toBe(200);
   });
 });

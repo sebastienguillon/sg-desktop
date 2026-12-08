@@ -24,6 +24,7 @@ import type {
   TagMergePreview,
   TagUsage,
 } from './model';
+import { MESSAGE_PREFIX, PRODUCT_NAME } from './product';
 
 /** Served by the indexer worker to the renderer, over a MessagePort that bypasses the main process. */
 export interface LibraryApi {
@@ -222,18 +223,17 @@ export interface WorkerHostApi {
 }
 
 /** Control message (main → worker) that carries a fresh renderer MessagePort. */
-export const RENDERER_PORT_MESSAGE = 'sg-tag:renderer-port';
+export const RENDERER_PORT_MESSAGE = `${MESSAGE_PREFIX}:renderer-port`;
 
 /**
- * Exit code of the worker when the library was made by a newer version of SG Tag: the main process
- * says so and quits instead of starting the worker again. Apart from the codes Node.js exits with
- * by itself (1 to 13, and above 128 for a signal).
+ * Exit code of the worker when the library was made by a newer version of the app: the main
+ * process says so and quits instead of starting the worker again. Apart from the codes Node.js
+ * exits with by itself (1 to 13, and above 128 for a signal).
  */
 export const NEWER_LIBRARY_EXIT_CODE = 100;
 
 /**
- * What the user is told of a library made by a newer version of SG Tag: the message of the worker's
- * error for it, which goes to its log, and what the main process shows before it quits.
+ * What the user is told of a library made by a newer version of the app: the message of the
+ * worker's error for it, which goes to its log, and what the main process shows before it quits.
  */
-export const NEWER_LIBRARY_MESSAGE =
-  'This library was made by a newer version of SG Tag. Update SG Tag to open it.';
+export const NEWER_LIBRARY_MESSAGE = `This library was made by a newer version of ${PRODUCT_NAME}. Update ${PRODUCT_NAME} to open it.`;

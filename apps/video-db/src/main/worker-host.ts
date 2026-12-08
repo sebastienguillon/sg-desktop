@@ -114,6 +114,17 @@ export class WorkerHost {
     await Promise.race([client.call('shutdown').catch(() => undefined), timeout]);
     child.kill();
   }
+
+  /**
+   * Synchronous best-effort shutdown for Windows `session-end`, where the app exits as soon as the
+   * listener returns: prevents restarts and asks the worker to close its database immediately.
+   */
+  stopNow(): void {
+    this.stopping = true;
+    if (this.client !== null) {
+      void this.client.call('shutdown').catch(() => undefined);
+    }
+  }
 }
 
 function channelFor(child: UtilityProcess): Channel {

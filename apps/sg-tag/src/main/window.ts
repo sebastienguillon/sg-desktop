@@ -2,7 +2,6 @@ import { createMainWindow as openHardenedWindow } from '@sg/electron-kit/main';
 import { FFMPEG_DOWNLOAD_PAGE } from '@shared/ffmpeg-version';
 import { PRODUCT_NAME } from '@shared/product';
 import type { BrowserWindow } from 'electron';
-import { handleZoom } from './zoom';
 
 export interface MainWindowOptions {
   readonly url: string;
@@ -21,8 +20,5 @@ export function createMainWindow({ url, preload, stateFile }: MainWindowOptions)
     size: { width: 1440, height: 900, minWidth: 720, minHeight: 480 },
     isExternalPage: (target) => EXTERNAL_PAGES.has(target),
     ...(stateFile === undefined ? {} : { stateFile }),
-    onZoom: (window) => {
-      handleZoom(window);
-    },
   });
 }

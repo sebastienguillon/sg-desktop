@@ -19,8 +19,6 @@ const electron = await vi.hoisted(async () => {
       setWindowOpenHandler: (handler: OpenHandler): void => {
         this.openHandler = handler;
       },
-      // Zooming listens here too (see zoom.spec.ts).
-      ipc: { on: (): void => undefined },
     });
 
     constructor(options: BrowserWindowConstructorOptions) {

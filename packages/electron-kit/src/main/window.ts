@@ -6,6 +6,7 @@ import { trafficLightPosition as defaultTrafficLightPosition, WINDOW_BACKGROUND 
 import { originOf, trustedOriginOf } from './security';
 import type { WindowSize } from './window-bounds';
 import { readWindowState, resolveWindowState, trackWindowState } from './window-bounds';
+import { handleZoom } from './zoom';
 
 const log = createLogger('window');
 
@@ -39,8 +40,6 @@ export interface MainWindowOptions {
    * are persisted across launches and clamped to the display work area.
    */
   readonly stateFile?: string;
-  /** Zoom hook wired to the window before loading `url`. */
-  readonly onZoom?: (window: BrowserWindow, trustedOrigin: string) => void;
   /** Called when the user picks Quit from a recovery dialog; defaults to `app.quit()`. */
   readonly onQuit?: () => void;
   /** Platform override for chrome selection (defaults to `process.platform`). */
@@ -62,7 +61,6 @@ export function createMainWindow({
   trafficLightPosition = defaultTrafficLightPosition(1),
   icon,
   stateFile,
-  onZoom,
   onQuit,
   platform = process.platform,
 }: MainWindowOptions): BrowserWindow {
@@ -129,7 +127,7 @@ export function createMainWindow({
     }
   });
 
-  onZoom?.(window, origin);
+  handleZoom(window, platform);
 
   const load = (): void => {
     if (window.isDestroyed()) {

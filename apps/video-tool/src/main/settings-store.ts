@@ -238,7 +238,7 @@ export function sanitizeDownload(value: unknown): DownloadOptions {
  * the download options existed get their defaults.
  */
 export function sanitizeSettings(value: unknown, trackIds: ReadonlySet<string>): Settings {
-  const { recipe, output, tool, download, layout, zoomLevel } = fields(value);
+  const { recipe, output, tool, download, layout } = fields(value);
   const clean = sanitizeRecipe(recipe);
   return {
     recipe:
@@ -247,8 +247,6 @@ export function sanitizeSettings(value: unknown, trackIds: ReadonlySet<string>):
     tool: isToolId(tool) ? tool : DEFAULT_SETTINGS.tool,
     download: sanitizeDownload(download),
     layout: sanitizeLayout(layout),
-    // Brought within the limits of zooming as the window opens (`steppedZoomLevel`).
-    zoomLevel: typeof zoomLevel === 'number' && Number.isFinite(zoomLevel) ? zoomLevel : 0,
   };
 }
 

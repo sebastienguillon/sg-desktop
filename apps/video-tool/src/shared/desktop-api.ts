@@ -12,8 +12,8 @@ import type {
   YtDlpStatus,
 } from './model';
 
-/** The settings the renderer may change: all but the window's zoom, which the main process keeps. */
-export type SettingsPatch = Partial<Omit<Settings, 'zoomLevel'>>;
+/** Partial update sent by the renderer to `updateSettings`. */
+export type SettingsPatch = Partial<Settings>;
 
 /** Which file of a video-list item to open or reveal. */
 export type ItemFile = 'source' | 'output';
@@ -80,7 +80,6 @@ export interface DesktopBridge {
 
   // Settings, persisted.
   readonly getSettings: () => Promise<Settings>;
-  /** Any setting but `zoomLevel`: the main process keeps the window's zoom. */
   readonly updateSettings: (patch: SettingsPatch) => Promise<Settings>;
   /** Asks for the output folder in a dialog; `null` if canceled. Does not change the settings. */
   readonly chooseOutputFolder: () => Promise<string | null>;
@@ -140,22 +139,8 @@ export interface DesktopBridge {
 }
 
 /**
- * macOS only: a wheel event that zooms, which the preload sends on `IpcChannel.wheelZoom`. Chromium
- * zooms on Ctrl + wheel on Windows and Linux, not on macOS, where Cmd + scrolling and pinching the
- * trackpad are its counterparts.
- */
-export interface ZoomWheel {
-  /** A trackpad pinch, which Chromium sends as Ctrl + wheel; otherwise Cmd + scrolling. */
-  readonly pinch: boolean;
-  /** `WheelEvent.deltaY`: CSS pixels, so smaller as the page is zoomed in. */
-  readonly deltaY: number;
-  /** Chromium's `WheelEvent.wheelDeltaY`: 120 per notch of a mouse wheel, also zoomed. */
-  readonly wheelDeltaY: number;
-}
-
-/**
- * `invoke` channels (renderer → main), `send` channels (main → renderer), and `wheelZoom` and
- * `filesOpenedSeen`, which the preload sends to the main process.
+ * `invoke` channels (renderer → main), `send` channels (main → renderer), and `filesOpenedSeen`,
+ * which the preload sends to the main process.
  */
 export const IpcChannel = {
   getEnvironment: 'app:environment',
@@ -179,7 +164,6 @@ export const IpcChannel = {
   getSettings: 'settings:get',
   updateSettings: 'settings:update',
   chooseOutputFolder: 'settings:choose-output-folder',
-  wheelZoom: 'window:wheel-zoom',
   filesOpened: 'app:files-opened',
   /** Sent back by the preload: the window heard of the openings `filesOpened` counted. */
   filesOpenedSeen: 'app:files-opened-seen',

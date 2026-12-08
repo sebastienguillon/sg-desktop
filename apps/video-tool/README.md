@@ -18,8 +18,8 @@ checks for a newer yt-dlp and downloads one (see [yt-dlp](#yt-dlp)), and checks 
 (see [Requirements](#requirements)). Ctrl+1 and Ctrl+2 (⌘1 and ⌘2 on macOS) open
 the tools, Ctrl+, (⌘,) Settings.
 
-Ctrl (⌘) with + or -, or with the mouse wheel (or a pinch on a trackpad), zooms the window, from
-48% to 299%; Ctrl+0 (⌘0) brings it back to 100%. The treatments panel can be made wider or narrower by dragging its edge (or with the arrow keys once
+Ctrl (⌘ on macOS) with + or -, or Ctrl with the mouse wheel, zooms the window, from
+50% to 300%; Ctrl+0 (⌘0) brings it back to 100%. The treatments panel can be made wider or narrower by dragging its edge (or with the arrow keys once
 the edge has the focus; a double click puts it back), and the download options fold away under
 their command. The zoom, the width of the panel and the folded options are kept for the next
 launch.
@@ -441,8 +441,7 @@ Renderer (Angular 22)  ──window.videoTool──▶  Main process (Electron)
   for its latest release, or downloads it, only when the user asks, as it asks ffmpeg.org for the
   latest FFmpeg release, through Electron's `net.fetch`, which follows the system's proxy.
 - **Preload** (`src/preload`): exposes the typed bridge as `window.videoTool`; the renderer is
-  sandboxed, without Node.js. On macOS, it also sends the main process the wheel events that zoom
-  the page (Cmd + scrolling, pinching the trackpad), which Chromium handles itself elsewhere.
+  sandboxed, without Node.js.
 - **Renderer** (`src/renderer`): standalone components, signals, zoneless, OnPush (the v22
   default). It shows the lists and the treatments and asks the main process for every change; the
   main process sends the lists back as they change.
@@ -457,7 +456,7 @@ described in [Requirements](#requirements) and [yt-dlp](#yt-dlp).
 ## Settings and audio list
 
 The settings (the tool shown last, the treatments last chosen, where results go, the download
-options, the zoom and the layout) and the audio list are saved in `settings.json` in the data folder; Video Tool's own copy
+options and the layout) and the audio list are saved in `settings.json` in the data folder; Video Tool's own copy
 of yt-dlp, when it has one, in its `bin` folder, and yt-dlp runs in its `yt-dlp-work` folder. The
 data folder is `%APPDATA%\Video Tool` on Windows,
 `~/Library/Application Support/Video Tool` on macOS, `~/.config/Video Tool` on Linux, unless

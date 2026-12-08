@@ -33,10 +33,18 @@ const electron = await vi.hoisted(async () => {
       this.emit('maximize');
     });
     readonly loadURL = vi.fn((_url: string) => Promise.resolve());
+    factor = 1;
+    readonly setWindowButtonPosition = vi.fn();
+    readonly executeJavaScript = vi.fn((_code: string) => Promise.resolve());
     readonly webContents = Object.assign(new BaseEmitter(), {
       setWindowOpenHandler: (handler: OpenHandler): void => {
         this.openHandler = handler;
       },
+      getZoomFactor: (): number => this.factor,
+      setZoomFactor: (next: number): void => {
+        this.factor = next;
+      },
+      executeJavaScript: (code: string): Promise<void> => this.executeJavaScript(code),
     });
 
     constructor(options: BrowserWindowConstructorOptions) {
@@ -206,10 +214,27 @@ describe('createMainWindow', () => {
     expect(check('will-redirect', 'https://evil.example/')).toBe(false);
   });
 
-  it('calls the zoom hook with the window and its trusted origin', () => {
-    const onZoom = vi.fn();
-    const win = open({ url: 'http://localhost:4317/', onZoom });
-    expect(onZoom).toHaveBeenCalledExactlyOnceWith(win, 'http://localhost:4317');
+  it('wires zoom shortcuts, wheel zoom, and macOS title-bar fit onto the window', () => {
+    const win = open({ platform: 'win32' });
+    const preventDefault = vi.fn();
+    win.webContents.emit(
+      'before-input-event',
+      { preventDefault },
+      { type: 'keyDown', key: '=', code: 'Equal', control: true, meta: false, alt: false },
+    );
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(win.factor).toBe(1.1);
+
+    win.webContents.emit('zoom-changed', {}, 'out');
+    expect(win.factor).toBe(1);
+
+    const mac = open({ platform: 'darwin' });
+    mac.factor = 1.25;
+    mac.webContents.emit('dom-ready');
+    expect(mac.setWindowButtonPosition).toHaveBeenCalledOnce();
+    expect(mac.executeJavaScript).toHaveBeenCalledWith(
+      "document.documentElement.style.setProperty('--zoom', '1.25')",
+    );
   });
 
   it('restores persisted bounds clamped to workArea, maximizes on ready-to-show, and saves on close', () => {

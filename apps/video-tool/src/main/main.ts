@@ -3,6 +3,7 @@ import {
   guardSessionEnd,
   hardenSession,
   installProcessGuards,
+  setAppMenu,
   trustedOriginOf,
   WINDOW_STATE_FILE,
 } from '@sg/electron-kit/main';
@@ -27,7 +28,6 @@ import {
   YtDlpInstalls,
 } from './ipc';
 import { loadMediaTools } from './media/media-tools';
-import { setAppMenu } from './menu';
 import { probeAudio } from './media/probe';
 import { renderThumbnail } from './media/thumbnail';
 import { contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
@@ -36,7 +36,6 @@ import { SettingsStore } from './settings-store';
 import { launchPaths, pathKey } from './video-files';
 import type { Work } from './window';
 import { createMainWindow, stopQuestion } from './window';
-import { steppedZoomLevel } from './zoom';
 
 const log = createLogger('main');
 
@@ -265,13 +264,7 @@ async function main(): Promise<void> {
       preload: path.join(import.meta.dirname, 'preload.cjs'),
       stateFile: path.join(dataDir, WINDOW_STATE_FILE),
     });
-    // The zoom the window was left at, as it opens, within the limits; a reload keeps its zoom.
-    opened.webContents.once('did-finish-load', () => {
-      opened.webContents.zoomLevel = steppedZoomLevel(store.settings().zoomLevel, 0);
-    });
     opened.on('close', (event) => {
-      // The keys, the wheel and the menu zoom without telling: the zoom is kept as it closes.
-      store.update({ zoomLevel: opened.webContents.zoomLevel });
       // Closing the last window quits, except on macOS, where processing and downloads go on
       // without it.
       if (
@@ -300,8 +293,6 @@ async function main(): Promise<void> {
           queue.abortNow();
           downloads.abortNow();
           void installs.abort();
-          // The window may not get to close: its zoom is kept now.
-          store.update({ zoomLevel: opened.webContents.zoomLevel });
           store.flushSync();
         },
       });

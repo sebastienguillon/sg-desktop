@@ -122,8 +122,8 @@ explains, few options, the command shown rather than hidden, and nothing left ha
 - Tools: a rail down the left lists Treatments and Download, with Settings at the bottom; Ctrl+1,
   Ctrl+2 and Ctrl+, (⌘ on macOS). The window opens on the last tool used, or on Treatments when the
   system opened videos with the app. Files dropped on the window are taken by Treatments only.
-  Ctrl (⌘) with the mouse wheel zooms the window; the treatments panel is resized by dragging its
-  edge; both are kept across restarts.
+  ⌘/Ctrl with `+` or `=`, `-` and `0` (and Ctrl with the mouse wheel) zooms the window; the
+  treatments panel is resized by dragging its edge; both are kept across restarts.
 - Download: a link (typed, pasted or dropped from a browser), with the options under it in columns
   (they fold away under their command), then the download list; the options are kept across
   restarts; the defaults make `yt-dlp --impersonate chrome -o "<Videos>/%(title)s.%(ext)s" <URL>`,

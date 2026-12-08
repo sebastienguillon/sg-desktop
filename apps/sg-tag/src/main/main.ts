@@ -3,16 +3,16 @@ import {
   guardSessionEnd,
   hardenSession,
   installProcessGuards,
+  setAppMenu,
   trustedOriginOf,
   WINDOW_STATE_FILE,
 } from '@sg/electron-kit/main';
 import { createLogger } from '@sg/electron-kit/shared';
 import { COPYRIGHT, ENV, PRODUCT_NAME } from '@shared/product';
 import { NEWER_LIBRARY_MESSAGE } from '@shared/worker-api';
-import { app, BrowserWindow, dialog, Menu } from 'electron';
+import { app, BrowserWindow, dialog } from 'electron';
 import path from 'node:path';
 import { registerIpc } from './ipc';
-import { applicationMenu } from './menu';
 import { contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
 import { createMainWindow } from './window';
 import { WorkerHost } from './worker-host';
@@ -49,7 +49,7 @@ if (app.requestSingleInstanceLock()) {
 
 async function main(): Promise<void> {
   await app.whenReady();
-  Menu.setApplicationMenu(applicationMenu({ dev: !app.isPackaged || devServer !== null }));
+  setAppMenu({ dev: !app.isPackaged || devServer !== null });
 
   // App menu › About SG Tag (macOS). The version is shown once, not as "version (build)".
   app.setAboutPanelOptions({

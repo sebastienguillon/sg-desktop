@@ -1,7 +1,7 @@
 import type { DesktopBridge } from '@shared/desktop-api';
 import { IpcChannel } from '@shared/desktop-api';
 import { BRIDGE_NAME } from '@shared/product';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 type IpcListener = (_event: unknown, payload: unknown) => void;
 
@@ -48,13 +48,7 @@ vi.mock('electron', () => ({
 }));
 
 describe('preload', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it('exposes the bridge on window[BRIDGE_NAME] and forwards invoke, subscriptions and filesOpenedSeen', async () => {
-    vi.stubGlobal('window', { addEventListener: vi.fn() });
-
     await import('./preload');
 
     expect(electron.exposedName).toBe(BRIDGE_NAME);

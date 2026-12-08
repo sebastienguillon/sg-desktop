@@ -921,4 +921,49 @@ describe('Library', () => {
     await stopping;
     expect(() => library.handlers.getStatus()).toThrow();
   });
+
+  it('copies the library once a day when opened, once it lists a folder or a tag', async () => {
+    const backupsDir = file('data', 'backups');
+    // An empty library does not make a daily copy.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await readdir(backupsDir).catch(() => [])).toEqual([]);
+
+    await mkdir(file('Pictures'));
+    await library.handlers.addRoot(file('Pictures'));
+    await library.stop();
+    stopped = true;
+
+    library = new Library({ dataDir: file('data'), resourcesDir: null, appVersion: '0.0.0' });
+    stopped = false;
+    await library.start();
+    await vi.waitFor(async () => {
+      expect(await readdir(backupsDir).catch(() => [])).toHaveLength(1);
+    }, WAIT);
+    const [copy] = await readdir(backupsDir);
+    expect(copy).toMatch(/^library-\d{4}-\d{2}-\d{2}\.db$/);
+
+    await library.stop();
+    stopped = true;
+    library = new Library({ dataDir: file('data'), resourcesDir: null, appVersion: '0.0.0' });
+    stopped = false;
+    await library.start();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await readdir(backupsDir)).toEqual([copy]);
+  });
+
+  it('cancels a scheduled daily backup when stopped before it runs', async () => {
+    const backupsDir = file('data', 'backups');
+    await library.handlers.createTag('Keep');
+    await library.stop();
+    stopped = true;
+
+    library = new Library({ dataDir: file('data'), resourcesDir: null, appVersion: '0.0.0' });
+    stopped = false;
+    await library.start();
+    await library.stop();
+    stopped = true;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(await readdir(backupsDir).catch(() => [])).toEqual([]);
+  });
 });

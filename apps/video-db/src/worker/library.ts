@@ -154,6 +154,7 @@ export class Library {
   private probeUnavailable = false;
   private statusSentAt = 0;
   private refreshSentAt = 0;
+  private dailyBackupTimer: NodeJS.Timeout | undefined;
 
   readonly hostHandlers: RpcHandlers<WorkerHostApi> = {
     resolvePath: (id) => this.resolvePath(id),
@@ -292,15 +293,29 @@ export class Library {
     if (this.roots.list().length === 0) {
       return;
     }
-    try {
-      const copy = backupDaily(this.db, this.backupDir, Date.now());
-      if (copy !== null) {
-        log.info(`Catalog copied to ${copy}`);
-      }
-    } catch (error) {
-      log.error('Cannot copy the catalog:', error);
-    }
+    this.scheduleDailyBackup();
     this.propose();
+  }
+
+  /** Defers today's copy off startup so RPCs are served first; canceled if closed beforehand. */
+  private scheduleDailyBackup(): void {
+    if (this.closing.signal.aborted || this.dailyBackupTimer !== undefined) {
+      return;
+    }
+    this.dailyBackupTimer = setTimeout(() => {
+      this.dailyBackupTimer = undefined;
+      if (this.closing.signal.aborted || !this.db.open || this.roots.list().length === 0) {
+        return;
+      }
+      try {
+        const copy = backupDaily(this.db, this.backupDir, 'catalog', Date.now());
+        if (copy !== null) {
+          log.info(`Catalog copied to ${copy}`);
+        }
+      } catch (error) {
+        log.error('Cannot copy the catalog:', error);
+      }
+    }, 0);
   }
 
   /**
@@ -342,6 +357,8 @@ export class Library {
 
   private async shutDown(): Promise<void> {
     this.closing.abort();
+    clearTimeout(this.dailyBackupTimer);
+    this.dailyBackupTimer = undefined;
     this.running?.controller.abort();
     this.checking?.abort();
     this.lookingUp?.controller.abort();

@@ -11,9 +11,10 @@ and `PRODUCT.md` describes the product.
 - Environment variables start with `SG_TAG_`: `SG_TAG_USER_DATA` (another data folder),
   `SG_TAG_DEV_PORT` (the `pnpm dev` port, 4317 by default), `SG_TAG_FFMPEG_DIR` (the ffmpeg and
   ffprobe to use first) and `SG_TAG_DEV_SERVER_URL` (set by `scripts/dev.ts`).
-- The data folder holds `library.db`, `window-state.json` and the `thumbnails/` cache. Tags exist
-  only in `library.db`. `pnpm start` opens the real library: set `SG_TAG_USER_DATA` to a new, empty
-  folder first.
+- The data folder holds `library.db`, `backups/`, `window-state.json` and the `thumbnails/` cache.
+  Tags exist only in `library.db`, which is copied once a day and before schema migrations into
+  `backups/`. `pnpm start` opens the real library: set `SG_TAG_USER_DATA` to a new, empty folder
+  first.
 - A later version opening a library last opened by 2026.10.0-alpha.3 or earlier drops its tags, with
   no way back.
 

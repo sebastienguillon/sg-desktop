@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +8,7 @@ import { FilesRepository } from '../library/files-repository';
 import { SettingsRepository } from '../library/settings-repository';
 import { TagsRepository } from '../library/tags-repository';
 import type { Db } from './database';
-import { migrate, NewerLibraryError, openDatabase } from './database';
+import { migrate, NewerLibraryError, openDatabase, schemaVersion } from './database';
 import { MIGRATIONS } from './migrations';
 
 /** A library as the build that knew `version` migrations left it, with its folder `/library`. */
@@ -206,17 +207,83 @@ describe('migrate', () => {
 });
 
 describe('openDatabase', () => {
-  it('closes a library it cannot open', async () => {
+  it('creates a new library at the latest schema without copying it', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'sg-tag-database-'));
     try {
       const file = path.join(dir, 'library.db');
+      const backupDir = path.join(dir, 'backups');
+
+      const db = openDatabase(file, { backupDir });
+      expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+      expect(existsSync(backupDir)).toBe(false);
+      db.close();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('opens an up-to-date library without copying it', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sg-tag-database-'));
+    try {
+      const file = path.join(dir, 'library.db');
+      const backupDir = path.join(dir, 'backups');
+
+      openDatabase(file, { backupDir }).close();
+      openDatabase(file, { backupDir }).close();
+
+      expect(existsSync(backupDir)).toBe(false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('copies a library before a migration changes it', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sg-tag-database-'));
+    try {
+      const file = path.join(dir, 'library.db');
+      const backupDir = path.join(dir, 'backups');
+      const older = new Database(file);
+      older.transaction(() => {
+        for (const sql of MIGRATIONS.slice(0, 3)) {
+          older.exec(sql);
+        }
+        older.pragma('user_version = 3');
+        older.prepare("INSERT INTO roots (id, path, created_at) VALUES (1, '/library', 1)").run();
+      })();
+      older.close();
+
+      const db = openDatabase(file, { backupDir, now: () => 1234 });
+      try {
+        expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+        expect(await readdir(backupDir)).toEqual(['library-before-migration-4-1234.db']);
+        const copy = new Database(path.join(backupDir, 'library-before-migration-4-1234.db'));
+        try {
+          expect(schemaVersion(copy)).toBe(3);
+          expect(copy.prepare('SELECT path FROM roots').pluck().all()).toEqual(['/library']);
+        } finally {
+          copy.close();
+        }
+      } finally {
+        db.close();
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('closes a library it cannot open without copying it', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sg-tag-database-'));
+    try {
+      const file = path.join(dir, 'library.db');
+      const backupDir = path.join(dir, 'backups');
       const db = openDatabase(file);
       db.pragma(`user_version = ${MIGRATIONS.length + 1}`);
       db.close();
 
-      expect(() => openDatabase(file)).toThrow(NewerLibraryError);
+      expect(() => openDatabase(file, { backupDir })).toThrow(NewerLibraryError);
       // Closing the last connection removes the write-ahead log beside the database.
       expect(await readdir(dir)).toEqual(['library.db']);
+      expect(existsSync(backupDir)).toBe(false);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

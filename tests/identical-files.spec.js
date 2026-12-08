@@ -32,7 +32,7 @@ const GROUPS = [
       'tsconfig.spec.json',
     ],
   },
-  // Until the shared kit takes them.
+  // Shared between SG Tag and VideoDB (until the kit takes them, or because they need better-sqlite3).
   {
     apps: ['sg-tag', 'video-db'],
     files: [
@@ -41,6 +41,8 @@ const GROUPS = [
       'src/renderer/app/app.css',
       'src/shared/rpc.spec.ts',
       'src/shared/rpc.ts',
+      'src/worker/database/backup.spec.ts',
+      'src/worker/database/backup.ts',
       'tsconfig.node.json',
       'vitest.config.ts',
     ],

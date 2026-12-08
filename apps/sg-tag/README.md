@@ -91,8 +91,11 @@ Main process: window, protocols, dialogs, shell ───┘
 Tags are stored only in `library.db` in the app data folder (shown in Settings). Files stay
 byte-identical, which also means:
 
-- **Back up your tags**: they exist only in the data folder. Settings → **Export tags…** saves them
-  to a file you choose; **Import tags…** adds them back, on this computer or another.
+- **Automatic backups**: `library.db` is copied once a day when the app starts (keeping the seven
+  latest daily copies) and before any schema migration, into `backups/` beside it. To restore a
+  copy, close SG Tag and put the copy in place of `library.db`.
+- **Export your tags**: for a backup off this computer, Settings → **Export tags…** saves them to a
+  file you choose; **Import tags…** adds them back, on this computer or another.
 - Tags are not visible to other apps or machines, except through a tags export.
 - Files renamed or moved outside the app, within or between library folders, stay the same file
   (tags, thumbnail): they are recognized by device + inode (same volume) or by a content fingerprint

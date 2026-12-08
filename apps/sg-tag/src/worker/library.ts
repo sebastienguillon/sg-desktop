@@ -15,6 +15,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { CatalogService, subjectDefinitions } from './catalog/catalog-service';
+import { backupDaily } from './database/backup';
 import type { Db } from './database/database';
 import { openDatabase } from './database/database';
 import { DuplicateFinder } from './duplicates/duplicate-finder';
@@ -277,6 +278,7 @@ export class Library {
   };
 
   private readonly config: WorkerConfig;
+  private readonly backupDir: string;
   private readonly db: Db;
   private readonly files: FilesRepository;
   private readonly tags: TagsRepository;
@@ -299,6 +301,8 @@ export class Library {
   private readonly renderedIds = new Set<number>();
   private mediaChangedTimer: NodeJS.Timeout | undefined;
   private statusTimer: NodeJS.Timeout | undefined;
+  private dailyBackupTimer: NodeJS.Timeout | undefined;
+  private stopped = false;
   private lastOffline = '';
   /**
    * Library folders being removed, from any window (`IndexStatus.removingFolders`): no tags export
@@ -309,7 +313,10 @@ export class Library {
   constructor(config: WorkerConfig) {
     this.config = config;
     mkdirSync(config.dataDir, { recursive: true });
-    this.db = openDatabase(path.join(config.dataDir, DATABASE_FILE));
+    this.backupDir = path.join(config.dataDir, 'backups');
+    this.db = openDatabase(path.join(config.dataDir, DATABASE_FILE), {
+      backupDir: this.backupDir,
+    });
     this.files = new FilesRepository(this.db);
     this.tags = new TagsRepository(this.db);
     this.roots = new RootsRepository(this.db);
@@ -422,6 +429,7 @@ export class Library {
 
   async start(): Promise<void> {
     await this.indexer.start();
+    this.scheduleDailyBackup();
     this.exporter.cleanUp().catch((error: unknown) => {
       log.warn('Cannot clean up tags exports:', errorMessage(error));
     });
@@ -434,6 +442,9 @@ export class Library {
   }
 
   async stop(): Promise<void> {
+    this.stopped = true;
+    clearTimeout(this.dailyBackupTimer);
+    this.dailyBackupTimer = undefined;
     this.catalog.stop();
     this.importer.close();
     // Before the database closes: an export being written or saved is abandoned and its files
@@ -461,6 +472,30 @@ export class Library {
       server.dispose();
       this.renderers.delete(server);
     };
+  }
+
+  /** Defers today's copy off startup so RPCs are served first; canceled if stopped beforehand. */
+  private scheduleDailyBackup(): void {
+    if (this.stopped || this.dailyBackupTimer !== undefined) {
+      return;
+    }
+    this.dailyBackupTimer = setTimeout(() => {
+      this.dailyBackupTimer = undefined;
+      if (this.stopped || !this.db.open) {
+        return;
+      }
+      if (this.roots.list().length === 0 && this.tags.list().length === 0) {
+        return;
+      }
+      try {
+        const copy = backupDaily(this.db, this.backupDir, 'library', Date.now());
+        if (copy !== null) {
+          log.info(`Library copied to ${copy}`);
+        }
+      } catch (error) {
+        log.error('Cannot copy the library:', error);
+      }
+    }, 0);
   }
 
   private onIndexChanges(changes: ChangeSet): void {

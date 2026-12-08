@@ -6,8 +6,8 @@
  * the element using it: the whole window follows the system, and a subtree that sets its own scheme
  * (the gallery's panes) shows the other one.
  *
- * --bg is the window's color too, so that it does not flash on open: each app's window.spec.ts
- * checks its window constants against it.
+ * --bg and --toolbar-height are shared with the native window shell: @sg/electron-kit's
+ * chrome.spec.ts and each app's window.spec.ts check their window constants against them.
  *
  * The accent is hot pink, #ff0088, tuned per role: #ff0088 itself for the focus ring, a deeper pink
  * of the same hue for fills and light-scheme text, a lighter one for dark-scheme text.

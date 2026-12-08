@@ -59,14 +59,21 @@ export function readWindowState(file: string): WindowState | null {
   return parseWindowState(parsed);
 }
 
-/** Writes window state atomically (temp file + rename). Logs and continues on disk failure. */
+/** Writes window state atomically (temp file + rename), with a direct-write fallback for Windows AV locks. */
 export function writeWindowStateSync(file: string, state: WindowState): void {
   const dir = path.dirname(file);
   const tmp = `${file}.${process.pid}.${++tmpCounter}.tmp`;
+  const payload = `${JSON.stringify(state, null, 2)}\n`;
   try {
     mkdirSync(dir, { recursive: true });
-    writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-    renameSync(tmp, file);
+    writeFileSync(tmp, payload, 'utf8');
+    try {
+      renameSync(tmp, file);
+    } catch {
+      // On Windows, antivirus scanners can briefly lock the target file during rapid writes.
+      writeFileSync(file, payload, 'utf8');
+      rmSync(tmp, { force: true });
+    }
   } catch (error) {
     log.warn(`Cannot save window state to ${file}:`, error);
     try {

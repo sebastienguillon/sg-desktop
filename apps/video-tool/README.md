@@ -489,7 +489,7 @@ month), with `-alpha.N` / `-beta.N` suffixes before a stable release.
    the installers on macOS, Windows and Linux, and attaches them to a **draft** GitHub release
    (marked as a pre-release for `-alpha`/`-beta` versions).
 4. Review the draft on GitHub. Its notes list the pull requests merged since Video Tool's previous
-   release, SG Tag's included: remove those, then publish it.
+   release, the other apps' included: remove those, then publish it.
 
 To try packaging without releasing, run the **Release** workflow manually on a branch, for this app
 (`gh workflow run release.yml --ref master -f app=video-tool`): the installers are kept as workflow

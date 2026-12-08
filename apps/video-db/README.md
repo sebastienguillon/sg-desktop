@@ -237,14 +237,18 @@ pnpm package:dir   # unpacked app only: quicker, to try a build
 app, or Ctrl-C in the terminal, ends the session. `pnpm start` opens the installed app's real
 catalog: set `VIDEO_DB_USER_DATA` to a new, empty folder first to try a production build safely.
 
-| Environment variable  | Effect                                                                             |
-| --------------------- | ---------------------------------------------------------------------------------- |
-| `VIDEO_DB_USER_DATA`  | Another data folder, for either command: `VIDEO_DB_USER_DATA=.dev-data pnpm start` |
-| `VIDEO_DB_DEV_PORT`   | The port of `pnpm dev` (4320 by default)                                           |
-| `VIDEO_DB_FFMPEG_DIR` | A folder holding the `ffmpeg` and `ffprobe` to use first                           |
+| Environment variable      | Effect                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `VIDEO_DB_USER_DATA`      | Another data folder, for either command: `VIDEO_DB_USER_DATA=.dev-data pnpm start` |
+| `VIDEO_DB_DEV_PORT`       | The port of `pnpm dev` (4320 by default)                                           |
+| `VIDEO_DB_FFMPEG_DIR`     | A folder holding the `ffmpeg` and `ffprobe` to use first                           |
+| `VIDEO_DB_REQUIRE_FFMPEG` | `1`: the frame tests fail without `ffmpeg`, instead of being skipped               |
 
 Electron-side tests run on Electron's own Node runtime (`scripts/electron-node.ts`), so
-`better-sqlite3` is tested under the same runtime as it ships.
+`better-sqlite3` is tested under the same runtime as it ships. The frame tests
+(`src/worker/probe/frame.spec.ts`) run the `ffmpeg` the app would find, and skip those cases when it
+is absent unless `VIDEO_DB_REQUIRE_FFMPEG=1`. CI installs `ffmpeg` on Linux and Windows and sets
+`VIDEO_DB_REQUIRE_FFMPEG=1` there.
 
 ## Architecture
 
@@ -303,7 +307,8 @@ in `src/renderer/styles.css`. Its controls and animations are the kit's, from
 any `@keyframes`.
 
 CI runs on every push to `master` and on pull requests, for the apps a change touches: workflow lint
-(actionlint), format, lint and type checks, then tests and a build on Linux, macOS and Windows.
+(actionlint), format, lint and type checks, then tests (with `ffmpeg` installed on Linux and
+Windows) and a build on Linux, macOS and Windows.
 
 ## License
 

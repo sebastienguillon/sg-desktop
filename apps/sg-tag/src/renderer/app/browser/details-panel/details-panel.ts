@@ -16,6 +16,7 @@ import {
   Confirm,
   ConfirmCancel,
   ConfirmQuestion,
+  DurationPipe,
   FileSizePipe,
   Icon,
   ipcErrorMessage,
@@ -29,7 +30,6 @@ import { DESKTOP } from '../../core/desktop';
 import { LibraryStore } from '../../core/library-store';
 import { TagsStore } from '../../core/tags-store';
 import { WorkerClient } from '../../core/worker-client';
-import { DurationPipe } from '../../ui/format/duration-pipe';
 import { quote } from '../../ui/format/quote';
 import { Classification } from '../classification/classification';
 import { holdsFreeText } from '../query-terms';

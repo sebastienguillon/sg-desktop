@@ -1,8 +1,7 @@
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import { rmSync } from 'node:fs';
 import { link, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { errorMessage } from './exec';
 
 const log = createLogger('output-files');
 

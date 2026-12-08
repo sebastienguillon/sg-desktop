@@ -1,0 +1,9 @@
+<p class="caption">Milliseconds, then as shown: m:ss or h:mm:ss</p>
+<dl class="pairs">
+  @for (ms of samples; track ms) {
+    <dt>
+      <code>{{ ms }}</code>
+    </dt>
+    <dd>{{ ms | kitDuration }}</dd>
+  }
+</dl>

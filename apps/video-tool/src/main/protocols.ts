@@ -5,7 +5,7 @@ import {
   IMMUTABLE_CACHE_HEADERS,
   registerSchemes as registerAppSchemes,
 } from '@sg/electron-kit/main';
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLimiter, createLogger } from '@sg/electron-kit/shared';
 import { THUMBNAIL_SCHEME, TRACK_SCHEME } from '@shared/desktop-api';
 import { protocol } from 'electron';
 import type { AudioLibrary } from './audio-library';
@@ -282,31 +282,4 @@ export class ThumbnailCache {
 
 function sizeOf(jpeg: Uint8Array | null): number {
   return ENTRY_OVERHEAD + (jpeg?.byteLength ?? 0);
-}
-
-/** Returns a function that runs at most `concurrency` tasks at once, the others waiting in order. */
-function createLimiter(concurrency: number): <T>(task: () => Promise<T>) => Promise<T> {
-  let active = 0;
-  const waiting: (() => void)[] = [];
-  // A finishing task hands its slot straight to the next waiter, so newcomers cannot overtake it.
-  const release = (): void => {
-    const next = waiting.shift();
-    if (next) {
-      next();
-    } else {
-      active--;
-    }
-  };
-  return async <T>(task: () => Promise<T>): Promise<T> => {
-    if (active < concurrency) {
-      active++;
-    } else {
-      await new Promise<void>((resolve) => waiting.push(resolve));
-    }
-    try {
-      return await task();
-    } finally {
-      release();
-    }
-  };
 }

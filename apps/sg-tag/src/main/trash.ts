@@ -1,5 +1,4 @@
-import { createLogger } from '@sg/electron-kit/shared';
-import { errorMessage } from '@shared/rpc';
+import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import type { WorkerHost } from './worker-host';
 
 const log = createLogger('trash');

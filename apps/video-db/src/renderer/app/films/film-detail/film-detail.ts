@@ -19,6 +19,7 @@ import {
   ConfirmQuestion,
   focusAfterRender,
   focusLost,
+  formatDuration,
   formatFileSize,
   Icon,
   revealLabel,
@@ -31,7 +32,6 @@ import { FileActions } from '../../core/file-actions';
 import { FilmsStore } from '../../core/films-store';
 import { missWords } from '../../core/lookup-words';
 import { WorkerClient } from '../../core/worker-client';
-import { formatDuration } from '../../ui/format/duration-pipe';
 import { SavedValue } from '../../ui/saved-value';
 import { TitleLookup } from '../../lookup/title-lookup/title-lookup';
 import { FilmPicker } from '../film-picker/film-picker';

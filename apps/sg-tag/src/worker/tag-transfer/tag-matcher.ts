@@ -1,5 +1,4 @@
-import { mapLimit } from '@shared/async';
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLogger, mapLimit } from '@sg/electron-kit/shared';
 import type { TagImportFolder, TagImportMissReason } from '@shared/model';
 import type {
   FilesRepository,

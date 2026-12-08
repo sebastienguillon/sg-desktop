@@ -5,10 +5,8 @@ import {
   IMMUTABLE_CACHE_HEADERS,
   registerSchemes as registerAppSchemes,
 } from '@sg/electron-kit/main';
-import { createLogger } from '@sg/electron-kit/shared';
-import { createLimiter } from '@shared/async';
+import { createLimiter, createLogger, errorMessage } from '@sg/electron-kit/shared';
 import { THUMBNAIL_EDGE } from '@shared/model';
-import { errorMessage } from '@shared/rpc';
 import type { ThumbnailSource } from '@shared/worker-api';
 import { nativeImage, net, protocol } from 'electron';
 import path from 'node:path';

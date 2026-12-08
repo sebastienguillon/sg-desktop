@@ -1,7 +1,5 @@
-import { mapLimit } from '@shared/async';
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLogger, errorMessage, mapLimit } from '@sg/electron-kit/shared';
 import type { FileKind } from '@shared/model';
-import { errorMessage } from '@shared/rpc';
 import type { ThumbnailSource } from '@shared/worker-api';
 import { existsSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';

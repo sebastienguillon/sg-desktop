@@ -1,6 +1,6 @@
+import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import type { ClearScope } from '@shared/desktop-api';
 import { downloadArgs } from '@shared/download';
-import { createLogger } from '@sg/electron-kit/shared';
 import type {
   DownloadItem,
   DownloadOptions,
@@ -9,7 +9,6 @@ import type {
 } from '@shared/model';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { errorMessage } from '../media/exec';
 import { CanceledError } from '../media/runner';
 import type { YtDlpWorkspace } from './yt-dlp';
 import type { YtDlpEvent } from './yt-dlp-runner';

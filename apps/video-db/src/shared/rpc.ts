@@ -2,6 +2,7 @@
  * Minimal typed request/response + event protocol over any message port
  * (DOM `MessagePort`, Electron `MessagePortMain`, `parentPort`, `UtilityProcess`).
  */
+import { errorMessage } from '@sg/electron-kit/shared';
 
 export type RpcMessage =
   | { readonly t: 'req'; readonly id: number; readonly method: string; readonly args: unknown[] }
@@ -153,8 +154,4 @@ export class RpcClient<T extends ApiShape<T>, E extends object = Record<string, 
     this.pending.delete(id);
     return entry;
   }
-}
-
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

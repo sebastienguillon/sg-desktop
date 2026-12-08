@@ -1,4 +1,4 @@
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import type { AddResult, AudioTrack } from '@shared/model';
 import { AUDIO_EXTENSIONS } from '@shared/model';
 import { trackSuffix } from '@shared/track-suffix';
@@ -233,8 +233,4 @@ async function fileStamp(file: string): Promise<string | null> {
   } catch {
     return null;
   }
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

@@ -1,5 +1,5 @@
+import { createLimiter, createLogger, errorMessage } from '@sg/electron-kit/shared';
 import type { ClearScope } from '@shared/desktop-api';
-import { createLogger } from '@sg/electron-kit/shared';
 import type {
   AudioTrack,
   ItemState,
@@ -13,7 +13,6 @@ import { recipeIssue, videoIssue } from '@shared/recipe';
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import path from 'node:path';
-import { errorMessage } from './media/exec';
 import type { ReplacementTrack } from './media/job';
 import { JobError, pathKey, processVideo } from './media/job';
 import type { MediaTools } from './media/media-tools';
@@ -457,32 +456,5 @@ function audioTrackOf(recipe: Recipe, track: ReplacementTrack): AudioTrack {
     suffix: track.suffix,
     durationSec: null,
     status: present ? 'ok' : 'missing',
-  };
-}
-
-/** Runs at most `concurrency` tasks at once, the others waiting in FIFO order. */
-function createLimiter(concurrency: number): (task: () => Promise<void>) => Promise<void> {
-  let active = 0;
-  const waiting: (() => void)[] = [];
-  // A finishing task hands its slot straight to the next one, so newcomers cannot overtake it.
-  const release = (): void => {
-    const next = waiting.shift();
-    if (next) {
-      next();
-    } else {
-      active--;
-    }
-  };
-  return async (task) => {
-    if (active < concurrency) {
-      active++;
-    } else {
-      await new Promise<void>((resolve) => waiting.push(resolve));
-    }
-    try {
-      await task();
-    } finally {
-      release();
-    }
   };
 }

@@ -1,12 +1,13 @@
+import type { WorkerHost } from '@sg/electron-kit/main';
 import { assertTrustedSender, isTrustedSender } from '@sg/electron-kit/main';
 import type { DesktopBridge } from '@shared/desktop-api';
 import { IpcChannel } from '@shared/desktop-api';
 import { PRODUCT_NAME } from '@shared/product';
+import type { WorkerHostApi } from '@shared/worker-api';
 import type { IpcMainInvokeEvent } from 'electron';
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { exportCatalog } from './catalog-export';
 import type { LookupKeyStore } from './lookup-key';
-import type { WorkerHost } from './worker-host';
 
 /** Bridge methods the main process answers via `ipcMain.handle`. */
 type InvokeMethod = Exclude<keyof DesktopBridge & keyof typeof IpcChannel, 'requestWorkerPort'>;
@@ -30,7 +31,7 @@ export function parseFileId(value: unknown): number {
  * folder. The key goes from here to the worker, never back to a window.
  */
 export function registerIpc(
-  worker: Pick<WorkerHost, 'call' | 'connect'>,
+  worker: Pick<WorkerHost<WorkerHostApi>, 'call' | 'connect'>,
   trustedOrigin: string,
   keys: Pick<LookupKeyStore, 'status' | 'read' | 'write'>,
   dataDir: string,

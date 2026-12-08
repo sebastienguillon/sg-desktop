@@ -6,16 +6,22 @@ import {
   setAppMenu,
   trustedOriginOf,
   WINDOW_STATE_FILE,
+  WorkerHost,
 } from '@sg/electron-kit/main';
 import { createLogger } from '@sg/electron-kit/shared';
-import { COPYRIGHT, ENV, PRODUCT_NAME } from '@shared/product';
-import { NEWER_LIBRARY_MESSAGE } from '@shared/worker-api';
+import { IpcChannel } from '@shared/desktop-api';
+import { COPYRIGHT, ENV, PRODUCT_NAME, WORKER_SERVICE_NAME } from '@shared/product';
+import type { WorkerHostApi } from '@shared/worker-api';
+import {
+  NEWER_LIBRARY_EXIT_CODE,
+  NEWER_LIBRARY_MESSAGE,
+  RENDERER_PORT_MESSAGE,
+} from '@shared/worker-api';
 import { app, BrowserWindow, dialog } from 'electron';
 import path from 'node:path';
 import { registerIpc } from './ipc';
 import { contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
 import { createMainWindow } from './window';
-import { WorkerHost } from './worker-host';
 
 const log = createLogger('main');
 
@@ -33,6 +39,12 @@ if (userDataOverride !== null) {
 const NEWER_LIBRARY = {
   title: `${PRODUCT_NAME} cannot open the library`,
   detail: NEWER_LIBRARY_MESSAGE,
+} as const;
+
+/** What the app says when the indexer stops repeatedly and automatic restarts stop. */
+const RESTART_LIMIT = {
+  title: `Cannot keep ${PRODUCT_NAME} running`,
+  detail: `The indexer stopped repeatedly. Close ${PRODUCT_NAME} and open it again.`,
 } as const;
 
 installProcessGuards();
@@ -60,16 +72,27 @@ async function main(): Promise<void> {
   });
 
   const dataDir = app.getPath('userData');
-  const worker = new WorkerHost({
+  const worker = new WorkerHost<WorkerHostApi>({
     entry: path.join(import.meta.dirname, 'worker.js'),
-    dataDir,
-    resourcesDir: process.resourcesPath,
-    appVersion: app.getVersion(),
-    onNewerLibrary: () => {
+    args: [
+      `--data-dir=${dataDir}`,
+      `--resources-dir=${process.resourcesPath}`,
+      `--app-version=${app.getVersion()}`,
+    ],
+    serviceName: WORKER_SERVICE_NAME,
+    rendererPortMessage: RENDERER_PORT_MESSAGE,
+    portChannel: IpcChannel.workerPort,
+    disconnectChannel: IpcChannel.workerDisconnected,
+    label: 'indexer',
+    newerSchemaExitCode: NEWER_LIBRARY_EXIT_CODE,
+    onNewerSchema: () => {
       // Said once: the indexer is not started again. It has closed the library, so nothing is left
       // to end cleanly.
       dialog.showErrorBox(NEWER_LIBRARY.title, NEWER_LIBRARY.detail);
       app.exit(1);
+    },
+    onRestartLimit: () => {
+      dialog.showErrorBox(RESTART_LIMIT.title, RESTART_LIMIT.detail);
     },
   });
   worker.start();

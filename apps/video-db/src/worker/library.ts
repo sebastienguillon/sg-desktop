@@ -1,4 +1,5 @@
-import { createLogger } from '@sg/electron-kit/shared';
+import type { Channel, RpcHandlers } from '@sg/electron-kit/shared';
+import { createLogger, RpcServer } from '@sg/electron-kit/shared';
 import type {
   Credit,
   Episode,
@@ -26,8 +27,6 @@ import type {
 } from '@shared/model';
 import { FOLDER_KINDS, NO_COUNTS } from '@shared/model';
 import { DATABASE_FILE, FRAMES_DIR, POSTERS_DIR } from '@shared/product';
-import type { Channel, RpcHandlers } from '@shared/rpc';
-import { RpcServer } from '@shared/rpc';
 import type { LibraryApi, LibraryEvents, ScanOptions, WorkerHostApi } from '@shared/worker-api';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';

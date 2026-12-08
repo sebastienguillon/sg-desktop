@@ -29,9 +29,9 @@ and `PRODUCT.md` describes the product.
 | `src/shared`   | The bridge interface, the worker's RPC contract and the model                              |
 
 - The renderer reaches the worker over a `MessagePort`, through `WorkerClient`
-  (`src/renderer/app/core/worker-client.ts`); the main process starts the worker
-  (`src/main/worker-host.ts`) and restarts it if it crashes. Nothing heavy runs in the main process
-  or the renderer.
+  (`src/renderer/app/core/worker-client.ts`); the main process starts the worker through
+  `@sg/electron-kit/main`'s `WorkerHost` and restarts it if it crashes. Nothing heavy runs in the
+  main process or the renderer.
 - `media://file/<id>?v=<mtime>` serves an indexed video by its id; `thumb://` serves thumbnails.
 - The worker's native addons (`better-sqlite3`, `sharp`, `@parcel/watcher`) ship N-API prebuilt
   binaries (no rebuild on `pnpm install`), and Electron-side tests run on Electron's own Node

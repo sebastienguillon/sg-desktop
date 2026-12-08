@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
+import type { RpcArgs, RpcResult } from '@sg/electron-kit/shared';
 import type { DesktopBridge } from '@shared/desktop-api';
-import type { RpcArgs, RpcResult } from '@shared/rpc';
 import type { LibraryApi, LibraryEvents } from '@shared/worker-api';
 
 type Responder = (...args: never[]) => unknown;

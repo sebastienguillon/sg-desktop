@@ -1,5 +1,5 @@
 import type { DesktopBridge } from '@shared/desktop-api';
-import { IpcChannel, WORKER_PORT_MESSAGE } from '@shared/desktop-api';
+import { IpcChannel, WORKER_DISCONNECTED_MESSAGE, WORKER_PORT_MESSAGE } from '@shared/desktop-api';
 import { BRIDGE_NAME } from '@shared/product';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -92,5 +92,8 @@ describe('preload', () => {
     const fakePort = { id: 'port-1' };
     electron.listeners.get(IpcChannel.workerPort)?.({ ports: [fakePort] });
     expect(postMessage).toHaveBeenCalledWith(WORKER_PORT_MESSAGE, 'app://bundle', [fakePort]);
+
+    electron.listeners.get(IpcChannel.workerDisconnected)?.({ ports: [] });
+    expect(postMessage).toHaveBeenCalledWith(WORKER_DISCONNECTED_MESSAGE, 'app://bundle');
   });
 });

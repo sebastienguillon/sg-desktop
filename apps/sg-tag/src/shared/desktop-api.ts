@@ -35,6 +35,7 @@ export interface DesktopBridge {
 export const IpcChannel = {
   requestWorkerPort: 'worker:request-port',
   workerPort: 'worker:port',
+  workerDisconnected: 'worker:disconnected',
   pickFolder: 'dialog:pick-folder',
   openFile: 'shell:open-file',
   revealFile: 'shell:reveal-file',
@@ -48,3 +49,6 @@ export const IpcChannel = {
 
 /** `window.postMessage` payload used by the preload script to hand the worker port to the page. */
 export const WORKER_PORT_MESSAGE = `${MESSAGE_PREFIX}:worker-port`;
+
+/** `window.postMessage` payload used by the preload script when the worker process exits. */
+export const WORKER_DISCONNECTED_MESSAGE = `${MESSAGE_PREFIX}:worker-disconnected`;

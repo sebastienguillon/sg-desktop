@@ -1,6 +1,6 @@
+import type { Channel, RpcMessage } from '@sg/electron-kit/shared';
+import { RpcClient } from '@sg/electron-kit/shared';
 import type { LibraryStatus, PersonSummary, TitleSummary } from '@shared/model';
-import type { Channel, RpcMessage } from '@shared/rpc';
-import { RpcClient } from '@shared/rpc';
 import type { LibraryApi, LibraryEvents } from '@shared/worker-api';
 import Database from 'better-sqlite3';
 import {

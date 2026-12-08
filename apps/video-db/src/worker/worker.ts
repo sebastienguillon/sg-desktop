@@ -2,9 +2,8 @@
  * Entry point of the catalog utility process: owns the SQLite database and the scans, so that
  * none of that work ever competes with the UI or the main process.
  */
-import { createLogger } from '@sg/electron-kit/shared';
-import type { Channel } from '@shared/rpc';
-import { isRpcMessage, RpcServer } from '@shared/rpc';
+import type { Channel } from '@sg/electron-kit/shared';
+import { createLogger, isRpcMessage, RpcServer } from '@sg/electron-kit/shared';
 import type { WorkerHostApi } from '@shared/worker-api';
 import { NEWER_CATALOG_EXIT_CODE, RENDERER_PORT_MESSAGE } from '@shared/worker-api';
 import { net } from 'electron';
@@ -17,6 +16,7 @@ const log = createLogger('worker');
 
 process.on('uncaughtException', (error) => {
   log.error('Uncaught exception:', error);
+  process.exit(1);
 });
 process.on('unhandledRejection', (reason) => {
   log.error('Unhandled rejection:', reason);
@@ -75,8 +75,8 @@ parentPort.on('message', (event) => {
 
 /**
  * Opens the catalog. One made by a newer version of the app cannot be opened, now or after a
- * restart: the process ends with the exit code that has the main process say so and quit. Left to
- * the handler of uncaught exceptions, as any other failure is, it would stay up and serve nothing.
+ * restart: the process ends with the exit code that has the main process say so and quit, instead
+ * of exiting with code 1 and being restarted.
  */
 function openLibrary(config: WorkerConfig): Library {
   try {

@@ -2,7 +2,7 @@
  * Minimal typed request/response + event protocol over any message port
  * (DOM `MessagePort`, Electron `MessagePortMain`, `parentPort`, `UtilityProcess`).
  */
-import { errorMessage } from '@sg/electron-kit/shared';
+import { errorMessage } from './errors';
 
 export type RpcMessage =
   | { readonly t: 'req'; readonly id: number; readonly method: string; readonly args: unknown[] }
@@ -32,6 +32,11 @@ export type RpcHandlers<T extends ApiShape<T>> = {
   readonly [K in keyof T]: (...args: RpcArgs<T, K>) => RpcResult<T, K> | Promise<RpcResult<T, K>>;
 };
 
+export interface RpcClientOptions {
+  /** Optional default timeout in milliseconds applied to `call()` requests when positive. */
+  readonly defaultTimeoutMs?: number;
+}
+
 export function isRpcMessage(value: unknown): value is RpcMessage {
   if (typeof value !== 'object' || value === null || !('t' in value)) {
     return false;
@@ -44,6 +49,7 @@ export function isRpcMessage(value: unknown): value is RpcMessage {
 export class RpcServer<T extends ApiShape<T>, E extends object = Record<string, never>> {
   private readonly channel: Channel;
   private readonly detach: () => void;
+  private disposed = false;
 
   constructor(channel: Channel, handlers: RpcHandlers<T>) {
     this.channel = channel;
@@ -52,7 +58,7 @@ export class RpcServer<T extends ApiShape<T>, E extends object = Record<string, 
       ((...args: unknown[]) => unknown) | undefined
     >;
     this.detach = channel.listen((message) => {
-      if (message.t !== 'req') {
+      if (this.disposed || message.t !== 'req') {
         return;
       }
       const handler = Object.hasOwn(table, message.method) ? table[message.method] : undefined;
@@ -65,10 +71,17 @@ export class RpcServer<T extends ApiShape<T>, E extends object = Record<string, 
   }
 
   emit<K extends keyof E & string>(name: K, payload: E[K]): void {
+    if (this.disposed) {
+      return;
+    }
     this.channel.send({ t: 'evt', name, payload });
   }
 
   dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
     this.detach();
   }
 
@@ -84,6 +97,7 @@ export class RpcServer<T extends ApiShape<T>, E extends object = Record<string, 
 interface Pending {
   readonly resolve: (value: unknown) => void;
   readonly reject: (reason: Error) => void;
+  readonly timer: ReturnType<typeof setTimeout> | null;
 }
 
 /** Calls a remote contract `T` and receives its events `E`. */
@@ -91,12 +105,15 @@ export class RpcClient<T extends ApiShape<T>, E extends object = Record<string, 
   private nextId = 1;
   private readonly pending = new Map<number, Pending>();
   private readonly listeners = new Map<string, Set<(payload: unknown) => void>>();
+  private readonly anyListeners = new Set<(name: string, payload: unknown) => void>();
   private readonly channel: Channel;
+  private readonly defaultTimeoutMs: number | undefined;
   private readonly detach: () => void;
   private closed = false;
 
-  constructor(channel: Channel) {
+  constructor(channel: Channel, options?: RpcClientOptions) {
     this.channel = channel;
+    this.defaultTimeoutMs = options?.defaultTimeoutMs;
     this.detach = channel.listen((message) => {
       switch (message.t) {
         case 'res':
@@ -109,6 +126,9 @@ export class RpcClient<T extends ApiShape<T>, E extends object = Record<string, 
           this.listeners.get(message.name)?.forEach((listener) => {
             listener(message.payload);
           });
+          this.anyListeners.forEach((listener) => {
+            listener(message.name, message.payload);
+          });
           break;
         case 'req':
           break;
@@ -117,14 +137,16 @@ export class RpcClient<T extends ApiShape<T>, E extends object = Record<string, 
   }
 
   call<K extends keyof T & string>(method: K, ...args: RpcArgs<T, K>): Promise<RpcResult<T, K>> {
-    if (this.closed) {
-      return Promise.reject(new Error(`RPC channel closed (call to "${method}")`));
-    }
-    const id = this.nextId++;
-    return new Promise<RpcResult<T, K>>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-      this.channel.send({ t: 'req', id, method, args });
-    });
+    return this.sendCall(this.defaultTimeoutMs, method, args);
+  }
+
+  /** Like `call()`, rejecting if no response arrives within `timeoutMs` milliseconds. */
+  callWithTimeout<K extends keyof T & string>(
+    timeoutMs: number,
+    method: K,
+    ...args: RpcArgs<T, K>
+  ): Promise<RpcResult<T, K>> {
+    return this.sendCall(timeoutMs, method, args);
   }
 
   on<K extends keyof E & string>(name: K, listener: (payload: E[K]) => void): () => void {
@@ -138,20 +160,65 @@ export class RpcClient<T extends ApiShape<T>, E extends object = Record<string, 
     return () => set.delete(untyped);
   }
 
+  /** Subscribes to every event pushed by the server. Returns the unsubscribe function. */
+  onAny(listener: (name: string, payload: unknown) => void): () => void {
+    this.anyListeners.add(listener);
+    return () => this.anyListeners.delete(listener);
+  }
+
   /** Rejects every in-flight call; used when the underlying process goes away. */
   dispose(reason = 'RPC channel closed'): void {
+    if (this.closed) {
+      return;
+    }
     this.closed = true;
     this.detach();
-    for (const { reject } of this.pending.values()) {
+    for (const { reject, timer } of this.pending.values()) {
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
       reject(new Error(reason));
     }
     this.pending.clear();
     this.listeners.clear();
+    this.anyListeners.clear();
+  }
+
+  private sendCall<K extends keyof T & string>(
+    timeoutMs: number | undefined,
+    method: K,
+    args: unknown[],
+  ): Promise<RpcResult<T, K>> {
+    if (this.closed) {
+      return Promise.reject(new Error(`RPC channel closed (call to "${method}")`));
+    }
+    const id = this.nextId++;
+    return new Promise<RpcResult<T, K>>((resolve, reject) => {
+      const timer =
+        timeoutMs !== undefined && timeoutMs > 0
+          ? setTimeout(() => {
+              this.settle(id)?.reject(
+                new Error(`RPC call to "${method}" timed out after ${timeoutMs} ms`),
+              );
+            }, timeoutMs)
+          : null;
+      this.pending.set(id, {
+        resolve,
+        reject,
+        timer,
+      });
+      this.channel.send({ t: 'req', id, method, args });
+    });
   }
 
   private settle(id: number): Pending | undefined {
     const entry = this.pending.get(id);
-    this.pending.delete(id);
+    if (entry !== undefined) {
+      this.pending.delete(id);
+      if (entry.timer !== null) {
+        clearTimeout(entry.timer);
+      }
+    }
     return entry;
   }
 }

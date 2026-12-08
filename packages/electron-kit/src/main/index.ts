@@ -39,5 +39,7 @@ export type {
   WindowSize,
   WindowState,
 } from './window-bounds';
+export { WorkerHost } from './worker-host';
+export type { ShutdownApi, WorkerHostOptions } from './worker-host';
 export { handleZoom, nextZoomFactor, zoom, ZOOM_FACTORS, zoomCommand } from './zoom';
 export type { ZoomCommand } from './zoom';

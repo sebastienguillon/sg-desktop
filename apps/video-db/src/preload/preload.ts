@@ -2,14 +2,18 @@
  * Sandboxed preload: exposes `window[BRIDGE_NAME]` and forwards the worker's MessagePort to the
  * page. MessagePorts cannot cross `contextBridge`, so they travel via `window.postMessage`.
  */
+import { forwardWorkerPort } from '@sg/electron-kit/preload';
 import type { DesktopBridge } from '@shared/desktop-api';
-import { IpcChannel, WORKER_PORT_MESSAGE } from '@shared/desktop-api';
+import { IpcChannel, WORKER_DISCONNECTED_MESSAGE, WORKER_PORT_MESSAGE } from '@shared/desktop-api';
 import type { ExportSummary, LookupKeyStatus } from '@shared/model';
 import { BRIDGE_NAME } from '@shared/product';
 import { contextBridge, ipcRenderer } from 'electron';
 
-ipcRenderer.on(IpcChannel.workerPort, (event) => {
-  window.postMessage(WORKER_PORT_MESSAGE, window.location.origin, [...event.ports]);
+forwardWorkerPort({
+  portChannel: IpcChannel.workerPort,
+  portMessage: WORKER_PORT_MESSAGE,
+  disconnectChannel: IpcChannel.workerDisconnected,
+  disconnectMessage: WORKER_DISCONNECTED_MESSAGE,
 });
 
 const bridge: DesktopBridge = {

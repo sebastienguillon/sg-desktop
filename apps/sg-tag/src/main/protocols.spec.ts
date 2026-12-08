@@ -1,9 +1,10 @@
+import type { WorkerHost } from '@sg/electron-kit/main';
+import type { WorkerHostApi } from '@shared/worker-api';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contentSecurityPolicy, fileId, handleProtocols, registerSchemes } from './protocols';
-import type { WorkerHost } from './worker-host';
 
 type ProtocolHandler = (request: Request) => Promise<Response>;
 
@@ -85,7 +86,7 @@ describe('handleProtocols', () => {
     electron.handlers.clear();
     vi.clearAllMocks();
     worker = { call: vi.fn() };
-    handleProtocols(worker as unknown as WorkerHost, dir);
+    handleProtocols(worker as unknown as WorkerHost<WorkerHostApi>, dir);
   });
 
   afterEach(() => {

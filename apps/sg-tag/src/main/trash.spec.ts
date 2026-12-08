@@ -1,6 +1,7 @@
+import type { WorkerHost } from '@sg/electron-kit/main';
+import type { WorkerHostApi } from '@shared/worker-api';
 import { describe, expect, it, vi } from 'vitest';
 import { trashFile } from './trash';
-import type { WorkerHost } from './worker-host';
 
 /** Longer than `vi.waitFor`'s 1 s, which a busy machine can take. */
 const WAIT = { timeout: 10_000 };
@@ -13,7 +14,7 @@ describe('trashFile', () => {
         calls.push([method, ...args].join(' '));
         return method === 'prepareTrash' ? prepare() : forget();
       },
-    } as unknown as Pick<WorkerHost, 'call'>;
+    } as unknown as Pick<WorkerHost<WorkerHostApi>, 'call'>;
     const trashItem = (filePath: string): Promise<void> => {
       calls.push(`trash ${filePath}`);
       return Promise.resolve();

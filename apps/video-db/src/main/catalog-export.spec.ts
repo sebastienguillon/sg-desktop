@@ -1,8 +1,9 @@
+import type { WorkerHost } from '@sg/electron-kit/main';
 import type { ExportSummary } from '@shared/model';
+import type { WorkerHostApi } from '@shared/worker-api';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { exportCatalog, isInside } from './catalog-export';
-import type { WorkerHost } from './worker-host';
 
 describe('exportCatalog', () => {
   const dataDir = path.resolve('/profile/VideoDB');
@@ -20,7 +21,7 @@ describe('exportCatalog', () => {
         calls.push([method, ...args]);
         return Promise.resolve({ ...exported, path: args[0] });
       },
-    } as unknown as Pick<WorkerHost, 'call'>;
+    } as unknown as Pick<WorkerHost<WorkerHostApi>, 'call'>;
     return { calls, worker };
   };
 

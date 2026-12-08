@@ -5,6 +5,15 @@
   "description": "Catalog your films and series, and find one fast.",
   "author": "Sébastien Guillon",
   "license": "MIT",
+  "homepage": "https://github.com/sebastienguillon/sg-desktop/tree/master/apps/video-db",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sebastienguillon/sg-desktop.git",
+    "directory": "apps/video-db"
+  },
+  "bugs": {
+    "url": "https://github.com/sebastienguillon/sg-desktop/issues"
+  },
   "private": true,
   "type": "module",
   "main": "dist/electron/main.js",

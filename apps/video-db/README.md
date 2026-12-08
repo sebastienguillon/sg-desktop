@@ -295,6 +295,23 @@ close the app and put the copy in place of `catalog.db`.
 - **Window state** lives in `window-state.json` (size, position and maximized state).
 - **Relative paths:** indexed file paths are stored relative to their listed folder.
 
+## Releasing
+
+Versions follow calendar versioning, `YYYY.M.PATCH` (no zero-padding, PATCH restarts at 0 each
+month), with `-alpha.N` / `-beta.N` suffixes before a stable release.
+
+1. Set `version` in `package.json`, commit it as `chore(release): video-db <version>`.
+2. Tag that commit `video-db-v<version>` (annotated) and push the branch and the tag.
+3. The **Release** workflow checks the tag against `package.json`, runs CI for VideoDB, builds the
+   installers on macOS, Windows and Linux, and attaches them to a **draft** GitHub release (marked
+   as a pre-release for `-alpha`/`-beta` versions).
+4. Review the draft on GitHub. Its notes list the pull requests merged since VideoDB's previous
+   release, the other apps' included: remove those, then publish it.
+
+To try packaging without releasing, run the **Release** workflow manually on a branch, for this app
+(`gh workflow run release.yml --ref master -f app=video-db`): the installers are kept as workflow
+artifacts for a week.
+
 ## Conventions
 
 Conventional Commits with the app as scope (`fix(video-db): …`), enforced by commitlint. Git hooks

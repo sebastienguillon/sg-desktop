@@ -1,18 +1,19 @@
 name: Release
 
-# Pushing an app's version tag, `<app>-v<version>` (sg-tag-v2026.12.0, video-tool-v2026.12.0-beta.1),
-# builds that app's installers on each OS and attaches them to a draft GitHub release, to be
-# reviewed and published by hand. Running it manually from a branch, with the app chosen, is a dry
-# run: installers are built and kept as workflow artifacts for a week, and no release is created.
+# Pushing an app's version tag, `<app>-v<version>` (sg-tag-v2026.12.0, video-tool-v2026.12.0-beta.1,
+# video-db-v2026.12.0-alpha.1), builds that app's installers on each OS and attaches them to a
+# draft GitHub release, to be reviewed and published by hand. Running it manually from a branch,
+# with the app chosen, is a dry run: installers are built and kept as workflow artifacts for a
+# week, and no release is created.
 on:
   push:
-    tags: ['sg-tag-v*', 'video-tool-v*']
+    tags: ['sg-tag-v*', 'video-tool-v*', 'video-db-v*']
   workflow_dispatch:
     inputs:
       app:
         description: App to package
         type: choice
-        options: [sg-tag, video-tool]
+        options: [sg-tag, video-tool, video-db]
         required: true
 
 permissions:
@@ -42,6 +43,7 @@ jobs:
             case "${GITHUB_REF_NAME}" in
               sg-tag-v*) app=sg-tag ;;
               video-tool-v*) app=video-tool ;;
+              video-db-v*) app=video-db ;;
               *)
                 echo "::error::Tag ${GITHUB_REF_NAME} names no app"
                 exit 1
@@ -99,8 +101,8 @@ jobs:
           # Builds are not code-signed yet: don't look for signing identities.
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # The packaged app must load its native modules on this OS, as built for its Electron.
-      - name: Load SG Tag's native modules from the package
-        if: needs.version.outputs.app == 'sg-tag'
+      - name: Load native modules from the package
+        if: needs.version.outputs.app == 'sg-tag' || needs.version.outputs.app == 'video-db'
         shell: bash
         run: |
           case "${RUNNER_OS}" in
@@ -117,7 +119,15 @@ jobs:
               resources="release/linux-unpacked/resources"
               ;;
           esac
-          ELECTRON_RUN_AS_NODE=1 "${executable}" ../../.github/scripts/sg-tag-native-probe.cjs "${resources}"
+          case "${APP}" in
+            sg-tag) modules=(better-sqlite3 sharp @parcel/watcher) ;;
+            video-db) modules=(better-sqlite3) ;;
+            *)
+              echo "::error::No native probe list for ${APP}"
+              exit 1
+              ;;
+          esac
+          ELECTRON_RUN_AS_NODE=1 "${executable}" ../../.github/scripts/native-probe.cjs "${resources}" "${modules[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installers-${{ runner.os }}
@@ -170,7 +180,7 @@ jobs:
             options+=(--latest=false)
           fi
           # The notes list the pull requests merged since this app's previous release. They include
-          # the other app's: remove those while reviewing the draft.
+          # the other apps': remove those while reviewing the draft.
           if previous="$(git describe --tags --abbrev=0 --match "${APP}-v*" "${GITHUB_REF_NAME}^" 2> /dev/null)"; then
             options+=(--notes-start-tag "${previous}")
           fi
@@ -199,6 +209,21 @@ jobs:
           > - **Windows**: `winget install Gyan.FFmpeg`, then restart Video Tool if it was open.
           > - **Debian 12, Ubuntu 22.04 or later**: `sudo apt install ffmpeg`.
           NOTES
+              ;;
+            video-db)
+              cat > notes.md <<'NOTES'
+          > [!WARNING]
+          > These builds are not code-signed yet.
+          > - **macOS** (Apple silicon): if macOS reports that the app is damaged, run
+          >   `xattr -dr com.apple.quarantine "/Applications/VideoDB.app"` once after installing.
+          > - **Windows**: SmartScreen warns about an unrecognized app; choose *More info* → *Run anyway*.
+          > - Reading running times and taking frames need `ffprobe` and `ffmpeg` on the system (optional; e.g. `brew install ffmpeg`, `winget install Gyan.FFmpeg` or `sudo apt install ffmpeg`).
+          > - TMDb lookups are optional and use your own free TMDb API key, entered in Settings.
+          NOTES
+              ;;
+            *)
+              echo "::error::No release notes template for ${APP}"
+              exit 1
               ;;
           esac
           gh release create "${GITHUB_REF_NAME}" installers/* \

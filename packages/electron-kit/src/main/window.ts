@@ -1,6 +1,8 @@
 import type { BrowserWindowConstructorOptions, Point, Rectangle } from 'electron';
 import { app, BrowserWindow, dialog, nativeTheme, screen, shell } from 'electron';
 import { createLogger } from '../shared/log';
+import type { WindowBackground } from './chrome';
+import { trafficLightPosition as defaultTrafficLightPosition, WINDOW_BACKGROUND } from './chrome';
 import { originOf, trustedOriginOf } from './security';
 import type { WindowSize } from './window-bounds';
 import { readWindowState, resolveWindowState, trackWindowState } from './window-bounds';
@@ -12,12 +14,6 @@ const ERR_ABORTED = -3;
 /** Two renderer crashes within this window trigger a prompt instead of auto-reloading. */
 const CRASH_LOOP_WINDOW_MS = 30_000;
 
-/** `--bg` colors for the window's native surface before the first paint. */
-export interface WindowBackground {
-  readonly light: string;
-  readonly dark: string;
-}
-
 export interface MainWindowOptions {
   /** Initial URL to load (`app://bundle/` in production, or the dev server URL). */
   readonly url: string;
@@ -27,15 +23,15 @@ export interface MainWindowOptions {
   readonly title: string;
   /** Default and minimum window dimensions. */
   readonly size: WindowSize;
-  /** Light and dark background hex colors matching the renderer's `--bg` token. */
-  readonly background: WindowBackground;
+  /** Light and dark background hex colors matching the renderer's `--bg` token; defaults to `WINDOW_BACKGROUND`. */
+  readonly background?: WindowBackground;
   /**
    * Whether a `target="_blank"` / `window.open` URL may open in the system browser. Every
    * `window.open` inside Electron is still denied.
    */
   readonly isExternalPage: (url: string) => boolean;
-  /** macOS traffic-light coordinates for `titleBarStyle: 'hiddenInset'`. */
-  readonly trafficLightPosition: Point;
+  /** macOS traffic-light coordinates for `titleBarStyle: 'hiddenInset'`; defaults to `trafficLightPosition(1)`. */
+  readonly trafficLightPosition?: Point;
   /** Optional window icon path for Windows and Linux (macOS uses the app bundle icon). */
   readonly icon?: string;
   /**
@@ -61,9 +57,9 @@ export function createMainWindow({
   preload,
   title,
   size,
-  background,
+  background = WINDOW_BACKGROUND,
   isExternalPage,
-  trafficLightPosition,
+  trafficLightPosition = defaultTrafficLightPosition(1),
   icon,
   stateFile,
   onZoom,

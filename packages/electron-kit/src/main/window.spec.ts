@@ -108,9 +108,7 @@ const BASE_OPTIONS: MainWindowOptions = {
   preload: '/app/preload.cjs',
   title: 'Example App',
   size: { width: 1200, height: 800, minWidth: 720, minHeight: 480 },
-  background: { light: '#f6f6f7', dark: '#141518' },
   isExternalPage: (target) => target === 'https://example.org/docs',
-  trafficLightPosition: { x: 16, y: 18 },
 };
 
 const flushMicrotasks = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));

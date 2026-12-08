@@ -1,4 +1,5 @@
-import type { BrowserWindow, Input, Point } from 'electron';
+import { trafficLightPosition } from '@sg/electron-kit/main';
+import type { BrowserWindow, Input } from 'electron';
 
 /**
  * Zoom steps, as in Chrome: each shortcut, menu item or wheel notch moves to the next one. Chromium
@@ -12,11 +13,6 @@ export type ZoomCommand = 'in' | 'out' | 'reset';
 
 /** Zoom factors read back from Chromium are not exact. */
 const EPSILON = 0.001;
-
-/** `--toolbar-height` in the renderer, in CSS pixels. */
-const TOOLBAR_HEIGHT = 52;
-/** The macOS traffic lights: inset from the left edge, and height. They never zoom. */
-const TRAFFIC_LIGHTS = { x: 16, height: 16 } as const;
 
 /**
  * The zoom shortcut `input` is, if any: Ctrl (⌘ on macOS) with +, = (zoom in without Shift), - or 0,
@@ -55,14 +51,6 @@ export function nextZoomFactor(current: number, command: ZoomCommand): number {
     case 'out':
       return ZOOM_FACTORS.findLast((factor) => factor < current - EPSILON) ?? ZOOM_FACTORS[0];
   }
-}
-
-/** Where the macOS traffic lights sit to stay centered in the toolbar, which zooms. */
-export function trafficLightPosition(factor: number): Point {
-  return {
-    x: TRAFFIC_LIGHTS.x,
-    y: Math.round((TOOLBAR_HEIGHT * factor - TRAFFIC_LIGHTS.height) / 2),
-  };
 }
 
 export function zoom(window: BrowserWindow, command: ZoomCommand): void {

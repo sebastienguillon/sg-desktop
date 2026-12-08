@@ -4,7 +4,7 @@ import type { BrowserWindow } from 'electron';
 import path from 'node:path';
 import windowsIcon from '../../build/icon.ico';
 import linuxIcon from '../../build/icons/256x256.png';
-import { handleZoom, trafficLightPosition } from './zoom';
+import { handleZoom } from './zoom';
 
 export interface MainWindowOptions {
   readonly url: string;
@@ -28,12 +28,6 @@ export function isExternalPage(url: string): boolean {
 }
 
 /**
- * The renderer's `--bg` token in each scheme, so the window never flashes white on open.
- * window.spec.ts fails when the two drift apart.
- */
-const BACKGROUND = { light: '#f6f6f7', dark: '#141518' } as const;
-
-/**
  * The icon of the window and its taskbar button on Windows and Linux, drawn by `pnpm icons`. An
  * installed app has it already; run from the project, it would otherwise be Electron's. macOS
  * takes the icon of the app.
@@ -47,9 +41,7 @@ export function createMainWindow({ url, preload, stateFile }: MainWindowOptions)
     preload,
     title: PRODUCT_NAME,
     size: { width: 1280, height: 820, minWidth: 720, minHeight: 480 },
-    background: BACKGROUND,
     isExternalPage,
-    trafficLightPosition: trafficLightPosition(1),
     icon: windowIcon(),
     ...(stateFile === undefined ? {} : { stateFile }),
     onZoom: (window) => {

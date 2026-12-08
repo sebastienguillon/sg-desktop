@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextZoomFactor, trafficLightPosition, ZOOM_FACTORS, zoomCommand } from './zoom';
+import { nextZoomFactor, ZOOM_FACTORS, zoomCommand } from './zoom';
 
 describe('zoomCommand', () => {
   const press = (
@@ -59,13 +59,5 @@ describe('nextZoomFactor', () => {
     expect(nextZoomFactor(0.6699999, 'out')).toBe(0.5);
     expect(nextZoomFactor(1.2, 'in')).toBe(1.25);
     expect(nextZoomFactor(1.2, 'out')).toBe(1.1);
-  });
-});
-
-describe('trafficLightPosition', () => {
-  it('keeps the traffic lights centered in the toolbar as it zooms', () => {
-    expect(trafficLightPosition(1)).toEqual({ x: 16, y: 18 });
-    expect(trafficLightPosition(2)).toEqual({ x: 16, y: 44 });
-    expect(trafficLightPosition(0.5)).toEqual({ x: 16, y: 5 });
   });
 });

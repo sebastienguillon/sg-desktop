@@ -1,3 +1,5 @@
+export { TOOLBAR_HEIGHT, TRAFFIC_LIGHTS, trafficLightPosition, WINDOW_BACKGROUND } from './chrome';
+export type { WindowBackground } from './chrome';
 export { fileResponse, parseRange } from './file-response';
 export type { ByteRange, FileResponseOptions } from './file-response';
 export {
@@ -20,7 +22,7 @@ export {
 } from './security';
 export type { DevServerCsp, HardenSessionOptions, ProcessGuardOptions } from './security';
 export { createMainWindow, guardSessionEnd } from './window';
-export type { MainWindowOptions, SessionEndHooks, WindowBackground } from './window';
+export type { MainWindowOptions, SessionEndHooks } from './window';
 export {
   readWindowState,
   resolveWindowState,

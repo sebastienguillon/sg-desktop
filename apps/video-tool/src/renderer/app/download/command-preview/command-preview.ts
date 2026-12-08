@@ -1,7 +1,7 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { Icon, ipcErrorMessage } from '@sg/ui';
 import { downloadArgs, normalizeUrl, pathSeparator, quoteArg } from '@shared/download';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import { DESKTOP } from '../../core/desktop';
 import { DownloadsStore } from '../../core/downloads-store';
 import { EnvironmentStore } from '../../core/environment-store';

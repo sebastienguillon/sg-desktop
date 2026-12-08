@@ -142,9 +142,10 @@ jobs:
       - run: pnpm typecheck
 
   # Each kit's own rules: an app's lint and type check skip the kit's files or apply the app's
-  # rules to them. The root job formats them, and the gallery runs their specs.
+  # rules to them. The root job formats them; the gallery runs @sg/ui's specs, and each other kit
+  # runs its own.
   kits:
-    name: Lint, types (packages)
+    name: Lint, types, tests (packages)
     needs: scope
     if: needs.scope.outputs.kits == 'true'
     runs-on: ubuntu-latest
@@ -159,6 +160,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts --filter "./packages/*"
       - run: pnpm --filter "./packages/*" run lint
       - run: pnpm --filter "./packages/*" run typecheck
+      - run: pnpm --filter "./packages/*" --if-present run test
 
   test:
     # Native addons, paths, file watching and ffmpeg builds differ per OS: test on all three.

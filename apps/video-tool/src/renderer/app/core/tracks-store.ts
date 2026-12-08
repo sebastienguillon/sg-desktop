@@ -1,6 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { ipcErrorMessage } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { AddResult, AudioTrack } from '@shared/model';
 import { DESKTOP } from './desktop';
 import type { Notice } from './notice';

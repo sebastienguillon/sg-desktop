@@ -10,7 +10,7 @@ import {
   Icon,
   ipcErrorMessage,
 } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { LookupKeyStatus } from '@shared/model';
 import { LOOKUP_LANGUAGES } from '@shared/model';
 import { DESKTOP } from '../core/desktop';

@@ -24,7 +24,7 @@ and `PRODUCT.md` describes the product.
 | `src/preload`  | The bridge, exposed as `window.sgTag`                                                      |
 | `src/renderer` | Angular: search, grid, tags, settings                                                      |
 | `src/worker`   | Indexer, an Electron utility process: SQLite with FTS5, scanner, watcher, thumbnails       |
-| `src/shared`   | The bridge interface, the worker's RPC contract, the model and the logger                  |
+| `src/shared`   | The bridge interface, the worker's RPC contract and the model                              |
 
 - The renderer reaches the worker over a `MessagePort`, through `WorkerClient`
   (`src/renderer/app/core/worker-client.ts`); the main process starts the worker

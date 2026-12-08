@@ -1,6 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { ipcErrorMessage } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { FileSummary } from '@shared/model';
 import { DESKTOP } from './desktop';
 import { WorkerClient } from './worker-client';

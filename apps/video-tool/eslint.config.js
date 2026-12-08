@@ -94,6 +94,11 @@ function layerImports({ name: layerName, node, electron, forbiddenLayers }, allo
             ]
           : []),
         {
+          regex: '^@sg/electron-kit/(?:shared|preload|main)/',
+          message:
+            'Import from "@sg/electron-kit/shared", "@sg/electron-kit/preload" or "@sg/electron-kit/main", not a file inside it.',
+        },
+        {
           regex: '(?:^|/)packages/',
           message:
             'Import a workspace package by its name (@sg/…), never by a relative path into packages/.',
@@ -344,11 +349,6 @@ export default defineConfig(
         forbiddenLayers: [],
       }),
     },
-  },
-  {
-    name: 'video-tool/logger',
-    files: ['src/shared/log.ts'],
-    rules: { 'no-console': 'off' },
   },
   {
     name: 'video-tool/tests',

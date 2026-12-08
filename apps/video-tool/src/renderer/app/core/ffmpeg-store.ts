@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { ipcErrorMessage } from '@sg/ui';
 import { compareWithRelease } from '@shared/ffmpeg-version';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { FfmpegInfo } from '@shared/model';
 import type { ReleaseComparison } from '@shared/release';
 import { DESKTOP } from './desktop';

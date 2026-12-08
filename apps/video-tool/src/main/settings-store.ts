@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type {
   AudioFormat,
   AudioMode,

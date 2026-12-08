@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import { NEWER_LIBRARY_MESSAGE } from '@shared/worker-api';
 import { app, BrowserWindow, dialog, Menu, session } from 'electron';
 import path from 'node:path';

@@ -1,0 +1,9 @@
+/* Kit specs, run under plain Node (and under an app's Electron Node) via Vitest. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"]
+}

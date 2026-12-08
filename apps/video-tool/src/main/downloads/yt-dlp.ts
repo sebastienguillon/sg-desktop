@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { ImpersonateTarget, JsRuntime, YtDlpInfo, YtDlpStatus } from '@shared/model';
 import { IMPERSONATE_TARGETS } from '@shared/model';
 import { constants, mkdirSync, readdirSync } from 'node:fs';

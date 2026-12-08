@@ -23,9 +23,11 @@ Node.js 24 (see `.nvmrc`) and pnpm 12. The exact pnpm version is pinned in `pack
 pnpm install   # every app, and the git hooks
 ```
 
-Then work from an app's folder: its `README.md` lists its requirements and scripts. The UI kit the
-apps share is in [`packages/ui`](packages/ui/README.md), and the [gallery](apps/gallery/README.md)
-shows its pieces. [`DESIGN.md`](DESIGN.md) describes the look the apps share.
+Then work from an app's folder: its `README.md` lists its requirements and scripts. The shared UI
+kit is in [`packages/ui`](packages/ui/README.md) (with its pieces shown in the
+[gallery](apps/gallery/README.md)), and the shared Electron shell and utilities are in
+[`packages/electron-kit`](packages/electron-kit/README.md). [`DESIGN.md`](DESIGN.md) describes the
+look the apps share.
 
 A pull request that changes the checks themselves (lint, format, type and test configuration, check
 scripts, the git hooks, the workflows) or turns one off with a comment needs the owner's

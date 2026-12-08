@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { focusAfterRender, Icon } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { LookupReport } from '@shared/model';
 import type { SearchHelp } from '../browser/search-bar/search-bar';
 import { SearchBar } from '../browser/search-bar/search-bar';

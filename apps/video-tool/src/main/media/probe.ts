@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { VideoInfo } from '@shared/model';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';

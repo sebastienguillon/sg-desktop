@@ -45,6 +45,7 @@
     "@angular/platform-browser": "catalog:",
     "@angular/router": "catalog:",
     "@eslint/js": "catalog:",
+    "@sg/electron-kit": "workspace:*",
     "@sg/ui": "workspace:*",
     "@types/better-sqlite3": "catalog:",
     "@types/node": "catalog:",

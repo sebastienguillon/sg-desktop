@@ -1,5 +1,5 @@
 import { computed, signal } from '@angular/core';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { SearchResult } from '@shared/model';
 
 const log = createLogger('list');

@@ -1,0 +1,10 @@
+/* Main-process and shared entry points, plus Vitest config (Node 24, no DOM globals). */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024"],
+    "types": ["node"]
+  },
+  "include": ["src/main/**/*.ts", "src/shared/**/*.ts", "vitest.config.ts"],
+  "exclude": ["src/**/*.spec.ts"]
+}

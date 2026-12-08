@@ -1,0 +1,28 @@
+{
+  "name": "@sg/electron-kit",
+  "description": "The Electron shell, preload and shared utilities the apps share.",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./shared": "./src/shared/index.ts",
+    "./preload": "./src/preload/index.ts",
+    "./main": "./src/main/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint --max-warnings 0 .",
+    "lint:fix": "eslint --fix .",
+    "typecheck": "tsc -p tsconfig.preload.json --noEmit && tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "electron": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  }
+}

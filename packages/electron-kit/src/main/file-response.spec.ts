@@ -26,7 +26,7 @@ describe('parseRange', () => {
 });
 
 describe('fileResponse', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'sg-tag-file-response-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'electron-kit-file-response-'));
   const file = path.join(dir, 'clip.mp4');
   writeFileSync(
     file,

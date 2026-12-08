@@ -73,6 +73,11 @@ pre-commit:
       root: packages/ui/
       glob: '**/*.css'
       run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
+    - name: electron-kit eslint
+      root: packages/electron-kit/
+      glob: '**/*.{ts,js,cjs,mjs}'
+      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
+      stage_fixed: true
     # The root scripts, hooks and tests, with the root ESLint settings.
     - name: root eslint
       glob: '**/*.{ts,js,cjs,mjs}'
@@ -150,7 +155,18 @@ pre-push:
     - name: ui typecheck
       exclude:
         - 'apps/**'
+        - 'packages/electron-kit/**'
       run: pnpm --dir packages/ui typecheck
+    - name: electron-kit typecheck
+      exclude:
+        - 'apps/**'
+        - 'packages/ui/**'
+      run: pnpm --dir packages/electron-kit typecheck
+    - name: electron-kit test
+      exclude:
+        - 'apps/**'
+        - 'packages/ui/**'
+      run: pnpm --dir packages/electron-kit test
     - name: gallery typecheck
       exclude:
         - 'apps/sg-tag/**'

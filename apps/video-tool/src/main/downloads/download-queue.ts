@@ -1,6 +1,6 @@
 import type { ClearScope } from '@shared/desktop-api';
 import { downloadArgs } from '@shared/download';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type {
   DownloadItem,
   DownloadOptions,

@@ -1,5 +1,5 @@
 import { IpcChannel } from '@shared/desktop-api';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { Channel, RpcArgs, RpcResult } from '@shared/rpc';
 import { isRpcMessage, RpcClient } from '@shared/rpc';
 import type { WorkerHostApi } from '@shared/worker-api';

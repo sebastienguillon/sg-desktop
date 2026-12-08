@@ -2,7 +2,7 @@
  * Entry point of the indexer utility process: owns the SQLite index, the file watchers and the
  * thumbnail renderers, so that none of that work ever competes with the UI or the main process.
  */
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { Channel } from '@shared/rpc';
 import { isRpcMessage, RpcServer } from '@shared/rpc';
 import type { WorkerHostApi } from '@shared/worker-api';

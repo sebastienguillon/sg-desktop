@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import { errorMessage } from '@shared/rpc';
 import type { WorkerHost } from './worker-host';
 

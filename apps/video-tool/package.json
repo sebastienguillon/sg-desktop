@@ -47,6 +47,7 @@
     "@angular/core": "catalog:",
     "@angular/platform-browser": "catalog:",
     "@eslint/js": "catalog:",
+    "@sg/electron-kit": "workspace:*",
     "@sg/ui": "workspace:*",
     "@types/node": "catalog:",
     "angular-eslint": "catalog:",

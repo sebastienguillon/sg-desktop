@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import { accessSync, constants, statSync } from 'node:fs';
 import path from 'node:path';
 import { errorMessage, execTool } from './exec';

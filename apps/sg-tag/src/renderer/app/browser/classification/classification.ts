@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { Icon, ipcErrorMessage } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { CatalogEntry } from '@shared/model';
 import { WorkerClient } from '../../core/worker-client';
 

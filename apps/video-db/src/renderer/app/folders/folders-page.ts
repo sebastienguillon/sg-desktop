@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { Confirm, ConfirmCancel, ConfirmQuestion, focusAfterRender, focusLost, Icon } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { FolderKind, LibraryRoot, ScanCounts, ScanProgress } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { LibraryStore } from '../core/library-store';

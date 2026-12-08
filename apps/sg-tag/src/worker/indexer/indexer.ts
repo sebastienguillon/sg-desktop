@@ -1,4 +1,4 @@
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import watcher from '@parcel/watcher';
 import type { FilesRepository } from '../library/files-repository';
 import { isInIgnoredDirectory, isIndexable, normalizeRoot, rootsOverlap } from '../library/paths';

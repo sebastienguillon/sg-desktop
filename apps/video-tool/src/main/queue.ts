@@ -1,5 +1,5 @@
 import type { ClearScope } from '@shared/desktop-api';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type {
   AudioTrack,
   ItemState,

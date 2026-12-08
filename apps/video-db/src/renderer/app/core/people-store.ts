@@ -1,5 +1,5 @@
 import { effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { PersonPatch, PersonSummary } from '@shared/model';
 import { ResultList } from './result-list';
 import { WorkerClient } from './worker-client';

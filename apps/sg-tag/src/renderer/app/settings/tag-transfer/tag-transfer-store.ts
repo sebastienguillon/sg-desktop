@@ -1,6 +1,6 @@
 import { computed, effect, inject, Injectable, resource, signal, untracked } from '@angular/core';
 import { ipcErrorMessage } from '@sg/ui';
-import { createLogger } from '@shared/log';
+import { createLogger } from '@sg/electron-kit/shared';
 import type {
   CatalogFilters,
   TagExportResult,

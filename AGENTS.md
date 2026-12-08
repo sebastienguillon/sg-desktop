@@ -17,8 +17,8 @@ what is specific to it.
 | `scripts/`              | Scripts of the repository itself: `design-tokens.ts` writes `DESIGN.md`'s colors and radii      |
 | `tests/`                | Checks of the repository itself                                                                 |
 
-Each app began as its own repository: its `package.json`, scripts, configuration, `README.md` and
-`docs/` are in its folder (SG Tag and Video Tool also have `PRODUCT.md`).
+Each app began as its own repository: its `package.json`, scripts, configuration, `README.md`,
+`PRODUCT.md` and `docs/` are in its folder.
 
 - Before editing under `apps/<name>` or `packages/<name>`, read that folder's `AGENTS.md` and its
   `README.md`.

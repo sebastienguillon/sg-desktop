@@ -84,4 +84,12 @@ describe.skipIf(ffmpegMissing)('renderThumbnail', () => {
     await expect(renderThumbnail(requireTools(), file('tone.m4a'), 1)).rejects.toThrow();
     await expect(renderThumbnail(requireTools(), file('missing.mp4'), null)).rejects.toThrow();
   });
+
+  it('rejects immediately when the abort signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      renderThumbnail(requireTools(), file('wide.mp4'), 4, controller.signal),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
 });

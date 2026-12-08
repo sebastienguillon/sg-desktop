@@ -1,97 +1,44 @@
-import { createLimiter } from '@shared/async';
+import {
+  contentSecurityPolicy as buildCsp,
+  fileResponse,
+  handleAppProtocol,
+  IMMUTABLE_CACHE_HEADERS,
+  registerSchemes as registerAppSchemes,
+} from '@sg/electron-kit/main';
 import { createLogger } from '@sg/electron-kit/shared';
+import { createLimiter } from '@shared/async';
 import { THUMBNAIL_EDGE } from '@shared/model';
 import { errorMessage } from '@shared/rpc';
 import type { ThumbnailSource } from '@shared/worker-api';
 import { nativeImage, net, protocol } from 'electron';
-import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { fileResponse } from '@sg/electron-kit/main';
 import type { WorkerHost } from './worker-host';
 
 const log = createLogger('protocols');
 
-/** Origin the production renderer is served from. */
-export const APP_ORIGIN = 'app://bundle';
-
 /**
- * Content Security Policy of the renderer. Component styles are injected at runtime, hence
- * `'unsafe-inline'` for styles only. Thumbnails come from the `thumb:` scheme, videos from `media:`.
+ * Content Security Policy of the renderer. Thumbnails come from `thumb:`, videos from `media:`.
  */
 export function contentSecurityPolicy(devServer: string | null): string {
-  const connect = devServer === null ? "'self'" : `'self' ${devServer.replace(/^http/, 'ws')}`;
-  return [
-    "default-src 'self'",
-    "script-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' thumb: data:",
-    'media-src media:',
-    "font-src 'self'",
-    `connect-src ${connect}`,
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'none'",
-    "frame-ancestors 'none'",
-  ].join('; ');
+  return buildCsp({ devServer, imageSchemes: ['thumb'], mediaSchemes: ['media'] });
 }
 
 /** Must run before the app is ready. */
 export function registerSchemes(): void {
-  protocol.registerSchemesAsPrivileged([
-    {
-      scheme: 'app',
-      privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true },
-    },
-    { scheme: 'thumb', privileges: { standard: true, secure: true } },
-    // `stream` lets the player start before the whole file is read, and seek with byte ranges.
-    { scheme: 'media', privileges: { standard: true, secure: true, stream: true } },
-  ]);
+  // `stream` lets the player start before the whole file is read, and seek with byte ranges.
+  registerAppSchemes([{ scheme: 'thumb' }, { scheme: 'media', stream: true }]);
 }
 
 export function handleProtocols(worker: WorkerHost, rendererRoot: string): void {
-  protocol.handle('app', (request) => serveApp(request, rendererRoot));
+  handleAppProtocol(rendererRoot, contentSecurityPolicy(null));
   protocol.handle('thumb', (request) => serveThumbnail(request, worker));
   protocol.handle('media', (request) => serveVideo(request, worker));
 }
 
-/**
- * The file below `root` that an `app://bundle/…` URL names; `null` for another host, or a path
- * that would escape `root`.
- */
-export function appFile(url: string, root: string): string | null {
-  const parsed = URL.parse(url);
-  if (parsed?.host.toLowerCase() !== 'bundle') {
-    return null;
-  }
-  let pathname: string;
-  try {
-    pathname = decodeURIComponent(parsed.pathname);
-  } catch {
-    return null;
-  }
-  const file = path.join(root, path.normalize(pathname).replace(/^[/\\]+/, ''));
-  return file === root || file.startsWith(root + path.sep) ? file : null;
-}
-
-/** Serves the built Angular app, falling back to `index.html` for client-side routes. */
-async function serveApp(request: Request, root: string): Promise<Response> {
-  const file = appFile(request.url, root);
-  if (file === null) {
-    return new Response('Forbidden', { status: 403 });
-  }
-  const target = file !== root && (await isFile(file)) ? file : path.join(root, 'index.html');
-  const response = await net.fetch(pathToFileURL(target).toString());
-  if (!target.endsWith('.html')) {
-    return response;
-  }
-  const headers = new Headers(response.headers);
-  headers.set('Content-Security-Policy', contentSecurityPolicy(null));
-  return new Response(response.body, { status: response.status, headers });
-}
-
-const CACHE_HEADERS = { 'Cache-Control': 'private, max-age=31536000, immutable' };
 const NOT_FOUND = (): Response => new Response(null, { status: 404 });
+const ABORTED = (): Response => new Response(null, { status: 499 });
+const isAborted = (signal: AbortSignal): boolean => signal.aborted;
 
 /** OS thumbnailers are heavy; a few at a time is plenty. */
 const systemThumbnails = createLimiter(4);
@@ -110,6 +57,9 @@ export function fileId(url: string): number | null {
 
 /** `thumb://file/<id>?v=<mtime>`: the version only busts the renderer's image cache. */
 async function serveThumbnail(request: Request, worker: WorkerHost): Promise<Response> {
+  if (isAborted(request.signal)) {
+    return ABORTED();
+  }
   const id = fileId(request.url);
   if (id === null) {
     return NOT_FOUND();
@@ -118,16 +68,29 @@ async function serveThumbnail(request: Request, worker: WorkerHost): Promise<Res
     log.warn(`Thumbnail ${id} unavailable: ${errorMessage(error)}`);
     return { kind: 'none' };
   });
+  if (isAborted(request.signal)) {
+    return ABORTED();
+  }
   switch (source.kind) {
     case 'file': {
-      const response = await net.fetch(pathToFileURL(source.path).toString());
-      return new Response(response.body, {
-        status: response.status,
-        headers: { 'Content-Type': 'image/webp', ...CACHE_HEADERS },
-      });
+      try {
+        const response = await net.fetch(pathToFileURL(source.path).toString(), {
+          signal: request.signal,
+        });
+        return new Response(response.body, {
+          status: response.status,
+          headers: { 'Content-Type': 'image/webp', ...IMMUTABLE_CACHE_HEADERS },
+        });
+      } catch (error) {
+        if (isAborted(request.signal)) {
+          return ABORTED();
+        }
+        log.warn(`Thumbnail ${id} file unreadable: ${errorMessage(error)}`);
+        return NOT_FOUND();
+      }
     }
     case 'system':
-      return renderWithSystem(worker, id, source.sourcePath);
+      return renderWithSystem(worker, id, source.sourcePath, request.signal);
     case 'none':
       return NOT_FOUND();
   }
@@ -144,13 +107,22 @@ const VIDEO_TYPES: Readonly<Record<string, string>> = {
 
 /** `media://file/<id>?v=<mtime>`: an indexed video, never any other file. */
 async function serveVideo(request: Request, worker: WorkerHost): Promise<Response> {
+  if (isAborted(request.signal)) {
+    return ABORTED();
+  }
   const id = fileId(request.url);
   const file = id === null ? null : await worker.call('videoPath', id).catch(() => null);
+  if (isAborted(request.signal)) {
+    return ABORTED();
+  }
   if (file === null) {
     return NOT_FOUND();
   }
   const type = VIDEO_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
-  return fileResponse(file, request.headers.get('Range'), type);
+  return fileResponse(file, request.headers.get('Range'), type, {
+    method: request.method,
+    signal: request.signal,
+  });
 }
 
 /** QuickLook (macOS) / Shell thumbnails (Windows): HEIC, camera RAW, codecs ffmpeg lacks… */
@@ -158,8 +130,15 @@ async function renderWithSystem(
   worker: WorkerHost,
   id: number,
   sourcePath: string,
+  signal: AbortSignal,
 ): Promise<Response> {
+  if (isAborted(signal)) {
+    return ABORTED();
+  }
   const png = await systemThumbnails(async () => {
+    if (isAborted(signal)) {
+      return null;
+    }
     try {
       const image = await nativeImage.createThumbnailFromPath(sourcePath, {
         width: THUMBNAIL_EDGE,
@@ -170,16 +149,11 @@ async function renderWithSystem(
       return null;
     }
   });
+  if (isAborted(signal) && png === null) {
+    return ABORTED();
+  }
   await worker.call('storeThumbnail', id, png).catch(() => null);
   return png
-    ? new Response(png, { headers: { 'Content-Type': 'image/png', ...CACHE_HEADERS } })
+    ? new Response(png, { headers: { 'Content-Type': 'image/png', ...IMMUTABLE_CACHE_HEADERS } })
     : NOT_FOUND();
-}
-
-async function isFile(file: string): Promise<boolean> {
-  try {
-    return (await stat(file)).isFile();
-  } catch {
-    return false;
-  }
 }

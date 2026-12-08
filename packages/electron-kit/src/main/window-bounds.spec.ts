@@ -109,7 +109,7 @@ describe('readWindowState and writeWindowStateSync', () => {
   });
 
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
 
   it('round-trips valid window state and creates missing parent folders', () => {
@@ -149,7 +149,7 @@ describe('trackWindowState', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
 
   function fakeWindow(bounds: Rectangle) {

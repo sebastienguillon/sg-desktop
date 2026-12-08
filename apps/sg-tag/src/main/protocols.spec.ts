@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { appFile, contentSecurityPolicy, fileId, handleProtocols } from './protocols';
+import { contentSecurityPolicy, fileId, handleProtocols, registerSchemes } from './protocols';
 import type { WorkerHost } from './worker-host';
 
 type ProtocolHandler = (request: Request) => Promise<Response>;
@@ -32,30 +32,28 @@ vi.mock('electron', () => ({
   protocol: electron.protocol,
 }));
 
-describe('appFile', () => {
-  const root = path.resolve('/app/dist/renderer/browser');
-
-  it('maps app URLs to the files of the bundle', () => {
-    expect(appFile('app://bundle/main-ABC.js', root)).toBe(path.join(root, 'main-ABC.js'));
-    expect(appFile('app://bundle/media/Inter%20Variable.woff2', root)).toBe(
-      path.join(root, 'media', 'Inter Variable.woff2'),
+describe('contentSecurityPolicy and registerSchemes', () => {
+  it('allows thumb images and media videos, plus dev WebSocket in development', () => {
+    const prod = contentSecurityPolicy(null).split('; ');
+    expect(prod).toContain("img-src 'self' data: thumb:");
+    expect(prod).toContain('media-src media:');
+    expect(prod).toContain("connect-src 'self'");
+    expect(contentSecurityPolicy('http://localhost:4317').split('; ')).toContain(
+      "connect-src 'self' ws://localhost:4317",
     );
-    expect(appFile('app://bundle/', root)).toBe(root);
   });
 
-  it('never leaves the bundle', () => {
-    for (const url of [
-      'app://bundle/../../secret.txt',
-      'app://bundle/%2e%2e/%2e%2e/secret.txt',
-      'app://bundle/..%2F..%2Fsecret.txt',
-      'app://bundle/..%5C..%5Csecret.txt',
-      'app://bundle/C:/Windows/win.ini',
-    ]) {
-      const file = appFile(url, root);
-      expect(file === root || file?.startsWith(root + path.sep), url).toBe(true);
-    }
-    expect(appFile('app://other/main.js', root)).toBeNull();
-    expect(appFile('app://bundle/%E0%A4%A', root)).toBeNull();
+  it('registers app, thumb and streaming media schemes', () => {
+    electron.protocol.registerSchemesAsPrivileged.mockClear();
+    registerSchemes();
+    expect(electron.protocol.registerSchemesAsPrivileged).toHaveBeenCalledWith([
+      {
+        scheme: 'app',
+        privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true },
+      },
+      { scheme: 'thumb', privileges: { standard: true, secure: true } },
+      { scheme: 'media', privileges: { standard: true, secure: true, stream: true } },
+    ]);
   });
 });
 
@@ -91,7 +89,8 @@ describe('handleProtocols', () => {
   });
 
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    vi.restoreAllMocks();
   });
 
   it('serves bundle files with CSP on HTML and rejects other hosts on app://', async () => {
@@ -115,7 +114,8 @@ describe('handleProtocols', () => {
     expect(asset.headers.get('Content-Security-Policy')).toBeNull();
   });
 
-  it('serves thumbnails by id and returns 404 for unknown or invalid requests', async () => {
+  it('serves thumbnails by id with immutable caching, handles fetch errors and honors abort', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const serveThumb = electron.handlers.get('thumb')!;
 
     expect((await serveThumb(new Request('thumb://other/1'))).status).toBe(404);
@@ -128,10 +128,24 @@ describe('handleProtocols', () => {
     const ok = await serveThumb(new Request('thumb://file/5?v=1'));
     expect(ok.status).toBe(200);
     expect(ok.headers.get('Content-Type')).toBe('image/webp');
-    expect(ok.headers.get('Cache-Control')).toContain('immutable');
+    expect(ok.headers.get('Cache-Control')).toBe('private, max-age=31536000, immutable');
+
+    // A missing cache file returns 404 instead of throwing.
+    worker.call.mockResolvedValueOnce({ kind: 'file', path: path.join(dir, 'gone.webp') });
+    electron.net.fetch.mockRejectedValueOnce(new Error('ENOENT'));
+    expect((await serveThumb(new Request('thumb://file/6?v=1'))).status).toBe(404);
+
+    // Pre-aborted requests skip the worker entirely.
+    worker.call.mockClear();
+    const aborted = new AbortController();
+    aborted.abort();
+    expect(
+      (await serveThumb(new Request('thumb://file/7?v=1', { signal: aborted.signal }))).status,
+    ).toBe(499);
+    expect(worker.call).not.toHaveBeenCalled();
   });
 
-  it('serves indexed video byte ranges on media:// and 404 when absent', async () => {
+  it('serves indexed video byte ranges and HEAD requests on media:// and honors abort', async () => {
     const serveMedia = electron.handlers.get('media')!;
     const clip = path.join(dir, 'clip.mp4');
     writeFileSync(clip, '0123456789');
@@ -146,5 +160,19 @@ describe('handleProtocols', () => {
     expect(partial.status).toBe(206);
     expect(partial.headers.get('Content-Type')).toBe('video/mp4');
     expect(await partial.text()).toBe('2345');
+
+    worker.call.mockResolvedValueOnce(clip);
+    const head = await serveMedia(new Request('media://file/9', { method: 'HEAD' }));
+    expect(head.status).toBe(200);
+    expect(head.headers.get('Content-Length')).toBe('10');
+    expect(head.body).toBeNull();
+
+    worker.call.mockClear();
+    const aborted = new AbortController();
+    aborted.abort();
+    expect(
+      (await serveMedia(new Request('media://file/9', { signal: aborted.signal }))).status,
+    ).toBe(499);
+    expect(worker.call).not.toHaveBeenCalled();
   });
 });

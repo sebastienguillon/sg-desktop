@@ -120,8 +120,10 @@ the gallery's `pnpm test`).
 ## Electron
 
 - `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`. The renderer is served from
-  `app://bundle/`, never `file://`, with the CSP set by the protocol handler. Navigation away from
-  the app's own origin is blocked.
+  `app://bundle/` through `@sg/electron-kit/main` (`registerSchemes`, `handleAppProtocol`,
+  `serveApp`, `contentSecurityPolicy`), never `file://`, with the CSP set by the protocol handler
+  and `request.signal` cancellation propagated. Navigation away from the app's own origin is
+  blocked.
 - One typed bridge interface in `src/shared/desktop-api.ts`, exposed as one global (named in
   `src/shared/product.ts`), which the renderer injects as `DESKTOP`, made with the kit's
   `createDesktopToken`; the kit's `ipcErrorMessage` drops the channel name Electron puts before its

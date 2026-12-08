@@ -1,5 +1,15 @@
 export { fileResponse, parseRange } from './file-response';
-export type { ByteRange } from './file-response';
+export type { ByteRange, FileResponseOptions } from './file-response';
+export {
+  APP_ORIGIN,
+  appFile,
+  contentSecurityPolicy,
+  handleAppProtocol,
+  IMMUTABLE_CACHE_HEADERS,
+  registerSchemes,
+  serveApp,
+} from './protocols';
+export type { ContentSecurityPolicyOptions, ExtraScheme } from './protocols';
 export {
   assertTrustedSender,
   hardenSession,

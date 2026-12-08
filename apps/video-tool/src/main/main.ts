@@ -1,6 +1,14 @@
-import { IpcChannel } from '@shared/desktop-api';
+import {
+  guardSessionEnd,
+  hardenSession,
+  installProcessGuards,
+  trustedOriginOf,
+  WINDOW_STATE_FILE,
+} from '@sg/electron-kit/main';
 import { createLogger } from '@sg/electron-kit/shared';
-import { app, BrowserWindow, dialog, session } from 'electron';
+import { IpcChannel } from '@shared/desktop-api';
+import { COPYRIGHT, ENV, PRODUCT_NAME } from '@shared/product';
+import { app, BrowserWindow, dialog } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -26,17 +34,17 @@ import { Queue } from './queue';
 import { SettingsStore } from './settings-store';
 import { launchPaths, pathKey } from './video-files';
 import type { Work } from './window';
-import { createMainWindow, guardSessionEnd, originOf, stopQuestion } from './window';
+import { createMainWindow, stopQuestion } from './window';
 import { steppedZoomLevel } from './zoom';
 
 const log = createLogger('main');
 
 /** Set by `pnpm dev`: load the renderer from the Angular dev server instead of the bundle. */
-const devServer = nonEmpty(process.env['VIDEO_TOOL_DEV_SERVER_URL']);
+const devServer = nonEmpty(process.env[ENV.devServerUrl]);
 const rendererUrl = devServer ?? `${APP_ORIGIN}/`;
 
-/** Separate profile (settings, audio list), e.g. for development or tests. */
-const userDataOverride = nonEmpty(process.env['VIDEO_TOOL_USER_DATA']);
+/** Separate profile (settings, audio list, window state), e.g. for development or tests. */
+const userDataOverride = nonEmpty(process.env[ENV.userData]);
 if (userDataOverride !== null) {
   app.setPath('userData', path.resolve(userDataOverride));
 }
@@ -53,6 +61,7 @@ const launchFiles = launchPaths(process.argv.slice(1), process.cwd()).filter(
   (file) => pathKey(file) !== pathKey(app.getAppPath()),
 );
 
+installProcessGuards();
 registerSchemes();
 
 /** Files to open, gathered until the video list exists; `openFiles` then adds them at once. */
@@ -90,12 +99,12 @@ async function main(): Promise<void> {
 
   // App menu › About Video Tool. The version is shown once, not as "version (build)".
   app.setAboutPanelOptions({
-    applicationName: 'Video Tool',
+    applicationName: PRODUCT_NAME,
     applicationVersion: app.getVersion(),
     version: '',
-    copyright: 'Copyright © 2026 Sébastien Guillon',
+    copyright: COPYRIGHT,
   });
-  setAppMenu();
+  setAppMenu({ dev: !app.isPackaged || devServer !== null });
 
   const dataDir = app.getPath('userData');
   // yt-dlp runs in a folder of its own: never wherever the app was started from, whose
@@ -149,10 +158,7 @@ async function main(): Promise<void> {
   });
   void library.refresh();
 
-  const trustedOrigin = originOf(rendererUrl);
-  if (trustedOrigin === null) {
-    throw new Error(`Not a URL: ${rendererUrl}`);
-  }
+  const trustedOrigin = trustedOriginOf(rendererUrl);
   handleProtocols({
     rendererRoot: path.join(app.getAppPath(), 'dist', 'renderer', 'browser'),
     queue,
@@ -174,7 +180,10 @@ async function main(): Promise<void> {
     dataDir,
     openedFiles: openings,
   });
-  hardenSession();
+  hardenSession({
+    devCsp:
+      devServer === null ? null : { url: devServer, policy: contentSecurityPolicy(devServer) },
+  });
 
   // A window opens on the treatments when files were opened that no window has shown yet
   // (`openedFiles`): those of this launch, those macOS handed over while it started, and those
@@ -251,6 +260,7 @@ async function main(): Promise<void> {
     const opened = createMainWindow({
       url: rendererUrl,
       preload: path.join(import.meta.dirname, 'preload.cjs'),
+      stateFile: path.join(dataDir, WINDOW_STATE_FILE),
     });
     // The zoom the window was left at, as it opens, within the limits; a reload keeps its zoom.
     opened.webContents.once('did-finish-load', () => {
@@ -363,25 +373,4 @@ function filesOf(additionalData: unknown): string[] {
 
 function nonEmpty(value: string | undefined): string | null {
   return value === undefined || value === '' ? null : value;
-}
-
-function hardenSession(): void {
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-    callback(false);
-  });
-  session.defaultSession.setPermissionCheckHandler(() => false);
-  if (devServer !== null) {
-    // In production the `app:` protocol handler sets the CSP; here the dev server's responses need it.
-    session.defaultSession.webRequest.onHeadersReceived(
-      { urls: [`${devServer}/*`] },
-      (details, callback) => {
-        callback({
-          responseHeaders: {
-            ...details.responseHeaders,
-            'Content-Security-Policy': [contentSecurityPolicy(devServer)],
-          },
-        });
-      },
-    );
-  }
 }

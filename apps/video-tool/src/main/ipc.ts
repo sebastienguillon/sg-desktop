@@ -1,3 +1,4 @@
+import { assertTrustedSender, isTrustedSender } from '@sg/electron-kit/main';
 import type { ClearScope, DesktopBridge, ItemFile, SettingsPatch } from '@shared/desktop-api';
 import { IpcChannel } from '@shared/desktop-api';
 import { downloadOptionsIssue, normalizeUrl } from '@shared/download';
@@ -48,7 +49,6 @@ import {
   isVideoContainer,
 } from './settings-store';
 import { expandPaths, extensionOf } from './video-files';
-import { originOf } from './window';
 
 /** Bridge methods the main process answers: all but `platform`, `pathForFile` and subscriptions. */
 type InvokeMethod = keyof DesktopBridge & keyof typeof IpcChannel;
@@ -120,10 +120,7 @@ export function registerIpc({
     handler: (event: IpcMainInvokeEvent, ...args: unknown[]) => Result<K> | Promise<Result<K>>,
   ): void => {
     ipcMain.handle(IpcChannel[method], (event, ...args: unknown[]) => {
-      const url = event.senderFrame?.url;
-      if (url === undefined || originOf(url) !== trustedOrigin) {
-        throw new Error(`Refused ${method} from ${url ?? 'a closed frame'}.`);
-      }
+      assertTrustedSender(event, trustedOrigin, method);
       return handler(event, ...args);
     });
   };
@@ -137,8 +134,7 @@ export function registerIpc({
   const fetch: Fetch = (url, init) => net.fetch(url, init);
 
   ipcMain.on(IpcChannel.filesOpenedSeen, (event, count: unknown) => {
-    const url = event.senderFrame?.url;
-    if (url !== undefined && originOf(url) === trustedOrigin && Number.isSafeInteger(count)) {
+    if (isTrustedSender(event, trustedOrigin) && Number.isSafeInteger(count)) {
       openedFiles.seen(count as number);
     }
   });

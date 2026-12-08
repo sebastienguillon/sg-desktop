@@ -3,12 +3,21 @@ import { Menu, webContents } from 'electron';
 import type { ZoomCommand } from './zoom';
 import { zoom } from './zoom';
 
+export interface AppMenuOptions {
+  /** Include reload and developer tools items; omitted in packaged production builds. */
+  readonly dev?: boolean;
+}
+
 /**
  * Electron's default menu, except for View › Actual Size, Zoom In and Zoom Out, which zoom as the
  * keys and the wheel do (see `handleZoom`): by the same steps, within the same limits. Electron's
- * own zoom items have no limits.
+ * own zoom items have no limits. Development items (reload, force reload, DevTools) are included
+ * only when `dev` is true.
  */
-export function appMenuTemplate(platform: NodeJS.Platform): MenuItemConstructorOptions[] {
+export function appMenuTemplate(
+  platform: NodeJS.Platform,
+  { dev = false }: AppMenuOptions = {},
+): MenuItemConstructorOptions[] {
   const zoomItem = (
     label: string,
     accelerator: string,
@@ -31,10 +40,14 @@ export function appMenuTemplate(platform: NodeJS.Platform): MenuItemConstructorO
     {
       label: 'View',
       submenu: [
-        { role: 'reload' },
-        { role: 'forceReload' },
-        { role: 'toggleDevTools' },
-        { type: 'separator' },
+        ...(dev
+          ? [
+              { role: 'reload' } as const,
+              { role: 'forceReload' } as const,
+              { role: 'toggleDevTools' } as const,
+              { type: 'separator' } as const,
+            ]
+          : []),
         zoomItem('Actual Size', 'CommandOrControl+0', 'reset'),
         zoomItem('Zoom In', 'CommandOrControl+Plus', 'in'),
         zoomItem('Zoom Out', 'CommandOrControl+-', 'out'),
@@ -47,6 +60,6 @@ export function appMenuTemplate(platform: NodeJS.Platform): MenuItemConstructorO
 }
 
 /** Must run once the app is ready, before the window opens. */
-export function setAppMenu(): void {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate(process.platform)));
+export function setAppMenu(options: AppMenuOptions = {}): void {
+  Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate(process.platform, options)));
 }

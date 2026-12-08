@@ -1,4 +1,5 @@
 import { createLogger } from '@sg/electron-kit/shared';
+import { ENV } from '@shared/product';
 import { accessSync, constants, statSync } from 'node:fs';
 import path from 'node:path';
 import { errorMessage, execTool } from './exec';
@@ -187,7 +188,7 @@ function bundledDir(resourcesDir: string): string {
 
 function searchDirs(resourcesDir: string | null): string[] {
   return [
-    process.env['VIDEO_TOOL_FFMPEG_DIR'],
+    process.env[ENV.ffmpegDir],
     resourcesDir === null ? undefined : bundledDir(resourcesDir),
     ...pathDirs(process.env['PATH']),
     ...WELL_KNOWN_DIRS,

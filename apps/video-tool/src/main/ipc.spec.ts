@@ -1,9 +1,12 @@
+import { IpcChannel } from '@shared/desktop-api';
 import type { DownloadOptions, Recipe } from '@shared/model';
 import { DEFAULT_DOWNLOAD_OPTIONS } from '@shared/model';
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import type { IpcServices } from './ipc';
 import {
   addVideos,
   downloadFilePath,
@@ -25,6 +28,7 @@ import {
   parseSuffix,
   parseText,
   parseTool,
+  registerIpc,
   releaseOf,
   toolsIssue,
   YtDlpInstalls,
@@ -38,15 +42,45 @@ vi.mock('./video-files', async (importOriginal) => {
   return { ...actual, expandPaths: vi.fn(actual.expandPaths) };
 });
 
+type HandleFn = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
+type OnFn = (event: IpcMainEvent, ...args: unknown[]) => void;
+
+const electron = vi.hoisted(() => {
+  const handles = new Map<string, HandleFn>();
+  const listeners = new Map<string, OnFn>();
+  return {
+    handles,
+    listeners,
+    app: {
+      getVersion: vi.fn(() => '2026.11.0'),
+      getPath: vi.fn(() => '/home/alex/Videos'),
+    },
+    BrowserWindow: { fromWebContents: vi.fn(() => null) },
+    clipboard: { writeText: vi.fn() },
+    dialog: { showOpenDialog: vi.fn() },
+    ipcMain: {
+      handle: vi.fn((channel: string, handler: HandleFn) => {
+        handles.set(channel, handler);
+      }),
+      on: vi.fn((channel: string, listener: OnFn) => {
+        listeners.set(channel, listener);
+      }),
+    },
+    nativeTheme: {},
+    net: { fetch: vi.fn() },
+    shell: { openPath: vi.fn(() => Promise.resolve('')), showItemInFolder: vi.fn() },
+  };
+});
+
 vi.mock('electron', () => ({
-  app: {},
-  BrowserWindow: {},
-  clipboard: {},
-  dialog: {},
-  ipcMain: {},
-  nativeTheme: {},
-  net: {},
-  shell: {},
+  app: electron.app,
+  BrowserWindow: electron.BrowserWindow,
+  clipboard: electron.clipboard,
+  dialog: electron.dialog,
+  ipcMain: electron.ipcMain,
+  nativeTheme: electron.nativeTheme,
+  net: electron.net,
+  shell: electron.shell,
 }));
 
 const RECIPE: Recipe = {
@@ -633,5 +667,82 @@ describe('parseLayout', () => {
     const layout = { treatmentsPanelWidth: 300, downloadOptionsOpen: true };
     expect(parseSettingsPatch({ layout })).toEqual({ layout });
     expect(() => parseSettingsPatch({ zoomLevel: 2 })).toThrow('Invalid settings.');
+  });
+});
+
+describe('registerIpc', () => {
+  const origin = 'app://bundle';
+
+  const eventFrom = (url: string | null): IpcMainInvokeEvent =>
+    ({ sender: {}, senderFrame: url === null ? null : { url } }) as unknown as IpcMainInvokeEvent;
+
+  it('rejects untrusted senders on invoke channels and ignores them on filesOpenedSeen', async () => {
+    electron.handles.clear();
+    electron.listeners.clear();
+    electron.clipboard.writeText.mockClear();
+
+    const openings = new FileOpenings(true);
+    const listItems = vi.fn(() => []);
+    const services = {
+      queue: { list: listItems },
+      downloads: { list: () => [], busy: () => false },
+      library: { list: () => [], refresh: () => Promise.resolve() },
+      store: {
+        settings: () => ({
+          output: { location: 'beside', folder: null },
+          download: { folder: null },
+        }),
+      },
+      tools: null,
+      ytDlp: {
+        status: () => Promise.resolve({ found: null }),
+        refresh: () => Promise.resolve({ found: null }),
+      },
+      workspace: { cwd: '/tmp', env: {} },
+      installs: new YtDlpInstalls(),
+      trustedOrigin: origin,
+      dataDir: '/home/alex/data',
+      openedFiles: openings,
+    } as unknown as IpcServices;
+
+    registerIpc(services);
+
+    for (const channel of [
+      IpcChannel.getEnvironment,
+      IpcChannel.listItems,
+      IpcChannel.copyText,
+      IpcChannel.addVideos,
+      IpcChannel.openItem,
+      IpcChannel.updateSettings,
+    ]) {
+      const handler = electron.handles.get(channel)!;
+      await expect(
+        Promise.resolve().then(() => handler(eventFrom('https://evil.example/'))),
+        channel,
+      ).rejects.toThrow(/Refused .+ from https:\/\/evil\.example\/\./);
+      await expect(
+        Promise.resolve().then(() => handler(eventFrom(null))),
+        channel,
+      ).rejects.toThrow(/Refused .+ from a closed frame\./);
+    }
+    expect(listItems).not.toHaveBeenCalled();
+
+    // Trusted calls succeed and validate arguments.
+    const listHandler = electron.handles.get(IpcChannel.listItems)!;
+    expect(await listHandler(eventFrom(`${origin}/`))).toEqual([]);
+    expect(listItems).toHaveBeenCalledOnce();
+
+    const copyHandler = electron.handles.get(IpcChannel.copyText)!;
+    await copyHandler(eventFrom(`${origin}/`), 'ffmpeg -version');
+    expect(electron.clipboard.writeText).toHaveBeenCalledExactlyOnceWith('ffmpeg -version');
+    expect(() => copyHandler(eventFrom(`${origin}/`), 123)).toThrow('Invalid text.');
+
+    // filesOpenedSeen ignores untrusted senders and accepts trusted integer counts.
+    const seen = electron.listeners.get(IpcChannel.filesOpenedSeen)!;
+    seen(eventFrom('https://evil.example/') as unknown as IpcMainEvent, 1);
+    expect(openings.take()).toBe(true);
+    const second = openings.open();
+    seen(eventFrom(`${origin}/`) as unknown as IpcMainEvent, second);
+    expect(openings.take()).toBe(false);
   });
 });

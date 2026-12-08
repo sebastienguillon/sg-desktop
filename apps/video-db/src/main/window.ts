@@ -1,5 +1,6 @@
+import { createMainWindow as openHardenedWindow } from '@sg/electron-kit/main';
 import { PRODUCT_NAME } from '@shared/product';
-import { BrowserWindow, nativeTheme, shell } from 'electron';
+import type { BrowserWindow } from 'electron';
 import path from 'node:path';
 import windowsIcon from '../../build/icon.ico';
 import linuxIcon from '../../build/icons/256x256.png';
@@ -8,6 +9,7 @@ import { handleZoom, trafficLightPosition } from './zoom';
 export interface MainWindowOptions {
   readonly url: string;
   readonly preload: string;
+  readonly stateFile?: string;
 }
 
 /**
@@ -39,58 +41,19 @@ const BACKGROUND = { light: '#f6f6f7', dark: '#141518' } as const;
 const windowIcon = (): string =>
   path.join(import.meta.dirname, process.platform === 'win32' ? windowsIcon : linuxIcon);
 
-/**
- * `scheme://host[:port]` of `url`; `null` when it is not a URL. Node's `URL.origin` is `"null"` for
- * schemes it does not know, `app:` included: comparing those would let `file:` or `data:` pages
- * pass for the app.
- */
-export function originOf(url: string): string | null {
-  const parsed = URL.parse(url);
-  return parsed === null ? null : `${parsed.protocol}//${parsed.host.toLowerCase()}`;
-}
-
-export function createMainWindow({ url, preload }: MainWindowOptions): BrowserWindow {
-  const window = new BrowserWindow({
-    width: 1280,
-    height: 820,
-    minWidth: 720,
-    minHeight: 480,
-    show: false,
+export function createMainWindow({ url, preload, stateFile }: MainWindowOptions): BrowserWindow {
+  return openHardenedWindow({
+    url,
+    preload,
     title: PRODUCT_NAME,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? BACKGROUND.dark : BACKGROUND.light,
-    // On macOS the toolbar doubles as the title bar.
-    ...(process.platform === 'darwin'
-      ? { titleBarStyle: 'hiddenInset', trafficLightPosition: trafficLightPosition(1) }
-      : { autoHideMenuBar: true, icon: windowIcon() }),
-    webPreferences: {
-      preload,
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-      spellcheck: false,
+    size: { width: 1280, height: 820, minWidth: 720, minHeight: 480 },
+    background: BACKGROUND,
+    isExternalPage,
+    trafficLightPosition: trafficLightPosition(1),
+    icon: windowIcon(),
+    ...(stateFile === undefined ? {} : { stateFile }),
+    onZoom: (window) => {
+      handleZoom(window);
     },
   });
-
-  window.once('ready-to-show', () => {
-    window.show();
-  });
-
-  handleZoom(window);
-
-  // The app never leaves its own pages. The web pages it links to open in the default browser.
-  const origin = originOf(url);
-  window.webContents.setWindowOpenHandler(({ url: target }) => {
-    if (isExternalPage(target)) {
-      void shell.openExternal(target);
-    }
-    return { action: 'deny' };
-  });
-  window.webContents.on('will-navigate', (event, target) => {
-    if (originOf(target) !== origin) {
-      event.preventDefault();
-    }
-  });
-
-  void window.loadURL(url);
-  return window;
 }

@@ -1,52 +1,91 @@
+import type { BrowserWindowConstructorOptions } from 'electron';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { createMainWindow, isExternalPage, originOf } from './window';
+import { createMainWindow, isExternalPage } from './window';
 
 type OpenHandler = (details: { readonly url: string }) => { readonly action: 'allow' | 'deny' };
-type NavigateListener = (event: { readonly preventDefault: () => void }, target: string) => void;
 
 /** Just what `createMainWindow` uses of a window; the last one made is kept. */
-const electron = vi.hoisted(() => {
-  class FakeWindow {
+const electron = await vi.hoisted(async () => {
+  const { EventEmitter } = await import('node:events');
+
+  class FakeWindow extends EventEmitter {
     static last: FakeWindow | null = null;
-    readonly options: { readonly backgroundColor?: string };
+    readonly options: BrowserWindowConstructorOptions;
     openHandler: OpenHandler | null = null;
-    willNavigate: NavigateListener | null = null;
-    readonly webContents = {
+    readonly webContents = Object.assign(new EventEmitter(), {
       setWindowOpenHandler: (handler: OpenHandler): void => {
         this.openHandler = handler;
       },
-      // Zooming listens here too (see zoom.ts).
-      on: (name: string, listener: NavigateListener): void => {
-        if (name === 'will-navigate') {
-          this.willNavigate = listener;
-        }
-      },
-    };
+    });
 
-    constructor(options: { readonly backgroundColor?: string }) {
+    constructor(options: BrowserWindowConstructorOptions) {
+      super();
       this.options = options;
       FakeWindow.last = this;
     }
 
-    once(): void {
+    isVisible(): boolean {
+      return false;
+    }
+
+    isMaximized(): boolean {
+      return false;
+    }
+
+    isMinimized(): boolean {
+      return false;
+    }
+
+    isFullScreen(): boolean {
+      return false;
+    }
+
+    isDestroyed(): boolean {
+      return false;
+    }
+
+    getBounds(): { x: number; y: number; width: number; height: number } {
+      return { x: 0, y: 0, width: 1280, height: 820 };
+    }
+
+    getNormalBounds(): { x: number; y: number; width: number; height: number } {
+      return { x: 0, y: 0, width: 1280, height: 820 };
+    }
+
+    show(): void {
       // Never shown.
+    }
+
+    maximize(): void {
+      // Never maximized.
     }
 
     loadURL(): Promise<void> {
       return Promise.resolve();
     }
   }
+
+  const workArea = { x: 0, y: 0, width: 1920, height: 1080 };
   return {
     FakeWindow,
+    app: { quit: vi.fn() },
+    dialog: { showMessageBox: vi.fn(() => Promise.resolve({ response: 0 })) },
     nativeTheme: { shouldUseDarkColors: false },
+    screen: {
+      getAllDisplays: () => [{ workArea }],
+      getPrimaryDisplay: () => ({ workArea }),
+    },
     openExternal: vi.fn(() => Promise.resolve()),
   };
 });
 
 vi.mock('electron', () => ({
+  app: electron.app,
   BrowserWindow: electron.FakeWindow,
+  dialog: electron.dialog,
   nativeTheme: electron.nativeTheme,
+  screen: electron.screen,
   shell: { openExternal: electron.openExternal },
 }));
 
@@ -62,25 +101,6 @@ function tokenBackground(): {
   const [, light, dark] = /--bg:\s*light-dark\(\s*([^,\s]+)\s*,\s*([^)\s]+)\s*\)/.exec(sheet) ?? [];
   return { light: light?.toLowerCase(), dark: dark?.toLowerCase() };
 }
-
-describe('originOf', () => {
-  it('is the scheme and host of a URL, the port included', () => {
-    expect(originOf('app://bundle/folders')).toBe('app://bundle');
-    expect(originOf('http://localhost:4320/index.html?x=1#y')).toBe('http://localhost:4320');
-    expect(originOf('APP://Bundle/')).toBe('app://bundle');
-  });
-
-  it('tells apart pages whose origin Node calls "null"', () => {
-    expect(originOf('app://bundle/')).not.toBe(originOf('file:///C:/evil.html'));
-    expect(originOf('app://bundle/')).not.toBe(originOf('data:text/html,<p>hi</p>'));
-    expect(originOf('app://bundle/')).not.toBe(originOf('app://other/'));
-  });
-
-  it('is null for what is not a URL', () => {
-    expect(originOf('not a url')).toBeNull();
-    expect(originOf('')).toBeNull();
-  });
-});
 
 describe('isExternalPage', () => {
   it('lets the browser open the TMDb and IMDb pages that the interface links to', () => {
@@ -157,7 +177,7 @@ describe('createMainWindow', () => {
     const window = open();
     const navigate = (target: string): boolean => {
       const preventDefault = vi.fn();
-      window.willNavigate?.({ preventDefault }, target);
+      window.webContents.emit('will-navigate', { preventDefault }, target);
       return preventDefault.mock.calls.length === 0;
     };
     expect(navigate('app://bundle/index.html')).toBe(true);
@@ -177,6 +197,15 @@ describe('createMainWindow', () => {
       expect(open().options.backgroundColor?.toLowerCase()).toBe(sheet.dark);
     } finally {
       electron.nativeTheme.shouldUseDarkColors = false;
+    }
+  });
+
+  it('sets a window icon on Windows and Linux', () => {
+    const window = open();
+    if (process.platform === 'darwin') {
+      expect(window.options.icon).toBeUndefined();
+    } else {
+      expect(typeof window.options.icon).toBe('string');
     }
   });
 });

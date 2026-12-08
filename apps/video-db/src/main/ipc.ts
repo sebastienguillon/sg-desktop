@@ -1,56 +1,60 @@
+import { assertTrustedSender, isTrustedSender } from '@sg/electron-kit/main';
+import type { DesktopBridge } from '@shared/desktop-api';
 import { IpcChannel } from '@shared/desktop-api';
-import type { LookupKeyStatus } from '@shared/model';
 import { PRODUCT_NAME } from '@shared/product';
-import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
+import type { IpcMainInvokeEvent } from 'electron';
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
-import type { LookupKeyStore } from './lookup-key';
 import { exportCatalog } from './catalog-export';
-import { originOf } from './window';
+import type { LookupKeyStore } from './lookup-key';
 import type { WorkerHost } from './worker-host';
+
+/** Bridge methods the main process answers via `ipcMain.handle`. */
+type InvokeMethod = Exclude<keyof DesktopBridge & keyof typeof IpcChannel, 'requestWorkerPort'>;
+type Result<K extends InvokeMethod> = Awaited<ReturnType<DesktopBridge[K]>>;
 
 /** A key for TMDb is a few dozen characters, a read access token a few hundred. */
 const MAX_KEY_LENGTH = 1_000;
 
+/** Positive safe integer file id from SQLite; throws for anything else. */
+export function parseFileId(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
+    throw new Error('Invalid id.');
+  }
+  return value;
+}
+
 /**
  * Main-process services for the renderer: folder picker, open and reveal files, catalog export,
- * worker port, the key for TMDb. `trustedOrigin` is the origin of the renderer, as `originOf` gives
- * it: no other page may call the main process. An export must stay out of `dataDir`, the worker's
- * data folder. The key goes from here to the worker, never back to a window.
+ * worker port, the key for TMDb. Every `handle` entry point rejects untrusted senders and
+ * validates its arguments at run time. An export must stay out of `dataDir`, the worker's data
+ * folder. The key goes from here to the worker, never back to a window.
  */
 export function registerIpc(
-  worker: WorkerHost,
+  worker: Pick<WorkerHost, 'call' | 'connect'>,
   trustedOrigin: string,
-  keys: LookupKeyStore,
+  keys: Pick<LookupKeyStore, 'status' | 'read' | 'write'>,
   dataDir: string,
 ): void {
-  const trusted = (event: IpcMainEvent | IpcMainInvokeEvent): boolean => {
-    const url = event.senderFrame?.url;
-    return url !== undefined && originOf(url) === trustedOrigin;
+  const handle = <K extends InvokeMethod>(
+    method: K,
+    handler: (event: IpcMainInvokeEvent, ...args: unknown[]) => Result<K> | Promise<Result<K>>,
+  ): void => {
+    ipcMain.handle(IpcChannel[method], (event, ...args: unknown[]) => {
+      assertTrustedSender(event, trustedOrigin, method);
+      return handler(event, ...args);
+    });
   };
 
   const ownerOf = (event: IpcMainInvokeEvent): BrowserWindow | null =>
     BrowserWindow.fromWebContents(event.sender);
 
-  const isFileId = (id: unknown): id is number =>
-    typeof id === 'number' && Number.isSafeInteger(id);
-
-  const resolvePath = async (event: IpcMainInvokeEvent, id: unknown): Promise<string | null> => {
-    if (!trusted(event) || !isFileId(id)) {
-      return null;
-    }
-    return worker.call('resolvePath', id);
-  };
-
   ipcMain.on(IpcChannel.requestWorkerPort, (event) => {
-    if (trusted(event)) {
+    if (isTrustedSender(event, trustedOrigin)) {
       worker.connect(event.sender);
     }
   });
 
-  ipcMain.handle(IpcChannel.pickFolder, async (event) => {
-    if (!trusted(event)) {
-      return null;
-    }
+  handle('pickFolder', async (event) => {
     const options: Electron.OpenDialogOptions = {
       title: 'Add a folder',
       buttonLabel: 'Add Folder',
@@ -63,8 +67,8 @@ export function registerIpc(
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
 
-  ipcMain.handle(IpcChannel.openFile, async (event, id: unknown) => {
-    const filePath = await resolvePath(event, id);
+  handle('openFile', async (_event, id) => {
+    const filePath = await worker.call('resolvePath', parseFileId(id));
     if (filePath !== null) {
       const error = await shell.openPath(filePath);
       if (error !== '') {
@@ -73,10 +77,7 @@ export function registerIpc(
     }
   });
 
-  ipcMain.handle(IpcChannel.exportCatalog, async (event) => {
-    if (!trusted(event)) {
-      return null;
-    }
+  handle('exportCatalog', async (event) => {
     const options: Electron.SaveDialogOptions = {
       title: 'Export the catalog',
       buttonLabel: 'Export',
@@ -92,32 +93,30 @@ export function registerIpc(
       : exportCatalog(worker, result.filePath, dataDir);
   });
 
-  ipcMain.handle(IpcChannel.lookupKeyStatus, (event): LookupKeyStatus => {
-    return trusted(event) ? keys.status : { kept: 'none' };
-  });
+  handle('lookupKeyStatus', () => keys.status);
 
-  ipcMain.handle(IpcChannel.setLookupKey, async (event, key: unknown): Promise<LookupKeyStatus> => {
-    if (!trusted(event)) {
-      throw new Error('Not allowed.');
+  handle('setLookupKey', async (_event, key) => {
+    if (key !== null && typeof key !== 'string') {
+      throw new Error('Invalid key.');
     }
-    const given = typeof key === 'string' ? key.trim() : '';
-    if (key !== null && (given === '' || given.length > MAX_KEY_LENGTH)) {
+    const given = key === null ? null : key.trim();
+    if (given !== null && (given === '' || given.length > MAX_KEY_LENGTH)) {
       throw new Error('This is not a key for TMDb.');
     }
-    if (key !== null) {
+    if (given !== null) {
       // The key is taken only once TMDb has taken it: a mistyped one is said so at once.
       const refused = await worker.call('checkLookupKey', given);
       if (refused !== null) {
         throw new Error(refused);
       }
     }
-    const status = keys.write(key === null ? null : given);
+    const status = keys.write(given);
     await worker.call('setLookupKey', keys.read());
     return status;
   });
 
-  ipcMain.handle(IpcChannel.revealFile, async (event, id: unknown) => {
-    const filePath = await resolvePath(event, id);
+  handle('revealFile', async (_event, id) => {
+    const filePath = await worker.call('resolvePath', parseFileId(id));
     if (filePath !== null) {
       shell.showItemInFolder(filePath);
     }

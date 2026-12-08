@@ -1,9 +1,10 @@
 import type { TagExportResult } from '@shared/model';
+import { PRODUCT_NAME } from '@shared/product';
 import path from 'node:path';
 import type { WorkerHost } from './worker-host';
 
 export const TAGS_EXPORT_FILTER: Electron.FileFilter = {
-  name: 'SG Tag tags export',
+  name: `${PRODUCT_NAME} tags export`,
   extensions: ['jsonl'],
 };
 
@@ -12,7 +13,7 @@ export function exportFileName(date: Date): string {
   const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((part) => String(part).padStart(2, '0'))
     .join('-');
-  return `SG Tag tags ${day}.jsonl`;
+  return `${PRODUCT_NAME} tags ${day}.jsonl`;
 }
 
 /**

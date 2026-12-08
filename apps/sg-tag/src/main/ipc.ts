@@ -1,36 +1,49 @@
+import { assertTrustedSender, isTrustedSender } from '@sg/electron-kit/main';
+import type { DesktopBridge } from '@shared/desktop-api';
 import { IpcChannel } from '@shared/desktop-api';
-import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
+import type { IpcMainInvokeEvent } from 'electron';
 import { app, BrowserWindow, dialog, ipcMain, net, shell } from 'electron';
 import path from 'node:path';
 import { latestFfmpegRelease } from './ffmpeg-release';
 import { exportFileName, exportTags, TAGS_EXPORT_FILTER } from './tag-transfer';
 import { trashFile } from './trash';
-import { originOf } from './window';
 import type { WorkerHost } from './worker-host';
+
+/** Bridge methods the main process answers via `ipcMain.handle`. */
+type InvokeMethod = Exclude<keyof DesktopBridge & keyof typeof IpcChannel, 'requestWorkerPort'>;
+type Result<K extends InvokeMethod> = Awaited<ReturnType<DesktopBridge[K]>>;
+
+/** Positive safe integer file id from SQLite; throws for anything else. */
+export function parseFileId(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
+    throw new Error('Invalid id.');
+  }
+  return value;
+}
 
 /**
  * Main-process services for the renderer: folder picker, open/reveal/trash files, tags export and
- * import, worker port, FFmpeg update check. A tags export must stay out of `dataDir`, the indexer's
+ * import, worker port, FFmpeg update check. Every `handle` entry point rejects untrusted senders
+ * and validates its arguments at run time. A tags export must stay out of `dataDir`, the indexer's
  * data folder.
  */
-export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: string): void {
-  const trusted = (event: IpcMainEvent | IpcMainInvokeEvent): boolean => {
-    const url = event.senderFrame?.url;
-    return url !== undefined && originOf(url) === trustedOrigin;
+export function registerIpc(
+  worker: Pick<WorkerHost, 'call' | 'connect'>,
+  trustedOrigin: string,
+  dataDir: string,
+): void {
+  const handle = <K extends InvokeMethod>(
+    method: K,
+    handler: (event: IpcMainInvokeEvent, ...args: unknown[]) => Result<K> | Promise<Result<K>>,
+  ): void => {
+    ipcMain.handle(IpcChannel[method], (event, ...args: unknown[]) => {
+      assertTrustedSender(event, trustedOrigin, method);
+      return handler(event, ...args);
+    });
   };
 
   const ownerOf = (event: IpcMainInvokeEvent): BrowserWindow | null =>
     BrowserWindow.fromWebContents(event.sender);
-
-  const isFileId = (id: unknown): id is number =>
-    typeof id === 'number' && Number.isSafeInteger(id);
-
-  const resolvePath = async (event: IpcMainInvokeEvent, id: unknown): Promise<string | null> => {
-    if (!trusted(event) || !isFileId(id)) {
-      return null;
-    }
-    return worker.call('resolvePath', id);
-  };
 
   // Where the tags dialogs open next, remembered for this session only.
   let exportFolder: string | undefined;
@@ -39,15 +52,12 @@ export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: 
   let catalogFile: string | undefined;
 
   ipcMain.on(IpcChannel.requestWorkerPort, (event) => {
-    if (trusted(event)) {
+    if (isTrustedSender(event, trustedOrigin)) {
       worker.connect(event.sender);
     }
   });
 
-  ipcMain.handle(IpcChannel.pickFolder, async (event) => {
-    if (!trusted(event)) {
-      return null;
-    }
+  handle('pickFolder', async (event) => {
     const options: Electron.OpenDialogOptions = {
       title: 'Add a library folder',
       buttonLabel: 'Add Folder',
@@ -60,8 +70,8 @@ export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: 
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
 
-  ipcMain.handle(IpcChannel.openFile, async (event, id: unknown) => {
-    const filePath = await resolvePath(event, id);
+  handle('openFile', async (_event, id) => {
+    const filePath = await worker.call('resolvePath', parseFileId(id));
     if (filePath !== null) {
       const error = await shell.openPath(filePath);
       if (error !== '') {
@@ -70,23 +80,18 @@ export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: 
     }
   });
 
-  ipcMain.handle(IpcChannel.revealFile, async (event, id: unknown) => {
-    const filePath = await resolvePath(event, id);
+  handle('revealFile', async (_event, id) => {
+    const filePath = await worker.call('resolvePath', parseFileId(id));
     if (filePath !== null) {
       shell.showItemInFolder(filePath);
     }
   });
 
-  ipcMain.handle(IpcChannel.trashFile, async (event, id: unknown) => {
-    if (trusted(event) && isFileId(id)) {
-      await trashFile(worker, id, (filePath) => shell.trashItem(filePath));
-    }
+  handle('trashFile', async (_event, id) => {
+    await trashFile(worker, parseFileId(id), (filePath) => shell.trashItem(filePath));
   });
 
-  ipcMain.handle(IpcChannel.exportTags, async (event) => {
-    if (!trusted(event)) {
-      return null;
-    }
+  handle('exportTags', async (event) => {
     const options: Electron.SaveDialogOptions = {
       title: 'Export tags',
       buttonLabel: 'Export',
@@ -109,10 +114,7 @@ export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: 
     return exported;
   });
 
-  ipcMain.handle(IpcChannel.openTagImport, async (event) => {
-    if (!trusted(event)) {
-      return null;
-    }
+  handle('openTagImport', async (event) => {
     const options: Electron.OpenDialogOptions = {
       title: 'Import tags',
       buttonLabel: 'Open',
@@ -134,10 +136,7 @@ export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: 
     return source;
   });
 
-  ipcMain.handle(IpcChannel.openTagStudioImport, async (event) => {
-    if (!trusted(event)) {
-      return null;
-    }
+  handle('openTagStudioImport', async (event) => {
     const options: Electron.OpenDialogOptions = {
       title: 'Import from TagStudio',
       // macOS shows it in the dialog; elsewhere the title says enough.
@@ -160,10 +159,7 @@ export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: 
     return source;
   });
 
-  ipcMain.handle(IpcChannel.chooseCatalog, async (event) => {
-    if (!trusted(event)) {
-      return null;
-    }
+  handle('chooseCatalog', async (event) => {
     const options: Electron.OpenDialogOptions = {
       title: 'Choose a classification catalog',
       buttonLabel: 'Choose',
@@ -187,10 +183,5 @@ export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: 
     return worker.call('openCatalog', filePath);
   });
 
-  ipcMain.handle(IpcChannel.latestFfmpegRelease, (event) => {
-    if (!trusted(event)) {
-      throw new Error('Not available to this page.');
-    }
-    return latestFfmpegRelease((url, init) => net.fetch(url, init));
-  });
+  handle('latestFfmpegRelease', () => latestFfmpegRelease((url, init) => net.fetch(url, init)));
 }

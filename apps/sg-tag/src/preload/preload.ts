@@ -5,6 +5,7 @@
 import type { DesktopBridge } from '@shared/desktop-api';
 import type { CatalogStatus, TagExportResult, TagImportSource } from '@shared/model';
 import { IpcChannel, WORKER_PORT_MESSAGE } from '@shared/desktop-api';
+import { BRIDGE_NAME } from '@shared/product';
 import { contextBridge, ipcRenderer } from 'electron';
 
 ipcRenderer.on(IpcChannel.workerPort, (event) => {
@@ -30,4 +31,4 @@ const bridge: DesktopBridge = {
   latestFfmpegRelease: () => ipcRenderer.invoke(IpcChannel.latestFfmpegRelease) as Promise<string>,
 };
 
-contextBridge.exposeInMainWorld('sgTag', bridge);
+contextBridge.exposeInMainWorld(BRIDGE_NAME, bridge);

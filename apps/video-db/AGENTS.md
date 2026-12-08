@@ -11,8 +11,8 @@ scripts and data.
 - Environment variables start with `VIDEO_DB_`: `VIDEO_DB_USER_DATA` (another data folder),
   `VIDEO_DB_DEV_PORT` (the `pnpm dev` port, 4320 by default), `VIDEO_DB_FFMPEG_DIR` (the ffmpeg and
   ffprobe folder to try first) and `VIDEO_DB_DEV_SERVER_URL` (set by `scripts/dev.ts`).
-- The data folder holds `catalog.db`, `backups/`, `posters/`, `frames/` and `lookup-key`
-  (encrypted by the OS). `pnpm start` and a packaged build open the real catalog in
+- The data folder holds `catalog.db`, `window-state.json`, `backups/`, `posters/`, `frames/` and
+  `lookup-key` (encrypted by the OS). `pnpm start` and a packaged build open the real catalog in
   `%APPDATA%\VideoDB`: set `VIDEO_DB_USER_DATA` to a new, empty folder first.
 
 ## Process layers
@@ -41,7 +41,6 @@ scripts and data.
 - Origin: the shell was copied from SG Tag (`410fecf34`) with `originOf` from Video Tool
   (`3e17c95f2`); product literals live in `src/shared/product.ts`, and file signatures match SG Tag's
   content fingerprint.
-- IPC handlers still answer an untrusted sender with `null` instead of an error.
 - Uses a toolbar segmented navigation control and four modal dialogs; nine components load another
   component's stylesheet.
 - The renderer fake bridge does not record calls; 23 public writable signals live in 10 stores under

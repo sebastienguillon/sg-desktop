@@ -10,7 +10,7 @@ export default defineConfig({
     alias: { '@shared': fileURLToPath(new URL('./src/shared', import.meta.url)) },
   },
   test: {
-    include: ['src/{main,shared}/**/*.spec.ts'],
+    include: ['src/{main,preload,shared}/**/*.spec.ts'],
     environment: 'node',
     testTimeout: 60_000,
     hookTimeout: 60_000,

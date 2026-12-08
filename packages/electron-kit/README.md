@@ -1,9 +1,11 @@
 # Electron kit
 
 `@sg/electron-kit`: the Electron shell, preload and shared utilities the apps share. So far it
-holds the scoped logger (`@sg/electron-kit/shared`), byte-range file responses, the hardened main
-window with persisted display-clamped bounds and crash/load-failure/unresponsive recovery, session
-hardening, origin and trusted-sender IPC guards, process guards, and the Windows session-end guard
+holds the scoped logger (`@sg/electron-kit/shared`), byte-range file responses (`fileResponse`),
+the `app://` protocol kit (`registerSchemes`, `appFile`, `serveApp`, `handleAppProtocol`,
+`contentSecurityPolicy`, `IMMUTABLE_CACHE_HEADERS`), the hardened main window with persisted
+display-clamped bounds and crash/load-failure/unresponsive recovery, session hardening, origin and
+trusted-sender IPC guards, process guards, and the Windows session-end guard
 (`@sg/electron-kit/main`).
 
 The kit is TypeScript source with no build step, split into three entry points matching the

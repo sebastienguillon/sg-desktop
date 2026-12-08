@@ -4,11 +4,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RenderThumbnail } from './protocols';
 import {
-  appFile,
   audioContentType,
   contentSecurityPolicy,
   handleProtocols,
+  registerSchemes,
   resourceId,
   THUMBNAIL_HOST,
   ThumbnailCache,
@@ -35,10 +36,10 @@ vi.mock('electron', () => ({ net: electron.net, protocol: electron.protocol }));
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 1));
 
-describe('contentSecurityPolicy', () => {
+describe('contentSecurityPolicy and registerSchemes', () => {
   it('allows thumbnails and audio previews from their schemes only', () => {
     const policy = contentSecurityPolicy(null).split('; ');
-    expect(policy).toContain("img-src 'self' thumb: data:");
+    expect(policy).toContain("img-src 'self' data: thumb:");
     expect(policy).toContain('media-src track:');
     expect(policy).toContain("connect-src 'self'");
     expect(policy).toContain("object-src 'none'");
@@ -48,6 +49,19 @@ describe('contentSecurityPolicy', () => {
     expect(contentSecurityPolicy('http://localhost:4318').split('; ')).toContain(
       "connect-src 'self' ws://localhost:4318",
     );
+  });
+
+  it('registers app, thumb and streaming track schemes', () => {
+    electron.protocol.registerSchemesAsPrivileged.mockClear();
+    registerSchemes();
+    expect(electron.protocol.registerSchemesAsPrivileged).toHaveBeenCalledWith([
+      {
+        scheme: 'app',
+        privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true },
+      },
+      { scheme: THUMBNAIL_SCHEME, privileges: { standard: true, secure: true } },
+      { scheme: TRACK_SCHEME, privileges: { standard: true, secure: true, stream: true } },
+    ]);
   });
 });
 
@@ -70,33 +84,6 @@ describe('resourceId', () => {
 
   it('accepts the host in any case, as Chromium may lowercase it or not', () => {
     expect(resourceId('thumb://VIDEO/42', THUMBNAIL_SCHEME, THUMBNAIL_HOST)).toBe('42');
-  });
-});
-
-describe('appFile', () => {
-  const root = path.resolve('/app/dist/renderer/browser');
-
-  it('maps app URLs to the files of the bundle', () => {
-    expect(appFile('app://bundle/main-ABC.js', root)).toBe(path.join(root, 'main-ABC.js'));
-    expect(appFile('app://bundle/media/Inter%20Variable.woff2', root)).toBe(
-      path.join(root, 'media', 'Inter Variable.woff2'),
-    );
-    expect(appFile('app://bundle/', root)).toBe(root);
-  });
-
-  it('never leaves the bundle', () => {
-    for (const url of [
-      'app://bundle/../../secret.txt',
-      'app://bundle/%2e%2e/%2e%2e/secret.txt',
-      'app://bundle/..%2F..%2Fsecret.txt',
-      'app://bundle/..%5C..%5Csecret.txt',
-      'app://bundle/C:/Windows/win.ini',
-    ]) {
-      const file = appFile(url, root);
-      expect(file === root || file?.startsWith(root + path.sep), url).toBe(true);
-    }
-    expect(appFile('app://other/main.js', root)).toBeNull();
-    expect(appFile('app://bundle/%E0%A4%A', root)).toBeNull();
   });
 });
 
@@ -128,15 +115,15 @@ describe('ThumbnailCache', () => {
     expect(await cache.get('1', 'clip.mp4', 12)).toBe(first);
     expect(second).toBe(first);
     expect(render).toHaveBeenCalledOnce();
-    expect(render).toHaveBeenCalledWith('clip.mp4', 12);
+    expect(render).toHaveBeenCalledWith('clip.mp4', 12, expect.any(AbortSignal));
   });
 
   it('renders again once the duration is known', async () => {
-    const render = vi.fn(() => Promise.resolve(jpeg(10)));
+    const render = vi.fn<RenderThumbnail>(() => Promise.resolve(jpeg(10)));
     const cache = new ThumbnailCache(render);
     await cache.get('1', 'clip.mp4', null);
     await cache.get('1', 'clip.mp4', 12);
-    expect(render.mock.calls).toEqual([
+    expect(render.mock.calls.map(([file, duration]) => [file, duration])).toEqual([
       ['clip.mp4', null],
       ['clip.mp4', 12],
     ]);
@@ -184,6 +171,47 @@ describe('ThumbnailCache', () => {
     await cache.get('big', 'big.mp4', 1);
     expect(render).toHaveBeenCalledTimes(6);
   });
+
+  it('cancels an in-flight render when all waiters abort without caching a failure', async () => {
+    let receivedSignal: AbortSignal | undefined;
+    let finishRender: ((bytes: Uint8Array) => void) | null = null;
+    const render = vi.fn((_file: string, _duration: number | null, signal?: AbortSignal) => {
+      receivedSignal = signal;
+      return new Promise<Uint8Array>((resolve, reject) => {
+        finishRender = resolve;
+        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+      });
+    });
+    const cache = new ThumbnailCache(render);
+
+    // Pre-aborted request skips rendering.
+    const preAborted = new AbortController();
+    preAborted.abort();
+    expect(await cache.get('1', 'clip.mp4', 10, preAborted.signal)).toBeNull();
+    expect(render).not.toHaveBeenCalled();
+
+    // Two waiters share one render: aborting only the first keeps the render alive.
+    const first = new AbortController();
+    const second = new AbortController();
+    const p1 = cache.get('1', 'clip.mp4', 10, first.signal);
+    const p2 = cache.get('1', 'clip.mp4', 10, second.signal);
+    first.abort();
+    expect(await p1).toBeNull();
+    expect(receivedSignal?.aborted).toBe(false);
+
+    // Aborting the last remaining waiter aborts the underlying render.
+    second.abort();
+    expect(await p2).toBeNull();
+    expect(receivedSignal?.aborted).toBe(true);
+
+    // A later request renders cleanly because the abort was not cached as a failure.
+    const third = cache.get('1', 'clip.mp4', 10);
+    await tick();
+    const finish = finishRender as ((bytes: Uint8Array) => void) | null;
+    finish?.(jpeg(12));
+    expect(await third).toEqual(jpeg(12));
+    expect(render).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('handleProtocols', () => {
@@ -198,7 +226,7 @@ describe('handleProtocols', () => {
   });
 
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
 
   it('serves app:// bundle assets with CSP on HTML and rejects foreign hosts', async () => {
@@ -220,7 +248,7 @@ describe('handleProtocols', () => {
     expect(html.headers.get('Content-Security-Policy')).toBe(contentSecurityPolicy(null));
   });
 
-  it('serves video thumbnails and audio track byte ranges for listed items only', async () => {
+  it('serves video thumbnails and audio tracks with HEAD, ranges, cache headers and abort handling', async () => {
     const trackFile = path.join(dir, 'song.mp3');
     writeFileSync(trackFile, 'abcdefghij');
     const renderThumbnail = vi.fn(() => Promise.resolve(new Uint8Array([1, 2, 3])));
@@ -246,7 +274,13 @@ describe('handleProtocols', () => {
     const thumb = await serveThumb(new Request(thumbnailUrl('v1')));
     expect(thumb.status).toBe(200);
     expect(thumb.headers.get('Content-Type')).toBe('image/jpeg');
-    expect(thumb.headers.get('Cache-Control')).toContain('immutable');
+    expect(thumb.headers.get('Cache-Control')).toBe('private, max-age=31536000, immutable');
+
+    const abortedThumb = new AbortController();
+    abortedThumb.abort();
+    expect(
+      (await serveThumb(new Request(thumbnailUrl('v1'), { signal: abortedThumb.signal }))).status,
+    ).toBe(499);
 
     const serveTrack = electron.handlers.get(TRACK_SCHEME)!;
     expect((await serveTrack(new Request(trackUrl('missing')))).status).toBe(404);
@@ -255,6 +289,12 @@ describe('handleProtocols', () => {
     );
     expect(partial.status).toBe(206);
     expect(partial.headers.get('Content-Type')).toBe('audio/mpeg');
+    expect(partial.headers.get('Cache-Control')).toBe('private, no-cache');
     expect(await partial.text()).toBe('bcde');
+
+    const head = await serveTrack(new Request(trackUrl('t1'), { method: 'HEAD' }));
+    expect(head.status).toBe(200);
+    expect(head.headers.get('Content-Length')).toBe('10');
+    expect(head.body).toBeNull();
   });
 });

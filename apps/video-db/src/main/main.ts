@@ -1,4 +1,5 @@
 import {
+  APP_ORIGIN,
   guardSessionEnd,
   hardenSession,
   installProcessGuards,
@@ -20,7 +21,7 @@ import path from 'node:path';
 import { registerIpc } from './ipc';
 import { LookupKeyStore } from './lookup-key';
 import { applicationMenu } from './menu';
-import { APP_ORIGIN, contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
+import { contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
 import { createMainWindow } from './window';
 import { WorkerHost } from './worker-host';
 

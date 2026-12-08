@@ -1,4 +1,5 @@
 import {
+  APP_ORIGIN,
   guardSessionEnd,
   hardenSession,
   installProcessGuards,
@@ -29,7 +30,7 @@ import { loadMediaTools } from './media/media-tools';
 import { setAppMenu } from './menu';
 import { probeAudio } from './media/probe';
 import { renderThumbnail } from './media/thumbnail';
-import { APP_ORIGIN, contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
+import { contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
 import { Queue } from './queue';
 import { SettingsStore } from './settings-store';
 import { launchPaths, pathKey } from './video-files';
@@ -164,7 +165,9 @@ async function main(): Promise<void> {
     queue,
     library,
     renderThumbnail:
-      tools === null ? null : (file, durationSec) => renderThumbnail(tools, file, durationSec),
+      tools === null
+        ? null
+        : (file, durationSec, signal) => renderThumbnail(tools, file, durationSec, signal),
   });
   const openings = new FileOpenings(pendingFiles.length > 0);
   registerIpc({

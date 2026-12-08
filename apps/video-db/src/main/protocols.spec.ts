@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { appFile, contentSecurityPolicy, handleProtocols, pictureOf } from './protocols';
+import { contentSecurityPolicy, handleProtocols, pictureOf, registerSchemes } from './protocols';
 
 type ProtocolHandler = (request: Request) => Promise<Response>;
 
@@ -25,33 +25,6 @@ const electron = vi.hoisted(() => {
 vi.mock('electron', () => ({ net: electron.net, protocol: electron.protocol }));
 
 const FRAME = '0123456789abcdef0123456789abcdef.jpg';
-
-describe('appFile', () => {
-  const root = path.resolve('/app/dist/renderer/browser');
-
-  it('maps app URLs to the files of the bundle', () => {
-    expect(appFile('app://bundle/main-ABC.js', root)).toBe(path.join(root, 'main-ABC.js'));
-    expect(appFile('app://bundle/media/Inter%20Variable.woff2', root)).toBe(
-      path.join(root, 'media', 'Inter Variable.woff2'),
-    );
-    expect(appFile('app://bundle/', root)).toBe(root);
-  });
-
-  it('never leaves the bundle', () => {
-    for (const url of [
-      'app://bundle/../../secret.txt',
-      'app://bundle/%2e%2e/%2e%2e/secret.txt',
-      'app://bundle/..%2F..%2Fsecret.txt',
-      'app://bundle/..%5C..%5Csecret.txt',
-      'app://bundle/C:/Windows/win.ini',
-    ]) {
-      const file = appFile(url, root);
-      expect(file === root || file?.startsWith(root + path.sep), url).toBe(true);
-    }
-    expect(appFile('app://other/main.js', root)).toBeNull();
-    expect(appFile('app://bundle/%E0%A4%A', root)).toBeNull();
-  });
-});
 
 describe('pictureOf', () => {
   it('is the file that the address of a poster names', () => {
@@ -86,12 +59,13 @@ describe('pictureOf', () => {
   });
 });
 
-describe('contentSecurityPolicy', () => {
+describe('contentSecurityPolicy and registerSchemes', () => {
   it('lets the window show posters, and reach no website', () => {
     const policy = contentSecurityPolicy(null);
 
     expect(policy).toContain("img-src 'self' data: poster:");
     expect(policy).toContain("connect-src 'self';");
+    expect(policy).not.toContain('media-src');
     expect(policy).not.toContain('http');
   });
 
@@ -99,6 +73,18 @@ describe('contentSecurityPolicy', () => {
     expect(contentSecurityPolicy('http://localhost:4320')).toContain(
       "connect-src 'self' ws://localhost:4320;",
     );
+  });
+
+  it('registers app and poster schemes', () => {
+    electron.protocol.registerSchemesAsPrivileged.mockClear();
+    registerSchemes();
+    expect(electron.protocol.registerSchemesAsPrivileged).toHaveBeenCalledWith([
+      {
+        scheme: 'app',
+        privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true },
+      },
+      { scheme: POSTER_SCHEME, privileges: { standard: true, secure: true } },
+    ]);
   });
 });
 
@@ -125,7 +111,7 @@ describe('handleProtocols', () => {
   });
 
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
 
   it('serves app:// bundle HTML with CSP and refuses foreign hosts', async () => {
@@ -140,15 +126,32 @@ describe('handleProtocols', () => {
     expect(response.headers.get('Content-Security-Policy')).toBe(contentSecurityPolicy(null));
   });
 
-  it('serves existing posters and frames on poster:// and returns 404 otherwise', async () => {
+  it('serves posters and frames with immutable cache headers, returns 404 when absent, and honors abort', async () => {
     const servePicture = electron.handlers.get(POSTER_SCHEME)!;
     expect((await servePicture(new Request('poster://film/../catalog.db'))).status).toBe(404);
     expect((await servePicture(new Request('poster://film/999.jpg'))).status).toBe(404);
 
-    electron.net.fetch.mockResolvedValueOnce(new Response('poster-bytes'));
-    expect((await servePicture(new Request(posterUrl('12.jpg', 1)))).status).toBe(200);
+    electron.net.fetch.mockResolvedValueOnce(
+      new Response('poster-bytes', { headers: { 'Content-Type': 'image/jpeg' } }),
+    );
+    const poster = await servePicture(new Request(posterUrl('12.jpg', 1)));
+    expect(poster.status).toBe(200);
+    expect(poster.headers.get('Content-Type')).toBe('image/jpeg');
+    expect(poster.headers.get('Cache-Control')).toBe('private, max-age=31536000, immutable');
 
-    electron.net.fetch.mockResolvedValueOnce(new Response('frame-bytes'));
-    expect((await servePicture(new Request(frameUrl(FRAME)))).status).toBe(200);
+    electron.net.fetch.mockResolvedValueOnce(
+      new Response('frame-bytes', { headers: { 'Content-Type': 'image/jpeg' } }),
+    );
+    const frame = await servePicture(new Request(frameUrl(FRAME)));
+    expect(frame.status).toBe(200);
+    expect(frame.headers.get('Cache-Control')).toBe('private, max-age=31536000, immutable');
+
+    electron.net.fetch.mockClear();
+    const aborted = new AbortController();
+    aborted.abort();
+    expect(
+      (await servePicture(new Request(posterUrl('12.jpg', 1), { signal: aborted.signal }))).status,
+    ).toBe(499);
+    expect(electron.net.fetch).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 import {
+  APP_ORIGIN,
   guardSessionEnd,
   hardenSession,
   installProcessGuards,
@@ -12,7 +13,7 @@ import { app, BrowserWindow, dialog, Menu } from 'electron';
 import path from 'node:path';
 import { registerIpc } from './ipc';
 import { applicationMenu } from './menu';
-import { APP_ORIGIN, contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
+import { contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
 import { createMainWindow } from './window';
 import { WorkerHost } from './worker-host';
 

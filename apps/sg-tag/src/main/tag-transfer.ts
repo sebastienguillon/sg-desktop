@@ -1,7 +1,8 @@
+import type { WorkerHost } from '@sg/electron-kit/main';
 import type { TagExportResult } from '@shared/model';
 import { PRODUCT_NAME } from '@shared/product';
+import type { WorkerHostApi } from '@shared/worker-api';
 import path from 'node:path';
-import type { WorkerHost } from './worker-host';
 
 export const TAGS_EXPORT_FILTER: Electron.FileFilter = {
   name: `${PRODUCT_NAME} tags export`,
@@ -40,7 +41,7 @@ export function isInside(
  * data folder: the export must never replace the library database or anything next to it.
  */
 export async function exportTags(
-  worker: Pick<WorkerHost, 'call'>,
+  worker: Pick<WorkerHost<WorkerHostApi>, 'call'>,
   destination: string,
   options: { readonly appVersion: string; readonly dataDir: string },
 ): Promise<TagExportResult> {

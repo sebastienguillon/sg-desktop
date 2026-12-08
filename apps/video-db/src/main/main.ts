@@ -6,8 +6,10 @@ import {
   setAppMenu,
   trustedOriginOf,
   WINDOW_STATE_FILE,
+  WorkerHost,
 } from '@sg/electron-kit/main';
 import { createLogger } from '@sg/electron-kit/shared';
+import { IpcChannel } from '@shared/desktop-api';
 import {
   COPYRIGHT,
   ENV,
@@ -15,15 +17,20 @@ import {
   LOOKUP_KEY_FILE,
   POSTERS_DIR,
   PRODUCT_NAME,
+  WORKER_SERVICE_NAME,
 } from '@shared/product';
-import { NEWER_CATALOG_MESSAGE } from '@shared/worker-api';
+import type { WorkerHostApi } from '@shared/worker-api';
+import {
+  NEWER_CATALOG_EXIT_CODE,
+  NEWER_CATALOG_MESSAGE,
+  RENDERER_PORT_MESSAGE,
+} from '@shared/worker-api';
 import { app, BrowserWindow, dialog, safeStorage } from 'electron';
 import path from 'node:path';
 import { registerIpc } from './ipc';
 import { LookupKeyStore } from './lookup-key';
 import { contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
 import { createMainWindow } from './window';
-import { WorkerHost } from './worker-host';
 
 const log = createLogger('main');
 
@@ -41,6 +48,12 @@ if (userDataOverride !== null) {
 const NEWER_CATALOG = {
   title: `${PRODUCT_NAME} cannot open the catalog`,
   detail: NEWER_CATALOG_MESSAGE,
+} as const;
+
+/** What the app says when the catalog worker stops repeatedly and automatic restarts stop. */
+const RESTART_LIMIT = {
+  title: `Cannot keep ${PRODUCT_NAME} running`,
+  detail: `The catalog worker stopped repeatedly. Close ${PRODUCT_NAME} and open it again.`,
 } as const;
 
 installProcessGuards();
@@ -69,22 +82,33 @@ async function main(): Promise<void> {
 
   const dataDir = app.getPath('userData');
   const keys = new LookupKeyStore(path.join(dataDir, LOOKUP_KEY_FILE), safeStorage);
-  const worker = new WorkerHost({
+  const worker: WorkerHost<WorkerHostApi> = new WorkerHost<WorkerHostApi>({
     entry: path.join(import.meta.dirname, 'worker.js'),
-    dataDir,
-    resourcesDir: process.resourcesPath,
-    appVersion: app.getVersion(),
-    onNewerCatalog: () => {
+    args: [
+      `--data-dir=${dataDir}`,
+      `--resources-dir=${process.resourcesPath}`,
+      `--app-version=${app.getVersion()}`,
+    ],
+    serviceName: WORKER_SERVICE_NAME,
+    rendererPortMessage: RENDERER_PORT_MESSAGE,
+    portChannel: IpcChannel.workerPort,
+    disconnectChannel: IpcChannel.workerDisconnected,
+    label: 'worker',
+    newerSchemaExitCode: NEWER_CATALOG_EXIT_CODE,
+    onNewerSchema: () => {
       // Said once: the worker is not started again. It has closed the catalog, so nothing is
       // left to end cleanly.
       dialog.showErrorBox(NEWER_CATALOG.title, NEWER_CATALOG.detail);
       app.exit(1);
     },
-    onStart: () => {
-      // The worker keeps the key for TMDb in memory alone: each new one is given it.
+    onStart: () =>
+      // The worker keeps the key for TMDb in memory alone: each new one is given it before
+      // renderer ports are connected.
       worker.call('setLookupKey', keys.read()).catch((error: unknown) => {
         log.warn('Cannot give the worker the key for lookups:', error);
-      });
+      }),
+    onRestartLimit: () => {
+      dialog.showErrorBox(RESTART_LIMIT.title, RESTART_LIMIT.detail);
     },
   });
   worker.start();

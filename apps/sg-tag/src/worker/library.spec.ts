@@ -1,5 +1,5 @@
+import type { RpcMessage } from '@sg/electron-kit/shared';
 import type { IndexStatus, LibraryRoot, Tag } from '@shared/model';
-import type { RpcMessage } from '@shared/rpc';
 import { tagTerm } from '@shared/tag-names';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';

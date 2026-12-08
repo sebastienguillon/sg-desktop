@@ -1,3 +1,4 @@
+import type { WorkerHost } from '@sg/electron-kit/main';
 import {
   contentSecurityPolicy as buildCsp,
   fileResponse,
@@ -7,11 +8,10 @@ import {
 } from '@sg/electron-kit/main';
 import { createLimiter, createLogger, errorMessage } from '@sg/electron-kit/shared';
 import { THUMBNAIL_EDGE } from '@shared/model';
-import type { ThumbnailSource } from '@shared/worker-api';
+import type { ThumbnailSource, WorkerHostApi } from '@shared/worker-api';
 import { nativeImage, net, protocol } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { WorkerHost } from './worker-host';
 
 const log = createLogger('protocols');
 
@@ -28,7 +28,7 @@ export function registerSchemes(): void {
   registerAppSchemes([{ scheme: 'thumb' }, { scheme: 'media', stream: true }]);
 }
 
-export function handleProtocols(worker: WorkerHost, rendererRoot: string): void {
+export function handleProtocols(worker: WorkerHost<WorkerHostApi>, rendererRoot: string): void {
   handleAppProtocol(rendererRoot, contentSecurityPolicy(null));
   protocol.handle('thumb', (request) => serveThumbnail(request, worker));
   protocol.handle('media', (request) => serveVideo(request, worker));
@@ -54,7 +54,10 @@ export function fileId(url: string): number | null {
 }
 
 /** `thumb://file/<id>?v=<mtime>`: the version only busts the renderer's image cache. */
-async function serveThumbnail(request: Request, worker: WorkerHost): Promise<Response> {
+async function serveThumbnail(
+  request: Request,
+  worker: WorkerHost<WorkerHostApi>,
+): Promise<Response> {
   if (isAborted(request.signal)) {
     return ABORTED();
   }
@@ -104,7 +107,7 @@ const VIDEO_TYPES: Readonly<Record<string, string>> = {
 };
 
 /** `media://file/<id>?v=<mtime>`: an indexed video, never any other file. */
-async function serveVideo(request: Request, worker: WorkerHost): Promise<Response> {
+async function serveVideo(request: Request, worker: WorkerHost<WorkerHostApi>): Promise<Response> {
   if (isAborted(request.signal)) {
     return ABORTED();
   }
@@ -125,7 +128,7 @@ async function serveVideo(request: Request, worker: WorkerHost): Promise<Respons
 
 /** QuickLook (macOS) / Shell thumbnails (Windows): HEIC, camera RAW, codecs ffmpeg lacks… */
 async function renderWithSystem(
-  worker: WorkerHost,
+  worker: WorkerHost<WorkerHostApi>,
   id: number,
   sourcePath: string,
   signal: AbortSignal,

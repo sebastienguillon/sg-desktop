@@ -1,13 +1,14 @@
+import type { WorkerHost } from '@sg/electron-kit/main';
 import { assertTrustedSender, isTrustedSender } from '@sg/electron-kit/main';
 import type { DesktopBridge } from '@shared/desktop-api';
 import { IpcChannel } from '@shared/desktop-api';
+import type { WorkerHostApi } from '@shared/worker-api';
 import type { IpcMainInvokeEvent } from 'electron';
 import { app, BrowserWindow, dialog, ipcMain, net, shell } from 'electron';
 import path from 'node:path';
 import { latestFfmpegRelease } from './ffmpeg-release';
 import { exportFileName, exportTags, TAGS_EXPORT_FILTER } from './tag-transfer';
 import { trashFile } from './trash';
-import type { WorkerHost } from './worker-host';
 
 /** Bridge methods the main process answers via `ipcMain.handle`. */
 type InvokeMethod = Exclude<keyof DesktopBridge & keyof typeof IpcChannel, 'requestWorkerPort'>;
@@ -28,7 +29,7 @@ export function parseFileId(value: unknown): number {
  * data folder.
  */
 export function registerIpc(
-  worker: Pick<WorkerHost, 'call' | 'connect'>,
+  worker: Pick<WorkerHost<WorkerHostApi>, 'call' | 'connect'>,
   trustedOrigin: string,
   dataDir: string,
 ): void {

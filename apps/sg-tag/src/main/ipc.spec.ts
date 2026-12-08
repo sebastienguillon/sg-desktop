@@ -1,9 +1,10 @@
+import type { WorkerHost } from '@sg/electron-kit/main';
 import { IpcChannel } from '@shared/desktop-api';
+import type { WorkerHostApi } from '@shared/worker-api';
 import type { IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseFileId, registerIpc } from './ipc';
-import type { WorkerHost } from './worker-host';
 
 type HandleFn = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 type OnFn = (event: IpcMainEvent, ...args: unknown[]) => void;
@@ -97,7 +98,11 @@ describe('registerIpc', () => {
       call: vi.fn(),
       connect: vi.fn(),
     };
-    registerIpc(worker as unknown as Pick<WorkerHost, 'call' | 'connect'>, ORIGIN, DATA_DIR);
+    registerIpc(
+      worker as unknown as Pick<WorkerHost<WorkerHostApi>, 'call' | 'connect'>,
+      ORIGIN,
+      DATA_DIR,
+    );
   });
 
   const invoke = async (

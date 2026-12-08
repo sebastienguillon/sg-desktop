@@ -1,8 +1,9 @@
+import type { WorkerHost } from '@sg/electron-kit/main';
 import type { TagExportResult } from '@shared/model';
+import type { WorkerHostApi } from '@shared/worker-api';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { exportFileName, exportTags, isInside } from './tag-transfer';
-import type { WorkerHost } from './worker-host';
 
 describe('exportTags', () => {
   const dataDir = path.resolve('/profile/SG Tag');
@@ -24,7 +25,7 @@ describe('exportTags', () => {
         calls.push([method, ...args]);
         return Promise.resolve({ ...exported, path: args[0] });
       },
-    } as unknown as Pick<WorkerHost, 'call'>;
+    } as unknown as Pick<WorkerHost<WorkerHostApi>, 'call'>;
     return { calls, worker };
   };
 

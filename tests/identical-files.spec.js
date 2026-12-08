@@ -39,8 +39,6 @@ const GROUPS = [
       'scripts/electron-node.ts',
       'src/renderer/app/app.config.ts',
       'src/renderer/app/app.css',
-      'src/shared/rpc.spec.ts',
-      'src/shared/rpc.ts',
       'src/worker/database/backup.spec.ts',
       'src/worker/database/backup.ts',
       'tsconfig.node.json',

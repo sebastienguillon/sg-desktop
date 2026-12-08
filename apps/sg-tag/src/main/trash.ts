@@ -1,5 +1,6 @@
+import type { WorkerHost } from '@sg/electron-kit/main';
 import { createLogger, errorMessage } from '@sg/electron-kit/shared';
-import type { WorkerHost } from './worker-host';
+import type { WorkerHostApi } from '@shared/worker-api';
 
 const log = createLogger('trash');
 
@@ -9,7 +10,7 @@ const log = createLogger('trash');
  * be busy with a scan, and the outcome of trashing is known already.
  */
 export async function trashFile(
-  worker: Pick<WorkerHost, 'call'>,
+  worker: Pick<WorkerHost<WorkerHostApi>, 'call'>,
   id: number,
   trashItem: (filePath: string) => Promise<void>,
 ): Promise<void> {

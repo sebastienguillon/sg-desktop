@@ -1,7 +1,8 @@
+import type { WorkerHost } from '@sg/electron-kit/main';
 import type { ExportSummary } from '@shared/model';
 import { PRODUCT_NAME } from '@shared/product';
+import type { WorkerHostApi } from '@shared/worker-api';
 import path from 'node:path';
-import type { WorkerHost } from './worker-host';
 
 /**
  * `child` is `parent` or inside it. macOS and Windows volumes ignore case (and macOS, Unicode
@@ -27,7 +28,7 @@ export function isInside(
  * the data folder: the export must never replace the catalog database or anything next to it.
  */
 export async function exportCatalog(
-  worker: Pick<WorkerHost, 'call'>,
+  worker: Pick<WorkerHost<WorkerHostApi>, 'call'>,
   destination: string,
   dataDir: string,
 ): Promise<ExportSummary> {

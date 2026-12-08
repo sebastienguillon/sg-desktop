@@ -1,2 +1,2 @@
-// Entry point for sandboxed preload helpers; pieces move here as the apps share them.
-export {};
+export { forwardWorkerPort } from './worker-port';
+export type { ForwardWorkerPortOptions } from './worker-port';

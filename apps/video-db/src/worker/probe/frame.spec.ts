@@ -5,8 +5,20 @@ import { makeTempDir, removeTempDir } from '../testing/temp-dir';
 import { FfmpegUnavailableError, renderFrame } from './frame';
 import { locateMediaTools } from './media-tools';
 
-/** Located through absolute PATH entries only; tests that run it are skipped where absent. */
+/**
+ * Found the same way the app finds it (`VIDEO_DB_FFMPEG_DIR`, absolute PATH entries, well-known
+ * folders). The tests that run it are skipped when it is absent, unless
+ * `VIDEO_DB_REQUIRE_FFMPEG=1` (CI), where a missing ffmpeg fails them instead.
+ */
 const FFMPEG = locateMediaTools(null).ffmpeg;
+const FFMPEG_MISSING = FFMPEG === null && process.env['VIDEO_DB_REQUIRE_FFMPEG'] !== '1';
+
+function requireFfmpeg(): string {
+  if (FFMPEG === null) {
+    throw new Error('ffmpeg is required (VIDEO_DB_REQUIRE_FFMPEG=1) but not found.');
+  }
+  return FFMPEG;
+}
 
 /** A JPEG starts with its marker, and says its size in its frame header (SOF0). */
 function jpegSize(jpeg: Uint8Array): { width: number; height: number } | null {
@@ -51,16 +63,17 @@ describe('renderFrame', () => {
     ).rejects.toMatchObject({ name: 'AbortError' });
   });
 
-  describe.skipIf(FFMPEG === null)('with ffmpeg', () => {
-    let dir: string;
+  describe.skipIf(FFMPEG_MISSING)('with ffmpeg', () => {
+    let dir = '';
     /** Four seconds of a test pattern, 720 × 576 with wide pixels: a PAL DVD of a 4:3 film. */
-    let video: string;
+    let video = '';
 
     beforeAll(() => {
+      const ffmpeg = requireFfmpeg();
       dir = makeTempDir('frame');
       video = path.join(dir, 'Pattern (2020).mkv');
       execFileSync(
-        FFMPEG!,
+        ffmpeg,
         [
           ...['-hide_banner', '-loglevel', 'error', '-f', 'lavfi'],
           ...['-i', 'testsrc=duration=4:size=720x576:rate=25', '-vf', 'setsar=16/15'],
@@ -71,30 +84,33 @@ describe('renderFrame', () => {
     }, 30_000);
 
     afterAll(() => {
-      removeTempDir(dir);
+      if (dir !== '') {
+        removeTempDir(dir);
+      }
     });
 
     it('takes a frame as a JPEG that fits 640 × 360, in the shape the video is seen in', async () => {
-      const jpeg = await renderFrame(video, 4_000, FFMPEG);
+      const jpeg = await renderFrame(video, 4_000, requireFfmpeg());
 
       // 720 × 576 of pixels 16/15 wide is seen as 768 × 576: 4:3, which fits 480 × 360.
       expect(jpegSize(jpeg)).toEqual({ width: 480, height: 360 });
     });
 
     it('takes the first frame when the running time is not known, or is wrong', async () => {
-      expect(jpegSize(await renderFrame(video, null, FFMPEG))).not.toBeNull();
-      expect(jpegSize(await renderFrame(video, 3_600_000, FFMPEG))).not.toBeNull();
+      const ffmpeg = requireFfmpeg();
+      expect(jpegSize(await renderFrame(video, null, ffmpeg))).not.toBeNull();
+      expect(jpegSize(await renderFrame(video, 3_600_000, ffmpeg))).not.toBeNull();
     });
 
     it('says why when the file is no video', async () => {
-      await expect(renderFrame(path.join(dir, 'nothing.mkv'), 4_000, FFMPEG)).rejects.toThrow(
-        'Cannot read a frame of this file.',
-      );
+      await expect(
+        renderFrame(path.join(dir, 'nothing.mkv'), 4_000, requireFfmpeg()),
+      ).rejects.toThrow('Cannot read a frame of this file.');
     });
 
     it('stops ffmpeg when aborted', async () => {
       const controller = new AbortController();
-      const pending = renderFrame(video, 4_000, FFMPEG, controller.signal);
+      const pending = renderFrame(video, 4_000, requireFfmpeg(), controller.signal);
       controller.abort();
 
       await expect(pending).rejects.toMatchObject({ name: 'AbortError' });

@@ -10,7 +10,8 @@ scripts and architecture, and `PRODUCT.md` describes the product.
   `window.videoDb` (defined in `src/shared/product.ts`).
 - Environment variables start with `VIDEO_DB_`: `VIDEO_DB_USER_DATA` (another data folder),
   `VIDEO_DB_DEV_PORT` (the `pnpm dev` port, 4320 by default), `VIDEO_DB_FFMPEG_DIR` (the ffmpeg and
-  ffprobe folder to try first) and `VIDEO_DB_DEV_SERVER_URL` (set by `scripts/dev.ts`).
+  ffprobe folder to try first), `VIDEO_DB_DEV_SERVER_URL` (set by `scripts/dev.ts`), and for tests
+  only `VIDEO_DB_REQUIRE_FFMPEG` (see `README.md`).
 - The data folder holds `catalog.db`, `window-state.json`, `backups/`, `posters/`, `frames/` and
   `lookup-key` (encrypted by the OS). `pnpm start` and a packaged build open the real catalog in
   `%APPDATA%\VideoDB`: set `VIDEO_DB_USER_DATA` to a new, empty folder first.
@@ -50,6 +51,8 @@ scripts and architecture, and `PRODUCT.md` describes the product.
 
 - Renderer specs replace the worker with `src/renderer/app/testing/fake-worker-client.ts`; worker
   specs use `src/worker/testing/` (`FakeTmdb`, `TestCatalog`, `temp-dir`).
+- `src/worker/probe/frame.spec.ts` skips its ffmpeg cases when `ffmpeg` is absent unless
+  `VIDEO_DB_REQUIRE_FFMPEG=1` (set on Linux and Windows CI).
 - `src/worker/library.spec.ts`, `src/worker/frames/frames.spec.ts` and
   `src/worker/probe/frame.spec.ts` are sensitive to load: when one fails on a busy machine, run it
   alone before concluding anything.

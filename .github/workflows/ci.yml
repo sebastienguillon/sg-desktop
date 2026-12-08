@@ -197,9 +197,10 @@ jobs:
         env:
           APP: ${{ matrix.app }}
       # Video Tool's ffmpeg integration tests encode real clips with the ffmpeg and ffprobe on the
-      # PATH.
+      # PATH; VideoDB's frame tests run ffmpeg on Linux and Windows (skipped on macOS to avoid a
+      # Homebrew install for one spec).
       - name: Install ffmpeg (Linux)
-        if: matrix.app == 'video-tool' && runner.os == 'Linux'
+        if: (matrix.app == 'video-tool' || matrix.app == 'video-db') && runner.os == 'Linux'
         shell: bash
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Install ffmpeg (macOS)
@@ -213,7 +214,7 @@ jobs:
       # themselves: a copy or a link of one, as the tests make, cannot run. The folder of the real
       # binaries goes first on the PATH for the later steps.
       - name: Install ffmpeg (Windows)
-        if: matrix.app == 'video-tool' && runner.os == 'Windows'
+        if: (matrix.app == 'video-tool' || matrix.app == 'video-db') && runner.os == 'Windows'
         shell: bash
         run: |
           choco install ffmpeg -y --no-progress
@@ -226,7 +227,7 @@ jobs:
           cygpath --windows "$(dirname "${binaries[0]}")" >> "$GITHUB_PATH"
       # Fails here, rather than in the middle of the tests, if a later step would not find them.
       - name: Check ffmpeg
-        if: matrix.app == 'video-tool'
+        if: matrix.app == 'video-tool' || (matrix.app == 'video-db' && runner.os != 'macOS')
         shell: bash
         run: |
           command -v ffmpeg
@@ -235,6 +236,7 @@ jobs:
           ffprobe -version
       - run: pnpm test
         env:
-          # Without ffmpeg, Video Tool's integration tests fail instead of being skipped.
+          # Without ffmpeg, the ffmpeg tests fail instead of being skipped.
           VIDEO_TOOL_REQUIRE_FFMPEG: ${{ matrix.app == 'video-tool' && '1' || '' }}
+          VIDEO_DB_REQUIRE_FFMPEG: ${{ matrix.app == 'video-db' && runner.os != 'macOS' && '1' || '' }}
       - run: pnpm build

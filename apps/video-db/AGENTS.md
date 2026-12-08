@@ -2,7 +2,7 @@
 
 Catalogs films and series from local folders, and finds one fast. The root `AGENTS.md` holds the
 rules of every app; this file adds what is specific to VideoDB. `README.md` describes its features,
-scripts and data.
+scripts and architecture, and `PRODUCT.md` describes the product.
 
 ## Identity and data
 

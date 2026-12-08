@@ -4,21 +4,22 @@
  * (Linux) and `docs/brand/icon.svg`. Run it after changing the design: `pnpm icons`.
  *
  * The icon is the list of the app: three rows, each a tile with a play mark and two lines of text,
- * the middle one selected, its title in the color of its tile. The tiles run from lime to teal, the
- * colors of SG Tag, on its olive black, as Video Tool, the author's other apps. No text, since font
- * rendering varies. At 32 px and under, versions snapped to the pixel grid replace the scaled-down
- * drawing.
+ * the middle one selected, its title in the color of its tile. The tiles run from coral to magenta
+ * through hot pink (`#ff0088`, the kit's accent), on the near-black of the apps' dark window
+ * (`#141518`), matching the other apps. No text, since font rendering varies. At 32 px and under,
+ * versions snapped to the pixel grid replace the scaled-down drawing.
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
-const GROUND = '#131510';
+/** The kit's dark window, and the slate steps for the selected band and unselected text lines. */
+const GROUND = '#141518';
 /** The band behind the selected row, a step above the ground. */
-const BAND = '#262920';
-const TITLE = '#5b5f51';
-const SUBTITLE = '#34372e';
+const BAND = '#25282e';
+const TITLE = '#595d65';
+const SUBTITLE = '#32363d';
 interface Row {
-  /** Its tile: the lime, green and teal of SG Tag's palette, top to bottom. */
+  /** Its tile: coral, hot pink (the kit's accent) and magenta, top to bottom. */
   readonly fill: string;
   /** The lengths of its title and of the line under it, as a fraction of the room for text. */
   readonly title: number;
@@ -30,9 +31,9 @@ interface Row {
 }
 
 const ROWS: readonly Row[] = [
-  { fill: '#a8c70b', title: 1, subtitle: 0.5, px32: [14, 7], px16: [9, 5], selected: false },
-  { fill: '#48c063', title: 0.86, subtitle: 0.62, px32: [12, 8], px16: [7, 6], selected: true },
-  { fill: '#0da995', title: 0.94, subtitle: 0.42, px32: [13, 6], px16: [8, 4], selected: false },
+  { fill: '#ff5a56', title: 1, subtitle: 0.5, px32: [14, 7], px16: [9, 5], selected: false },
+  { fill: '#ff0088', title: 0.86, subtitle: 0.62, px32: [12, 8], px16: [7, 6], selected: true },
+  { fill: '#d233c3', title: 0.94, subtitle: 0.42, px32: [13, 6], px16: [8, 4], selected: false },
 ];
 
 /** Two decimals: enough for a 1024 px drawing, and keeps the SVG files readable. */

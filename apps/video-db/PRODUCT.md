@@ -62,7 +62,7 @@ Four commitments define VideoDB, and future work must not trade any of them away
   `~/.config/VideoDB` on Linux) holds `catalog.db` (SQLite with FTS5), `backups/` (daily copies,
   seven latest kept, plus copies before schema migrations), `posters/`, `frames/`, `lookup-key` and
   `window-state.json`.
-- Status: early development (`2026.11.0-alpha.0`), not yet publicly released.
+- Status: alpha (2026.12.0-alpha.1), released through GitHub.
 
 ## Capabilities and Constraints
 

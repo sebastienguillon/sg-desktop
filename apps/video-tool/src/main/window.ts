@@ -1,9 +1,8 @@
-import { createMainWindow as openHardenedWindow, originOf } from '@sg/electron-kit/main';
+import { createMainWindow as openHardenedWindow } from '@sg/electron-kit/main';
 import { FFMPEG_DOWNLOAD_PAGE } from '@shared/ffmpeg-version';
 import { PRODUCT_NAME } from '@shared/product';
 import { YT_DLP_PAGE } from '@shared/yt-dlp-version';
 import type { BrowserWindow, MessageBoxOptions } from 'electron';
-import { handleZoom } from './zoom';
 
 export interface MainWindowOptions {
   readonly url: string;
@@ -22,12 +21,6 @@ export function createMainWindow({ url, preload, stateFile }: MainWindowOptions)
     size: { width: 1180, height: 760, minWidth: 800, minHeight: 540 },
     isExternalPage: (target) => EXTERNAL_PAGES.has(target),
     ...(stateFile === undefined ? {} : { stateFile }),
-    onZoom: (window, origin) => {
-      handleZoom(window.webContents, {
-        platform: process.platform,
-        isTrusted: (frameUrl) => originOf(frameUrl) === origin,
-      });
-    },
   });
 }
 

@@ -250,7 +250,7 @@ describe('parseSettingsFile', () => {
     });
   });
 
-  it('gives the tool, the download options, the layout and the zoom their defaults in files saved before them', () => {
+  it('gives the tool, the download options and the layout their defaults in files saved before them', () => {
     const output: Settings['output'] = { location: 'folder', folder: path.resolve('/Sorties') };
     const text = JSON.stringify({ version: 1, settings: { output }, tracks: [] });
     expect(parseSettingsFile(text)?.settings).toEqual({
@@ -259,18 +259,17 @@ describe('parseSettingsFile', () => {
       tool: 'treatments',
       download: DEFAULT_DOWNLOAD_OPTIONS,
       layout: { treatmentsPanelWidth: 340, downloadOptionsOpen: true },
-      zoomLevel: 0,
     });
   });
 
-  it('reads the layout and the zoom, keeping the panel width within bounds', () => {
+  it('reads the layout, keeping the panel width within bounds, and ignores unknown keys', () => {
     const read = (settings: unknown): Settings | undefined =>
       parseSettingsFile(JSON.stringify({ version: 1, settings }))?.settings;
     expect(
       read({ layout: { treatmentsPanelWidth: 455.6, downloadOptionsOpen: false }, zoomLevel: 1.5 }),
-    ).toMatchObject({
+    ).toEqual({
+      ...DEFAULT_SETTINGS,
       layout: { treatmentsPanelWidth: 456, downloadOptionsOpen: false },
-      zoomLevel: 1.5,
     });
     expect(read({ layout: { treatmentsPanelWidth: 10 } })?.layout.treatmentsPanelWidth).toBe(280);
     expect(read({ layout: { treatmentsPanelWidth: 5000 } })?.layout.treatmentsPanelWidth).toBe(640);
@@ -280,8 +279,6 @@ describe('parseSettingsFile', () => {
       treatmentsPanelWidth: 340,
       downloadOptionsOpen: true,
     });
-    expect(read({ zoomLevel: 'big' })?.zoomLevel).toBe(0);
-    expect(read({ zoomLevel: null })?.zoomLevel).toBe(0);
   });
 
   it('reads the tool and the download options', () => {

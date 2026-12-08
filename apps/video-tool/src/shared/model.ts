@@ -124,11 +124,6 @@ export interface Settings {
   readonly tool: ToolId;
   readonly download: DownloadOptions;
   readonly layout: LayoutSettings;
-  /**
-   * The window's zoom level, as Electron counts it: 0 is 100%, each level 20% more. The main process
-   * keeps it: saved as the window closes, applied as it opens.
-   */
-  readonly zoomLevel: number;
 }
 
 /** The tools of the window, in the order the navigation lists them. */
@@ -263,7 +258,6 @@ export const DEFAULT_SETTINGS: Settings = {
   tool: 'treatments',
   download: DEFAULT_DOWNLOAD_OPTIONS,
   layout: DEFAULT_LAYOUT,
-  zoomLevel: 0,
 };
 
 /** Where a video of the list stands. Only `running` changes often (progress). */

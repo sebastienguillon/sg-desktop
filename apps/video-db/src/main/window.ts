@@ -4,7 +4,6 @@ import type { BrowserWindow } from 'electron';
 import path from 'node:path';
 import windowsIcon from '../../build/icon.ico';
 import linuxIcon from '../../build/icons/256x256.png';
-import { handleZoom } from './zoom';
 
 export interface MainWindowOptions {
   readonly url: string;
@@ -44,8 +43,5 @@ export function createMainWindow({ url, preload, stateFile }: MainWindowOptions)
     isExternalPage,
     icon: windowIcon(),
     ...(stateFile === undefined ? {} : { stateFile }),
-    onZoom: (window) => {
-      handleZoom(window);
-    },
   });
 }

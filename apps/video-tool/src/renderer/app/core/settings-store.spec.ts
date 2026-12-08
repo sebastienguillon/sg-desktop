@@ -11,7 +11,6 @@ const stored: Settings = {
   tool: 'download',
   download: { ...DEFAULT_DOWNLOAD_OPTIONS, quality: '1080', folder: 'E:\\Vidéos\\日本' },
   layout: { treatmentsPanelWidth: 420, downloadOptionsOpen: false },
-  zoomLevel: 1.5,
 };
 
 describe('SettingsStore', () => {

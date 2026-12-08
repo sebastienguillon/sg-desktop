@@ -1,5 +1,5 @@
 import type { MenuItemConstructorOptions } from 'electron';
-import { Menu, webContents } from 'electron';
+import { BrowserWindow, Menu } from 'electron';
 import type { ZoomCommand } from './zoom';
 import { zoom } from './zoom';
 
@@ -9,10 +9,9 @@ export interface AppMenuOptions {
 }
 
 /**
- * Electron's default menu, except for View › Actual Size, Zoom In and Zoom Out, which zoom as the
- * keys and the wheel do (see `handleZoom`): by the same steps, within the same limits. Electron's
- * own zoom items have no limits. Development items (reload, force reload, DevTools) are included
- * only when `dev` is true.
+ * Electron's default menu, with zoom items that step like the zoom shortcuts. The shortcuts are
+ * handled by `handleZoom`, on any keyboard layout; the accelerators here are for display only.
+ * Development items (reload, force reload, DevTools) are included only when `dev` is true.
  */
 export function appMenuTemplate(
   platform: NodeJS.Platform,
@@ -25,11 +24,10 @@ export function appMenuTemplate(
   ): MenuItemConstructorOptions => ({
     label,
     accelerator,
-    // The page that has the focus, as Electron's items do: the developer tools' too.
-    click: () => {
-      const focused = webContents.getFocusedWebContents();
-      if (focused !== null) {
-        zoom(focused, command);
+    registerAccelerator: false,
+    click: (_item, window) => {
+      if (window instanceof BrowserWindow) {
+        zoom(window, command, platform);
       }
     },
   });
@@ -59,7 +57,7 @@ export function appMenuTemplate(
   ];
 }
 
-/** Must run once the app is ready, before the window opens. */
+/** Builds and installs the application menu. Must run once the app is ready, before windows open. */
 export function setAppMenu(options: AppMenuOptions = {}): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate(process.platform, options)));
 }

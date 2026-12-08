@@ -1,5 +1,5 @@
-import { trafficLightPosition } from '@sg/electron-kit/main';
 import type { BrowserWindow, Input } from 'electron';
+import { trafficLightPosition } from './chrome';
 
 /**
  * Zoom steps, as in Chrome: each shortcut, menu item or wheel notch moves to the next one. Chromium
@@ -9,15 +9,18 @@ export const ZOOM_FACTORS = [
   0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3,
 ] as const;
 
+/** In or out by a step, or back to 100%. */
 export type ZoomCommand = 'in' | 'out' | 'reset';
 
 /** Zoom factors read back from Chromium are not exact. */
 const EPSILON = 0.001;
 
 /**
- * The zoom shortcut `input` is, if any: Ctrl (⌘ on macOS) with +, = (zoom in without Shift), - or 0,
- * keypad included. Matching the character typed rather than the key's position, as menu
- * accelerators do, makes them work on every keyboard layout (on AZERTY, - is the 6 key and 0 is à).
+ * The zoom shortcut `input` is, if any: Ctrl (⌘ on macOS, never both) with +, = (zoom in without
+ * Shift), - or 0, keypad included. Matching the character typed rather than the key's position, as
+ * menu accelerators do, makes them work on every keyboard layout (on AZERTY, - is the 6 key and 0
+ * is à, so the 0 keys also reset by their code). `null` for any other key, key releases, or Alt
+ * (Windows reports AltGr as Ctrl+Alt).
  */
 export function zoomCommand(
   input: Pick<Input, 'type' | 'key' | 'code' | 'control' | 'meta' | 'alt'>,
@@ -53,32 +56,40 @@ export function nextZoomFactor(current: number, command: ZoomCommand): number {
   }
 }
 
-export function zoom(window: BrowserWindow, command: ZoomCommand): void {
+/** Steps `window` in or out along `ZOOM_FACTORS`, or back to 100%, and fits macOS title-bar chrome. */
+export function zoom(
+  window: BrowserWindow,
+  command: ZoomCommand,
+  platform: NodeJS.Platform = process.platform,
+): void {
   const { webContents } = window;
   webContents.setZoomFactor(nextZoomFactor(webContents.getZoomFactor(), command));
-  fitTitleBar(window);
+  fitTitleBar(window, platform);
 }
 
 /**
  * Zoom shortcuts on any keyboard layout, and Ctrl + mouse wheel, which Electron leaves to apps.
  * Chromium sends no wheel zoom on macOS, where ⌘ + wheel scrolls, as in Chrome.
  */
-export function handleZoom(window: BrowserWindow): void {
+export function handleZoom(
+  window: BrowserWindow,
+  platform: NodeJS.Platform = process.platform,
+): void {
   const { webContents } = window;
   webContents.on('before-input-event', (event, input) => {
-    const command = zoomCommand(input, process.platform);
+    const command = zoomCommand(input, platform);
     if (command !== null) {
       // Also keeps the menu's accelerator from zooming a second time.
       event.preventDefault();
-      zoom(window, command);
+      zoom(window, command, platform);
     }
   });
   webContents.on('zoom-changed', (_event, direction) => {
-    zoom(window, direction);
+    zoom(window, direction, platform);
   });
   // A new document starts with the remembered zoom, but without `--zoom`.
   webContents.on('dom-ready', () => {
-    fitTitleBar(window);
+    fitTitleBar(window, platform);
   });
 }
 
@@ -86,8 +97,8 @@ export function handleZoom(window: BrowserWindow): void {
  * On macOS, the toolbar doubles as the title bar: the traffic lights move down as it grows, and the
  * renderer is given the zoom (`--zoom`) to keep the room it leaves them the same width on screen.
  */
-function fitTitleBar(window: BrowserWindow): void {
-  if (process.platform !== 'darwin') {
+function fitTitleBar(window: BrowserWindow, platform: NodeJS.Platform): void {
+  if (platform !== 'darwin') {
     return;
   }
   const factor = window.webContents.getZoomFactor();

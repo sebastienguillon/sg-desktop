@@ -2,6 +2,8 @@ export { TOOLBAR_HEIGHT, TRAFFIC_LIGHTS, trafficLightPosition, WINDOW_BACKGROUND
 export type { WindowBackground } from './chrome';
 export { fileResponse, parseRange } from './file-response';
 export type { ByteRange, FileResponseOptions } from './file-response';
+export { appMenuTemplate, setAppMenu } from './menu';
+export type { AppMenuOptions } from './menu';
 export {
   APP_ORIGIN,
   appFile,
@@ -37,3 +39,5 @@ export type {
   WindowSize,
   WindowState,
 } from './window-bounds';
+export { handleZoom, nextZoomFactor, zoom, ZOOM_FACTORS, zoomCommand } from './zoom';
+export type { ZoomCommand } from './zoom';

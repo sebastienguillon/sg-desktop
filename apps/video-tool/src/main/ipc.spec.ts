@@ -663,10 +663,10 @@ describe('parseLayout', () => {
     }
   });
 
-  it('takes the layout in a settings patch, but never the zoom', () => {
+  it('takes the layout in a settings patch, and refuses unknown keys', () => {
     const layout = { treatmentsPanelWidth: 300, downloadOptionsOpen: true };
     expect(parseSettingsPatch({ layout })).toEqual({ layout });
-    expect(() => parseSettingsPatch({ zoomLevel: 2 })).toThrow('Invalid settings.');
+    expect(() => parseSettingsPatch({ extra: 2 })).toThrow('Invalid settings.');
   });
 });
 

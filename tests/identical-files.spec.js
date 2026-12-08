@@ -37,9 +37,6 @@ const GROUPS = [
     apps: ['sg-tag', 'video-db'],
     files: [
       'scripts/electron-node.ts',
-      'src/main/menu.ts',
-      'src/main/zoom.spec.ts',
-      'src/main/zoom.ts',
       'src/renderer/app/app.config.ts',
       'src/renderer/app/app.css',
       'src/renderer/app/ui/format/duration-pipe.ts',

@@ -7,12 +7,13 @@
   "exports": {
     "./shared": "./src/shared/index.ts",
     "./preload": "./src/preload/index.ts",
+    "./node": "./src/node/index.ts",
     "./main": "./src/main/index.ts"
   },
   "scripts": {
     "lint": "eslint --max-warnings 0 .",
     "lint:fix": "eslint --fix .",
-    "typecheck": "tsc -p tsconfig.preload.json --noEmit && tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
+    "typecheck": "tsc -p tsconfig.preload.json --noEmit && tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {

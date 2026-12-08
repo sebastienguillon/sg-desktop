@@ -29,7 +29,7 @@ const kitOnlyAllowlist = [];
 /**
  * The kit entry points written for one layer: `@sg/ui` is Angular code for the renderer, and the
  * main and preload entries of `@sg/electron-kit` use Electron APIs only those layers have.
- * `@sg/electron-kit/shared` is for every layer.
+ * `@sg/electron-kit/node` is for Node-capable layers; `@sg/electron-kit/shared` is for every layer.
  */
 const layerKits = {
   '@sg/ui': 'renderer',
@@ -78,6 +78,11 @@ function layerImports({ name: layerName, node, electron, forbiddenLayers }, allo
                 group: ['node:*', ...nodeBuiltins],
                 message: 'Node built-ins are not available in this layer.',
               },
+              {
+                regex: '^@sg/electron-kit/node(?:/|$)',
+                message:
+                  '@sg/electron-kit/node requires Node.js and is not available in this layer.',
+              },
             ]),
         ...Object.entries(layerKits)
           .filter(([, kitLayer]) => kitLayer !== layerName)
@@ -94,9 +99,9 @@ function layerImports({ name: layerName, node, electron, forbiddenLayers }, allo
             ]
           : []),
         {
-          regex: '^@sg/electron-kit/(?:shared|preload|main)/',
+          regex: '^@sg/electron-kit/(?:shared|preload|node|main)/',
           message:
-            'Import from "@sg/electron-kit/shared", "@sg/electron-kit/preload" or "@sg/electron-kit/main", not a file inside it.',
+            'Import from "@sg/electron-kit/shared", "@sg/electron-kit/preload", "@sg/electron-kit/node" or "@sg/electron-kit/main", not a file inside it.',
         },
         {
           regex: '(?:^|/)packages/',

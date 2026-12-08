@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commonTail, pathSegments, samePath } from './paths';
+import { pathSegments, samePath } from './paths';
 
 describe('samePath', () => {
   it('compares Unicode NFC forms, ignoring case only where volumes do', () => {
@@ -22,16 +22,5 @@ describe('pathSegments', () => {
       'Pictures',
     ]);
     expect(pathSegments('\\\\nas\\photos', 'win32')).toEqual(['nas', 'photos']);
-  });
-});
-
-describe('commonTail', () => {
-  it('counts the trailing segments both paths share', () => {
-    expect(commonTail(['a', 'Pictures', '2024', 'x.jpg'], ['b', 'Photos', '2024', 'x.jpg'])).toBe(
-      2,
-    );
-    expect(commonTail(['2024', 'x.jpg'], ['old', '2024', 'x.jpg'])).toBe(2);
-    expect(commonTail(['x.jpg'], ['y.jpg'])).toBe(0);
-    expect(commonTail([], ['x.jpg'])).toBe(0);
   });
 });

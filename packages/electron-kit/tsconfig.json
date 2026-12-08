@@ -26,6 +26,7 @@
   "files": [],
   "references": [
     { "path": "./tsconfig.preload.json" },
+    { "path": "./tsconfig.node.json" },
     { "path": "./tsconfig.main.json" },
     { "path": "./tsconfig.spec.json" }
   ]

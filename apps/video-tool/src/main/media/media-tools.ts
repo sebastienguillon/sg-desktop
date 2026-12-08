@@ -1,6 +1,6 @@
+import { findExecutable, mediaToolSearchDirs } from '@sg/electron-kit/node';
 import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import { ENV } from '@shared/product';
-import { accessSync, constants, statSync } from 'node:fs';
 import path from 'node:path';
 import { execTool } from './exec';
 
@@ -62,12 +62,6 @@ export function fpsModeArgs(
   return [features.fpsMode ?? CURRENT_FEATURES.fpsMode, mode];
 }
 
-/** Package-manager locations that GUI-launched apps do not get on their PATH (macOS, Linux). */
-const WELL_KNOWN_DIRS =
-  process.platform === 'win32'
-    ? []
-    : ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/snap/bin'];
-
 const RUN_TIMEOUT_MS = 15_000;
 
 /**
@@ -78,7 +72,7 @@ const RUN_TIMEOUT_MS = 15_000;
  */
 export async function loadMediaTools(resourcesDir: string | null): Promise<MediaTools | null> {
   return loadMediaToolsIn(
-    searchDirs(resourcesDir),
+    mediaToolSearchDirs({ envVar: ENV.ffmpegDir, resourcesDir }),
     resourcesDir === null ? null : bundledDir(resourcesDir),
   );
 }
@@ -91,8 +85,8 @@ export async function loadMediaToolsIn(
   dirs: readonly string[],
   bundled: string | null = null,
 ): Promise<MediaTools | null> {
-  const ffmpeg = find('ffmpeg', dirs);
-  const ffprobe = find('ffprobe', dirs);
+  const ffmpeg = findExecutable('ffmpeg', dirs);
+  const ffprobe = findExecutable('ffprobe', dirs);
   if (ffmpeg === null || ffprobe === null) {
     log.warn(`Not found: ${ffmpeg === null ? 'ffmpeg' : 'ffprobe'}. Searched ${dirs.join(', ')}`);
     return null;
@@ -184,46 +178,6 @@ async function probeFeatures(ffmpeg: string): Promise<MediaFeatures> {
 /** Where the app ships its own ffmpeg and ffprobe, if it does. */
 function bundledDir(resourcesDir: string): string {
   return path.join(resourcesDir, 'bin');
-}
-
-function searchDirs(resourcesDir: string | null): string[] {
-  return [
-    process.env[ENV.ffmpegDir],
-    resourcesDir === null ? undefined : bundledDir(resourcesDir),
-    ...pathDirs(process.env['PATH']),
-    ...WELL_KNOWN_DIRS,
-  ].filter((dir): dir is string => dir !== undefined && dir.trim() !== '');
-}
-
-/**
- * The absolute folders of `value`, a PATH, in order. Relative entries are left out: Video Tool
- * never runs a program found from wherever it was started.
- */
-export function pathDirs(value: string | undefined): string[] {
-  return (
-    (value ?? '')
-      .split(path.delimiter)
-      // PATH entries may be quoted on Windows.
-      .map((dir) => dir.trim().replace(/^"(.*)"$/, '$1'))
-      .filter((dir) => dir !== '' && path.isAbsolute(dir))
-  );
-}
-
-function find(name: string, dirs: readonly string[]): string | null {
-  const file = process.platform === 'win32' ? `${name}.exe` : name;
-  for (const dir of dirs) {
-    // PATH entries may be quoted on Windows.
-    const candidate = path.resolve(dir.replace(/^"(.*)"$/, '$1'), file);
-    try {
-      accessSync(candidate, constants.X_OK);
-      if (statSync(candidate).isFile()) {
-        return candidate;
-      }
-    } catch {
-      // Not here; keep looking.
-    }
-  }
-  return null;
 }
 
 /**

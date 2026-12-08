@@ -6,17 +6,19 @@ how an app uses it.
 
 ## Entry points
 
-Three, mirroring the process layers of an Electron app, exported as raw TypeScript source with no
+Four, mirroring the process layers of an Electron app, exported as raw TypeScript source with no
 build step:
 
 - `@sg/electron-kit/shared` (`src/shared/index.ts`): no Node, no Electron. Every app layer
   (renderer, preload, main, worker) may import it.
 - `@sg/electron-kit/preload` (`src/preload/index.ts`): no Node; bundles into a sandboxed CommonJS
   preload script. Only an app's preload layer may import it.
+- `@sg/electron-kit/node` (`src/node/index.ts`): Node (`node:` specifiers), no Electron, no native
+  addons. Main processes, workers and Node scripts may import it.
 - `@sg/electron-kit/main` (`src/main/index.ts`): Node (`node:` specifiers) and Electron main-process
   APIs. Only an app's main layer may import it.
 
-An app imports one of these three entry points, never an internal file under `src/`.
+An app imports one of these four entry points, never an internal file under `src/`.
 
 ## Rules
 
@@ -32,11 +34,11 @@ An app imports one of these three entry points, never an internal file under `sr
 
 1. A piece moves to a package when at least two apps hold it today. Start from the best copy, and
    keep what the others do that it lacks.
-2. Place the piece and its spec in the narrowest layer it needs (`src/shared/`, `src/preload/`, or
-   `src/main/`), and export it from that layer's `index.ts`.
+2. Place the piece and its spec in the narrowest layer it needs (`src/shared/`, `src/preload/`,
+   `src/node/`, or `src/main/`), and export it from that layer's `index.ts`.
 3. Wire every app that holds a copy, one at a time: SG Tag, then Video Tool, then VideoDB:
    - `"@sg/electron-kit": "workspace:*"` in `devDependencies`.
-   - The three `@sg/electron-kit/*` `paths` entries in `tsconfig.base.json`.
+   - The four `@sg/electron-kit/*` `paths` entries in `tsconfig.base.json`.
 4. Delete every app's own copy in the same pull request, and run each app's check command.
 
 ## Commands

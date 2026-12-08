@@ -3,7 +3,7 @@ import type { TagExportResult } from '@shared/model';
 import type { WorkerHostApi } from '@shared/worker-api';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { exportFileName, exportTags, isInside } from './tag-transfer';
+import { exportFileName, exportTags } from './tag-transfer';
 
 describe('exportTags', () => {
   const dataDir = path.resolve('/profile/SG Tag');
@@ -52,40 +52,6 @@ describe('exportTags', () => {
       );
     }
     expect(calls).toEqual([]);
-  });
-});
-
-describe('isInside', () => {
-  it('ignores case on macOS and Windows, and Unicode normalization on macOS', () => {
-    const mac = '/Users/Sébastien/Library/Application Support/SG Tag';
-    expect(
-      isInside(mac, '/users/SÉBASTIEN/library/application support/sg tag/library.db', 'darwin'),
-    ).toBe(true);
-    expect(isInside(mac, `${mac.normalize('NFD')}/library.db`, 'darwin')).toBe(true);
-
-    const windows = 'C:\\Users\\Seb\\AppData\\Roaming\\SG Tag';
-    expect(isInside(windows, 'c:\\users\\seb\\appdata\\roaming\\sg tag\\library.db', 'win32')).toBe(
-      true,
-    );
-    expect(isInside(windows, 'C:/Users/Seb/AppData/Roaming/SG Tag/exports/a.jsonl', 'win32')).toBe(
-      true,
-    );
-  });
-
-  it('respects case on Linux', () => {
-    const linux = '/home/seb/.config/SG Tag';
-    expect(isInside(linux, '/home/seb/.config/SG Tag/library.db', 'linux')).toBe(true);
-    expect(isInside(linux, '/home/seb/.config/sg tag/library.db', 'linux')).toBe(false);
-  });
-
-  it('includes the folder itself, but not its parent or a folder sharing its name', () => {
-    const data = '/Users/seb/Library/Application Support/SG Tag';
-    expect(isInside(data, data, 'darwin')).toBe(true);
-    expect(isInside(data, `${data}/`, 'darwin')).toBe(true);
-    expect(isInside(data, `${data}/..tags.jsonl`, 'darwin')).toBe(true);
-    expect(isInside(data, '/Users/seb/Library/Application Support', 'darwin')).toBe(false);
-    expect(isInside(data, `${data}/../tags.jsonl`, 'darwin')).toBe(false);
-    expect(isInside(data, `${data} backups/tags.jsonl`, 'darwin')).toBe(false);
   });
 });
 

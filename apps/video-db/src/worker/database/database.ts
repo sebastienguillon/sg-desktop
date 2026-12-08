@@ -32,7 +32,7 @@ export function openDatabase(file: string, options: OpenOptions = {}): Db {
       throw new NewerCatalogError();
     }
     if (existed && current < MIGRATIONS.length && options.backupDir !== undefined) {
-      backupBeforeMigration(db, options.backupDir, current, (options.now ?? Date.now)());
+      backupBeforeMigration(db, options.backupDir, 'catalog', current, (options.now ?? Date.now)());
     }
     migrate(db);
   } catch (error) {

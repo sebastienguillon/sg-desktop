@@ -361,14 +361,30 @@ describe('Library', () => {
   });
 
   it('copies the catalog once a day when it is opened, once it lists a folder', async () => {
+    const backupsDir = path.join(dataDir, 'backups');
     library.start();
-    expect(existsSync(path.join(dataDir, 'backups'))).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(existsSync(backupsDir)).toBe(false);
 
     await client.call('addRoot', films, 'films');
     library.start();
-    library.start();
+    await vi.waitFor(() => {
+      expect(existsSync(backupsDir)).toBe(true);
+      expect(readdirSync(backupsDir)).toHaveLength(1);
+    }, WAIT);
 
-    expect(readdirSync(path.join(dataDir, 'backups'))).toHaveLength(1);
+    library.start();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(readdirSync(backupsDir)).toHaveLength(1);
+  });
+
+  it('cancels a scheduled daily backup when closed before it runs', async () => {
+    await client.call('addRoot', films, 'films');
+    library.start();
+    await library.close();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(existsSync(path.join(dataDir, 'backups'))).toBe(false);
   });
 
   it('keeps the catalog from one launch to the next', async () => {

@@ -194,8 +194,8 @@ describe('the catalog database', () => {
     it('makes one copy a day', () => {
       const db = openDatabase(file);
 
-      const first = backupDaily(db, backupDir, NOON);
-      const again = backupDaily(db, backupDir, NOON + 60_000);
+      const first = backupDaily(db, backupDir, 'catalog', NOON);
+      const again = backupDaily(db, backupDir, 'catalog', NOON + 60_000);
 
       expect(first).toBe(path.join(backupDir, 'catalog-2026-11-29.db'));
       expect(again).toBeNull();
@@ -207,7 +207,7 @@ describe('the catalog database', () => {
       const db = openDatabase(file);
       db.prepare('INSERT INTO roots (path, created_at) VALUES (?, ?)').run('/films', 1);
 
-      const copy = backupDaily(db, backupDir, NOON);
+      const copy = backupDaily(db, backupDir, 'catalog', NOON);
 
       const copied = new Database(copy ?? '');
       expect(copied.prepare('SELECT path FROM roots').pluck().all()).toEqual(['/films']);
@@ -218,11 +218,11 @@ describe('the catalog database', () => {
     it('keeps the latest daily copies, and every copy made before a migration', () => {
       const db = openDatabase(file);
       for (let day = 0; day < DAILY_BACKUPS_KEPT + 3; day++) {
-        backupDaily(db, backupDir, NOON + day * DAY);
+        backupDaily(db, backupDir, 'catalog', NOON + day * DAY);
       }
       writeFileSync(path.join(backupDir, 'catalog-before-migration-2-1.db'), '');
 
-      backupDaily(db, backupDir, NOON + (DAILY_BACKUPS_KEPT + 3) * DAY);
+      backupDaily(db, backupDir, 'catalog', NOON + (DAILY_BACKUPS_KEPT + 3) * DAY);
 
       const kept = readdirSync(backupDir).sort();
       expect(kept).toHaveLength(DAILY_BACKUPS_KEPT + 1);

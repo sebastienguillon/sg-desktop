@@ -46,10 +46,11 @@ Four commitments define SG Tag, and future work must not trade any of them away:
 - Libraries are ordinary folders, including external drives and network shares that come and go.
 - Video thumbnails and metadata use `ffmpeg`/`ffprobe` when present; macOS and Windows fall back to
   the system thumbnailer without them.
-- The data folder (shown in Settings) holds the only live copy of the tags, so users must back it up
-  or export them: Export tags… saves them to a file the user chooses, and Import tags… adds them
-  back, on this computer or another. Tags are not visible to other apps except through a tags
-  export.
+- The data folder (shown in Settings) holds `library.db`, automatic copies in `backups/` (daily
+  copies, seven latest kept, plus copies before schema migrations), `window-state.json` and
+  `thumbnails/`. For a backup off this computer, Export tags… saves tags to a file the user chooses,
+  and Import tags… adds them back, on this computer or another. Tags are not visible to other apps
+  except through a tags export.
 - Status: alpha (2026.12.0-alpha.1), released through GitHub.
 
 ## Capabilities and Constraints

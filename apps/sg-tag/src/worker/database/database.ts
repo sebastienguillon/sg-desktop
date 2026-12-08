@@ -1,14 +1,24 @@
 import { NEWER_LIBRARY_MESSAGE } from '@shared/worker-api';
 import Database from 'better-sqlite3';
+import { existsSync } from 'node:fs';
+import { backupBeforeMigration } from './backup';
 import { MIGRATIONS } from './migrations';
 
 export type Db = Database.Database;
 
+export interface OpenOptions {
+  /** Where a copy of the library goes before a migration changes it; none is made without it. */
+  readonly backupDir?: string;
+  readonly now?: () => number;
+}
+
 /**
- * Opens (or creates) the library database and brings its schema up to date. Throws
- * `NewerLibraryError` for a library this build cannot read.
+ * Opens (or creates) the library database and brings its schema up to date, after copying it to
+ * `backupDir` when it has migrations to run. Throws `NewerLibraryError` for a library this build
+ * cannot read.
  */
-export function openDatabase(file: string): Db {
+export function openDatabase(file: string, options: OpenOptions = {}): Db {
+  const existed = file !== ':memory:' && existsSync(file);
   const db = new Database(file);
   db.pragma('journal_mode = WAL');
   db.pragma('synchronous = NORMAL');
@@ -17,6 +27,13 @@ export function openDatabase(file: string): Db {
   db.pragma('cache_size = -65536'); // 64 MiB
   db.pragma('mmap_size = 268435456'); // 256 MiB
   try {
+    const current = schemaVersion(db);
+    if (current > MIGRATIONS.length) {
+      throw new NewerLibraryError();
+    }
+    if (existed && current < MIGRATIONS.length && options.backupDir !== undefined) {
+      backupBeforeMigration(db, options.backupDir, 'library', current, (options.now ?? Date.now)());
+    }
     migrate(db);
   } catch (error) {
     // Nobody else can close it: the caller never gets the database it could not open.
@@ -38,12 +55,16 @@ export class NewerLibraryError extends Error {
   }
 }
 
+export function schemaVersion(db: Db): number {
+  return db.pragma('user_version', { simple: true }) as number;
+}
+
 /**
  * Applies the migrations the database has not had yet, each in its own transaction. Throws
  * `NewerLibraryError`, changing nothing, when it has had more than this build knows.
  */
 export function migrate(db: Db): void {
-  const current = db.pragma('user_version', { simple: true }) as number;
+  const current = schemaVersion(db);
   if (current > MIGRATIONS.length) {
     throw new NewerLibraryError();
   }

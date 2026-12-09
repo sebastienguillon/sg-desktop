@@ -1,9 +1,12 @@
 import { FRAME_FILE } from '@shared/desktop-api';
-import { createLogger } from '@sg/electron-kit/shared';
+import { createLimiter, createLogger } from '@sg/electron-kit/shared';
 import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const log = createLogger('frames');
+
+/** Maximum concurrent frame captures so rapid clicks never oversubscribe ffmpeg. */
+const MAX_CONCURRENT_FRAMES = 2;
 
 /** A signature of the current scheme (see `signature.ts`): what names the frame of the content. */
 const SIGNATURE = /^s1:([0-9a-f]{32})$/;
@@ -29,6 +32,8 @@ export class Frames {
   private known: Set<string> | null = null;
   /** Frames being taken: asked twice, a frame is taken once. */
   private readonly pending = new Map<string, Promise<string>>();
+  /** Caps parallel ffmpeg captures across distinct files. */
+  private readonly limit = createLimiter(MAX_CONCURRENT_FRAMES);
   /** Aborted by `stop()`: cuts short running ffmpeg grabs and stops further writes. */
   private readonly stopping = new AbortController();
 
@@ -62,20 +67,20 @@ export class Frames {
     }
     let pending = this.pending.get(name);
     if (pending === undefined) {
-      pending = render(this.stopping.signal)
-        .then((jpeg) => {
-          this.stopping.signal.throwIfAborted();
-          mkdirSync(this.dir, { recursive: true });
-          // Complete or not there: written beside its place, then put in it.
-          const partial = path.join(this.dir, `${name}.part`);
-          writeFileSync(partial, jpeg);
-          renameSync(partial, path.join(this.dir, name));
-          this.names().add(name);
-          return name;
-        })
-        .finally(() => {
-          this.pending.delete(name);
-        });
+      pending = this.limit(async () => {
+        this.stopping.signal.throwIfAborted();
+        const jpeg = await render(this.stopping.signal);
+        this.stopping.signal.throwIfAborted();
+        mkdirSync(this.dir, { recursive: true });
+        // Complete or not there: written beside its place, then put in it.
+        const partial = path.join(this.dir, `${name}.part`);
+        writeFileSync(partial, jpeg);
+        renameSync(partial, path.join(this.dir, name));
+        this.names().add(name);
+        return name;
+      }).finally(() => {
+        this.pending.delete(name);
+      });
       this.pending.set(name, pending);
     }
     return pending;

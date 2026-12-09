@@ -52,6 +52,7 @@ export class TitleLookup {
 
   /** Opens the dialog on `title` and, when a key is known, searches for it at once. */
   open(title: TitleToLookUp, subject: LookupSubject = 'film'): void {
+    this.turn++;
     this.title.set(title);
     this.subject.set(subject);
     this.name.set(title.name);
@@ -59,7 +60,10 @@ export class TitleLookup {
     this.candidates.set(null);
     this.error.set(null);
     this.busy.set(null);
-    this.dialog().nativeElement.showModal();
+    const dialog = this.dialog().nativeElement;
+    if (!dialog.open) {
+      dialog.showModal();
+    }
     if (this.ready()) {
       void this.search();
     }
@@ -110,25 +114,36 @@ export class TitleLookup {
     if (title === null || this.busy() !== null) {
       return;
     }
+    const turn = ++this.turn;
     this.error.set(null);
     this.busy.set('applying');
     try {
       await this.worker.call('applyMatch', title.id, candidate.tmdbId, rename);
-      this.close();
+      if (turn === this.turn) {
+        this.close();
+      }
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : String(error));
+      if (turn === this.turn) {
+        this.error.set(error instanceof Error ? error.message : String(error));
+      }
     } finally {
-      this.busy.set(null);
+      if (turn === this.turn) {
+        this.busy.set(null);
+      }
     }
   }
 
   protected close(): void {
-    this.dialog().nativeElement.close();
+    const dialog = this.dialog().nativeElement;
+    if (dialog.open) {
+      dialog.close();
+    }
   }
 
   /** The dialog closed, by a choice, Cancel or Escape: an answer still on its way is not shown. */
   protected onClose(): void {
     this.turn++;
     this.title.set(null);
+    this.busy.set(null);
   }
 }

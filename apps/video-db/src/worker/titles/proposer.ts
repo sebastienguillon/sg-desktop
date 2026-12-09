@@ -6,6 +6,14 @@ import type { KnownName, TitlesRepository } from './titles-repository';
 
 function prepareStatements(db: Db) {
   return {
+    hasPending: db
+      .prepare<[], number>(
+        `SELECT EXISTS (
+           SELECT 1 FROM files f JOIN roots r ON r.id = f.root_id
+           WHERE r.kind = 'films' AND f.proposed_at IS NULL
+         )`,
+      )
+      .pluck(),
     files: db.prepare<[], NamedFile & { readonly pending: number }>(`
       SELECT f.id, f.root_id AS rootId, f.dir, f.name, f.ext, f.size, f.signature,
         f.proposed_at IS NULL AS pending
@@ -39,6 +47,9 @@ export class Proposer {
 
   /** Resolves with the ids of the films that were made or given files. */
   run(now: number): number[] {
+    if (this.statements.hasPending.get() !== 1) {
+      return [];
+    }
     const files = this.statements.files.all();
     const pending = new Set(files.filter((file) => file.pending !== 0).map((file) => file.id));
     if (pending.size === 0) {
@@ -49,7 +60,12 @@ export class Proposer {
     this.db.transaction(() => {
       const filmsOfFile = new Map<number, number[]>();
       for (const { fileId, titleId } of this.titles.allLinks()) {
-        filmsOfFile.set(fileId, [...(filmsOfFile.get(fileId) ?? []), titleId]);
+        const list = filmsOfFile.get(fileId);
+        if (list === undefined) {
+          filmsOfFile.set(fileId, [titleId]);
+        } else {
+          list.push(titleId);
+        }
       }
       const byName = Map.groupBy(this.titles.knownNames(), (known) => nameKey(known.name));
       for (const proposal of proposals) {

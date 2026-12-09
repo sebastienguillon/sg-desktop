@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -9,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { PersonCredit, PersonDetail as Person, PersonSummary } from '@shared/model';
 import { FilmsStore } from '../../core/films-store';
 import { PeopleStore } from '../../core/people-store';
@@ -17,6 +19,8 @@ import { WorkerClient } from '../../core/worker-client';
 import { SavedValue } from '../../ui/saved-value';
 import { PersonPicker } from '../person-picker/person-picker';
 import { personFacts } from '../person-words';
+
+const log = createLogger('person');
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -54,6 +58,7 @@ export class PersonDetail {
   private readonly series = inject(SeriesStore);
   private readonly worker = inject(WorkerClient);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly picker = viewChild.required(PersonPicker);
 
   /** The person to show. */
@@ -75,11 +80,16 @@ export class PersonDetail {
       this.store.revision();
       this.worker.generation();
       untracked(() => {
-        void this.worker.call('getPerson', id).then((person) => {
-          if (this.personId() === id) {
-            this.person.set(person);
-          }
-        });
+        void this.worker
+          .call('getPerson', id)
+          .then((person) => {
+            if (!this.destroyRef.destroyed && this.personId() === id) {
+              this.person.set(person);
+            }
+          })
+          .catch((error: unknown) => {
+            log.warn('Cannot read person:', error);
+          });
       });
     });
   }

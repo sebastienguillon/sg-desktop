@@ -8,6 +8,14 @@ import type { EpisodePlace, KnownShow, ShowsRepository } from './shows-repositor
 
 function prepareStatements(db: Db) {
   return {
+    hasPending: db
+      .prepare<[], number>(
+        `SELECT EXISTS (
+           SELECT 1 FROM files f JOIN roots r ON r.id = f.root_id
+           WHERE r.kind = 'series' AND f.proposed_at IS NULL
+         )`,
+      )
+      .pluck(),
     files: db.prepare<[], NamedFile & { readonly pending: number }>(`
       SELECT f.id, f.root_id AS rootId, f.dir, f.name, f.ext, f.size, f.signature,
         f.proposed_at IS NULL AS pending
@@ -19,12 +27,49 @@ function prepareStatements(db: Db) {
   };
 }
 
+/** O(1) lookup index of episodes belonging to one show. */
+class ShowEpisodeIndex {
+  private readonly byNumber = new Map<string, number>();
+  private readonly byAired = new Map<string, number>();
+  private readonly byUnnamed = new Map<string, number>();
+
+  add(place: EpisodePlace, name: string): void {
+    if (place.number !== null) {
+      const key = `${place.season ?? ''}:${place.number}`;
+      if (!this.byNumber.has(key)) {
+        this.byNumber.set(key, place.titleId);
+      }
+    }
+    if (place.aired !== null && !this.byAired.has(place.aired)) {
+      this.byAired.set(place.aired, place.titleId);
+    }
+    if (place.number === null && place.aired === null) {
+      const key = `${place.season ?? ''}:${nameKey(name)}`;
+      if (!this.byUnnamed.has(key)) {
+        this.byUnnamed.set(key, place.titleId);
+      }
+    }
+  }
+
+  find(episode: ProposedEpisode): number | null {
+    if (episode.number !== null) {
+      return this.byNumber.get(`${episode.season ?? ''}:${episode.number}`) ?? null;
+    }
+    if (episode.aired !== null) {
+      return this.byAired.get(episode.aired) ?? null;
+    }
+    return this.byUnnamed.get(`${episode.season ?? ''}:${nameKey(episode.name)}`) ?? null;
+  }
+}
+
 /** What the catalog holds before a run: what the files of the run are placed by. */
 interface Known {
   /** The titles each file is a file of. */
   readonly titlesOfFile: ReadonlyMap<number, readonly number[]>;
   /** Where each episode is. */
   readonly places: ReadonlyMap<number, EpisodePlace>;
+  /** Episodes indexed per show for O(1) placement lookup. */
+  readonly byShow: Map<number, ShowEpisodeIndex>;
   /** The shows by the key of their name. */
   readonly showsByName: ReadonlyMap<string, readonly KnownShow[]>;
 }
@@ -54,6 +99,9 @@ export class SeriesProposer {
 
   /** Resolves with the ids of the shows that were made or given files. */
   run(now: number): number[] {
+    if (this.statements.hasPending.get() !== 1) {
+      return [];
+    }
     const files = this.statements.files.all();
     const pending = new Set(files.filter((file) => file.pending !== 0).map((file) => file.id));
     if (pending.size === 0) {
@@ -64,11 +112,28 @@ export class SeriesProposer {
     this.db.transaction(() => {
       const titlesOfFile = new Map<number, number[]>();
       for (const { fileId, titleId } of this.titles.allLinks()) {
-        titlesOfFile.set(fileId, [...(titlesOfFile.get(fileId) ?? []), titleId]);
+        const list = titlesOfFile.get(fileId);
+        if (list === undefined) {
+          titlesOfFile.set(fileId, [titleId]);
+        } else {
+          list.push(titleId);
+        }
+      }
+      const places = new Map<number, EpisodePlace>();
+      const byShow = new Map<number, ShowEpisodeIndex>();
+      for (const row of this.shows.placesWithNames()) {
+        places.set(row.titleId, row);
+        let index = byShow.get(row.showId);
+        if (index === undefined) {
+          index = new ShowEpisodeIndex();
+          byShow.set(row.showId, index);
+        }
+        index.add(row, row.name);
       }
       const known: Known = {
         titlesOfFile,
-        places: new Map(this.shows.places().map((place) => [place.titleId, place])),
+        places,
+        byShow,
         showsByName: Map.groupBy(this.shows.shows(), (show) => nameKey(show.name)),
       };
       const isMine = (file: ProposedFile | number): boolean => {
@@ -85,13 +150,16 @@ export class SeriesProposer {
           showOfFiles(proposal, known) ??
           showOfName(proposal, known.showsByName.get(nameKey(proposal.name)) ?? []) ??
           this.shows.createShow(proposal.name, proposal.source, proposal.year, now);
-        // Episodes made by this run, found as those of the catalog are.
-        const made: EpisodePlace[] = [];
+        let showIndex = known.byShow.get(showId);
+        if (showIndex === undefined) {
+          showIndex = new ShowEpisodeIndex();
+          known.byShow.set(showId, showIndex);
+        }
         for (const episode of episodes) {
           const episodeId =
             episodeOfCopies(episode, known) ??
-            episodeOfPlace(episode, showId, [...known.places.values(), ...made], this.titles) ??
-            this.createEpisode(showId, episode, proposal, now, made);
+            showIndex.find(episode) ??
+            this.createEpisode(showId, episode, proposal, now, showIndex);
           for (const file of episode.files.filter(isMine)) {
             this.titles.setLink({
               titleId: episodeId,
@@ -117,7 +185,7 @@ export class SeriesProposer {
     episode: ProposedEpisode,
     show: ProposedShow,
     now: number,
-    made: EpisodePlace[],
+    showIndex: ShowEpisodeIndex,
   ): number {
     const id = this.shows.createEpisode(
       showId,
@@ -130,13 +198,16 @@ export class SeriesProposer {
       },
       now,
     );
-    made.push({
-      titleId: id,
-      showId,
-      season: episode.season,
-      number: episode.number,
-      aired: episode.aired,
-    });
+    showIndex.add(
+      {
+        titleId: id,
+        showId,
+        season: episode.season,
+        number: episode.number,
+        aired: episode.aired,
+      },
+      episode.name,
+    );
     return id;
   }
 }
@@ -176,38 +247,6 @@ function episodeOfCopies(episode: ProposedEpisode, known: Known): number | null 
     episode.files.flatMap((file) =>
       (known.titlesOfFile.get(file.id) ?? []).filter((titleId) => known.places.has(titleId)),
     ),
-  );
-}
-
-/**
- * The episode of show `showId` at the place of the proposed one: the same season and number, or
- * day; for one placed by neither, the same season and name.
- */
-function episodeOfPlace(
-  episode: ProposedEpisode,
-  showId: number,
-  places: readonly EpisodePlace[],
-  titles: TitlesRepository,
-): number | null {
-  const mine = places.filter((place) => place.showId === showId);
-  if (episode.number !== null) {
-    return (
-      mine.find((place) => place.season === episode.season && place.number === episode.number)
-        ?.titleId ?? null
-    );
-  }
-  if (episode.aired !== null) {
-    return mine.find((place) => place.aired === episode.aired)?.titleId ?? null;
-  }
-  const key = nameKey(episode.name);
-  return (
-    mine.find(
-      (place) =>
-        place.number === null &&
-        place.aired === null &&
-        place.season === episode.season &&
-        nameKey(titles.get(place.titleId)?.name ?? '') === key,
-    )?.titleId ?? null
   );
 }
 

@@ -54,7 +54,9 @@ export class LookupsStore {
   }
 
   stop(): void {
-    void this.worker.call('cancelLookups');
+    void this.worker.call('cancelLookups').catch((error: unknown) => {
+      log.warn('Cannot cancel lookups:', error);
+    });
   }
 
   dismiss(report: LookupReport): void {

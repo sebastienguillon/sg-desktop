@@ -56,6 +56,7 @@ export function createTestCatalog(): TestCatalog {
   const roots = new RootsRepository(db);
   const disk = { ...DISK };
   const progress: ScanProgress[] = [];
+  let removed = 0;
 
   const addRoot = (name: string): RootRecord => {
     const folder = path.join(dir, name);
@@ -88,7 +89,18 @@ export function createTestCatalog(): TestCatalog {
       renameSync(toAbsolute(source.path, from), target);
     },
     remove: (relPath, given = root) => {
-      rmSync(toAbsolute(given.path, relPath));
+      const target = toAbsolute(given.path, relPath);
+      // On Windows, a background scanner can leave a newly unlinked file visible in readdir as
+      // delete-pending. Moving it outside the root first makes removal immediate to the next scan.
+      const trash = path.join(dir, '.removed');
+      mkdirSync(trash, { recursive: true });
+      const parked = path.join(trash, `${++removed}-${path.basename(target)}`);
+      renameSync(target, parked);
+      try {
+        rmSync(parked, { force: true });
+      } catch {
+        // Cleaned up when the temporary directory is disposed.
+      }
     },
     touch: (relPath, seconds, given = root) => {
       utimesSync(toAbsolute(given.path, relPath), seconds, seconds);

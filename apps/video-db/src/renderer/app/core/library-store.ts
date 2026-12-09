@@ -21,20 +21,47 @@ export class LibraryStore {
   readonly focusedIndex = this.list.focusedIndex;
   readonly focusedId = this.list.focusedId;
   readonly actionError = this.actions.error;
+  private readonly active = signal(0);
+  /** Parameters of the last search started; `null` while the list needs a refresh. */
+  private searchedKey: string | null = null;
+  private lastGeneration: number | null = null;
 
   constructor() {
     effect(() => {
-      this.query();
-      this.preferences.sort();
-      this.worker.generation();
+      const query = this.query();
+      const sort = this.preferences.sort();
+      const generation = this.worker.generation();
+      const isActive = this.active() > 0;
       untracked(() => {
-        this.search();
+        if (this.lastGeneration !== null && generation !== this.lastGeneration) {
+          this.list.deferForget(null);
+          this.searchedKey = null;
+        }
+        const params = JSON.stringify({ query, sort, generation });
+        if (isActive && this.searchedKey !== params) {
+          this.runSearch(query, sort, generation, params);
+        }
       });
     });
     this.worker.on('filesChanged', ({ ids }) => {
-      this.list.forget(ids);
-      this.search();
+      this.list.deferForget(ids);
+      this.searchedKey = null;
+      if (this.active() > 0) {
+        this.search();
+      }
     });
+  }
+
+  /** Marks this list as visible; returns a handle to release when the view leaves. */
+  activate(): () => void {
+    this.active.update((count) => count + 1);
+    let released = false;
+    return () => {
+      if (!released) {
+        released = true;
+        this.active.update((count) => count - 1);
+      }
+    };
   }
 
   /** Summary for a row, if loaded. Reactive: re-evaluates when summaries arrive. */
@@ -51,7 +78,28 @@ export class LibraryStore {
   }
 
   private search(): void {
-    const request = { query: this.query(), sort: this.preferences.sort() };
+    const query = this.query();
+    const sort = this.preferences.sort();
+    const generation = this.worker.generation();
+    if (this.lastGeneration !== null && generation !== this.lastGeneration) {
+      this.list.deferForget(null);
+      this.searchedKey = null;
+    }
+    const params = JSON.stringify({ query, sort, generation });
+    if (this.searchedKey !== params) {
+      this.runSearch(query, sort, generation, params);
+    }
+  }
+
+  private runSearch(
+    query: string,
+    sort: ReturnType<PreferencesStore['sort']>,
+    generation: number,
+    params: string,
+  ): void {
+    this.lastGeneration = generation;
+    this.searchedKey = params;
+    const request = { query, sort };
     this.list.search(JSON.stringify(request), () => this.worker.call('search', request));
   }
 }

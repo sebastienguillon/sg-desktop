@@ -81,6 +81,9 @@ function prepareStatements(db: Db) {
     count: db.prepare<[], number>(`SELECT COUNT(*) FROM titles WHERE kind = 'show'`).pluck(),
     shows: db.prepare<[], KnownShow>(`SELECT id, name, year FROM titles WHERE kind = 'show'`),
     places: db.prepare<[], EpisodePlace>(`SELECT ${PLACE_COLUMNS} FROM episodes e`),
+    placesWithNames: db.prepare<[], EpisodePlace & { readonly name: string }>(
+      `SELECT ${PLACE_COLUMNS}, t.name FROM episodes e JOIN titles t ON t.id = e.title_id`,
+    ),
     /** The places of the episodes of a show, with their names: their other names as JSON. */
     toMatch: db.prepare<[number], EpisodePlace & { name: string; otherNames: string }>(`
       SELECT ${PLACE_COLUMNS}, t.name,
@@ -179,6 +182,11 @@ export class ShowsRepository {
     return this.statements.places.all();
   }
 
+  /** Where every episode is, together with its stored title, for O(1) proposer indexing. */
+  placesWithNames(): (EpisodePlace & { readonly name: string })[] {
+    return this.statements.placesWithNames.all();
+  }
+
   place(id: number): EpisodePlace | undefined {
     return this.statements.place.get(id);
   }
@@ -192,6 +200,7 @@ export class ShowsRepository {
       const id = this.titles.create(
         { kind: 'episode', name: episode.name, nameSource: episode.nameSource, year: null },
         now,
+        false,
       );
       this.statements.insert.run({
         titleId: id,

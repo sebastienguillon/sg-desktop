@@ -24,11 +24,17 @@ export function stubLayout(): void {
     },
   );
   Element.prototype.scrollTo = () => undefined;
-  // jsdom shows no dialog: opening one marks it open, closing it says so.
+  // jsdom shows no dialog: match Chromium's modal state checks and close event.
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement): void {
+    if (this.open) {
+      throw new DOMException('The dialog is already open.', 'InvalidStateError');
+    }
     this.setAttribute('open', '');
   };
   HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement): void {
+    if (!this.open) {
+      return;
+    }
     this.removeAttribute('open');
     this.dispatchEvent(new Event('close'));
   };

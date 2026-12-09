@@ -12,6 +12,9 @@ import { foldText } from '../text/fold';
 import type { TitlesRepository } from '../titles/titles-repository';
 import { likeText } from '../titles/titles-repository';
 
+/** The trigram index finds text of three characters or more; shorter text uses LIKE. */
+const TRIGRAM = 3;
+
 /** What `is:` finds of a person. */
 const FILTERS: Readonly<Record<string, string>> = {
   director: `EXISTS (SELECT 1 FROM credits c WHERE c.person_id = p.id AND c.role = 'director')`,
@@ -133,6 +136,10 @@ export class PeopleRepository {
       const not = term.negated ? 'NOT ' : '';
       if (term.kind === 'is') {
         return `${not}${FILTERS[term.filter] ?? '1'}`;
+      }
+      if (Array.from(term.folded).length >= TRIGRAM) {
+        parameters.push(`"${term.folded.replaceAll('"', '""')}"`);
+        return `${not}p.id IN (SELECT rowid FROM people_fts WHERE people_fts MATCH ?)`;
       }
       const pattern = `%${likeText(term.folded)}%`;
       parameters.push(pattern, pattern);

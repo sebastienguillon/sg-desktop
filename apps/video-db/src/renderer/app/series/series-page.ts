@@ -5,7 +5,6 @@ import {
   DestroyRef,
   inject,
   Injector,
-  resource,
   signal,
   viewChild,
 } from '@angular/core';
@@ -21,6 +20,7 @@ import { lookupWords } from '../core/lookup-words';
 import { LookupsStore } from '../core/lookups-store';
 import type { FolderNews } from '../core/rescan-store';
 import { RescanStore } from '../core/rescan-store';
+import { RootsStore } from '../core/roots-store';
 import { checkWords, plural, rescanWords } from '../core/scan-words';
 import { SeriesStore } from '../core/series-store';
 import { StatusStore } from '../core/status-store';
@@ -80,6 +80,7 @@ const TO_REVIEW = 'is:unmatched';
 })
 export class SeriesPage {
   private readonly store = inject(SeriesStore);
+  private readonly rootsStore = inject(RootsStore);
   private readonly status = inject(StatusStore).status;
   private readonly worker = inject(WorkerClient);
   private readonly desktop = inject(DESKTOP);
@@ -93,7 +94,6 @@ export class SeriesPage {
   private readonly manyLookups = viewChild.required(ManyLookups);
   private readonly lookUpButton = viewChild<ElementRef<HTMLButtonElement>>('lookUpBtn');
   private readonly stopLookupsButton = viewChild<ElementRef<HTMLButtonElement>>('stopLookupsBtn');
-  private readonly rootsRevision = signal(0);
   private readonly isMac = this.desktop.platform === 'darwin';
 
   protected readonly help = HELP;
@@ -101,14 +101,9 @@ export class SeriesPage {
   protected readonly focusedId = this.store.focusedId;
   protected readonly addError = signal<string | null>(null);
 
-  private readonly roots = resource({
-    params: () => ({ connection: this.worker.generation(), revision: this.rootsRevision() }),
-    loader: () => this.worker.call('listRoots'),
-  });
-
   /** How many series folders are listed; `undefined` until known. */
   protected readonly seriesFolders = computed(
-    () => this.roots.value()?.filter((root) => root.kind === 'series').length,
+    () => this.rootsStore.roots()?.filter((root) => root.kind === 'series').length,
   );
 
   protected readonly emptyState = computed<EmptyState | null>(() => {
@@ -195,10 +190,7 @@ export class SeriesPage {
   protected readonly note = this.store.error;
 
   constructor() {
-    const unsubscribe = this.worker.on('rootsChanged', () => {
-      this.rootsRevision.update((value) => value + 1);
-    });
-    inject(DestroyRef).onDestroy(unsubscribe);
+    inject(DestroyRef).onDestroy(this.store.activate());
   }
 
   protected focusList(): void {

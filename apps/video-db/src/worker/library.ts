@@ -45,7 +45,7 @@ import type { Fetch } from './lookup/tmdb';
 import { LookupError, Tmdb } from './lookup/tmdb';
 import { parseName } from './naming/parse-name';
 import { PeopleRepository } from './people/people-repository';
-import { NO_MEDIA_INFO, ProbeUnavailableError } from './probe/probe';
+import { NO_MEDIA_INFO, ProbeTransientError, ProbeUnavailableError } from './probe/probe';
 import type { Disk, SurveyCounts } from './scan/scanner';
 import { diskFor, RootUnreachableError, scan, survey } from './scan/scanner';
 import { SearchService } from './search/search-service';
@@ -55,7 +55,6 @@ import { searchWords } from './search/title-query';
 import { countNew, TitleSearch } from './search/title-search';
 import { exportCatalog } from './titles/export';
 import { Proposer } from './titles/proposer';
-import type { LinkRecord } from './titles/titles-repository';
 import { TitlesRepository } from './titles/titles-repository';
 
 const log = createLogger('library');
@@ -153,7 +152,7 @@ export class Library {
   private probeUnavailable = false;
   private statusSentAt = 0;
   private refreshSentAt = 0;
-  private dailyBackupTimer: NodeJS.Timeout | undefined;
+  private startupTimer: NodeJS.Timeout | undefined;
 
   readonly hostHandlers: RpcHandlers<WorkerHostApi> = {
     resolvePath: (id) => this.resolvePath(id),
@@ -278,32 +277,26 @@ export class Library {
   }
 
   /**
-   * Makes today's copy of the catalog, once there is something in it, and proposes films for the
-   * files that have none yet (those listed by a version that knew no films). No folder is read but
-   * the app's own: the frames of files that left the catalog are deleted.
+   * Schedules post-startup housekeeping off the boot path so initial RPCs are served first:
+   * cleans orphaned frames, makes today's copy of the catalog once there is something in it, and
+   * proposes titles for any unproposed files.
    */
   start(): void {
-    try {
-      // Frames of contents that no file has any more: their files left the catalog.
-      this.frames.keepOnly(this.files.signatures());
-    } catch (error) {
-      log.warn('Cannot put away the frames of files gone:', error);
-    }
-    if (this.roots.list().length === 0) {
+    if (this.closing.signal.aborted || this.startupTimer !== undefined) {
       return;
     }
-    this.scheduleDailyBackup();
-    this.propose();
-  }
-
-  /** Defers today's copy off startup so RPCs are served first; canceled if closed beforehand. */
-  private scheduleDailyBackup(): void {
-    if (this.closing.signal.aborted || this.dailyBackupTimer !== undefined) {
-      return;
-    }
-    this.dailyBackupTimer = setTimeout(() => {
-      this.dailyBackupTimer = undefined;
-      if (this.closing.signal.aborted || !this.db.open || this.roots.list().length === 0) {
+    this.startupTimer = setTimeout(() => {
+      this.startupTimer = undefined;
+      if (this.closing.signal.aborted || !this.db.open) {
+        return;
+      }
+      try {
+        // Frames of contents that no file has any more: their files left the catalog.
+        this.frames.keepOnly(this.files.signatures());
+      } catch (error) {
+        log.warn('Cannot put away the frames of files gone:', error);
+      }
+      if (this.roots.list().length === 0) {
         return;
       }
       try {
@@ -314,6 +307,7 @@ export class Library {
       } catch (error) {
         log.error('Cannot copy the catalog:', error);
       }
+      this.propose();
     }, 0);
   }
 
@@ -356,8 +350,8 @@ export class Library {
 
   private async shutDown(): Promise<void> {
     this.closing.abort();
-    clearTimeout(this.dailyBackupTimer);
-    this.dailyBackupTimer = undefined;
+    clearTimeout(this.startupTimer);
+    this.startupTimer = undefined;
     this.running?.controller.abort();
     this.checking?.abort();
     this.lookingUp?.controller.abort();
@@ -529,12 +523,7 @@ export class Library {
       return null;
     }
     const episodes = this.shows.episodes(id);
-    const links = new Map<number, LinkRecord[]>(
-      [id, ...episodes.map((episode) => episode.titleId)].map((titleId) => [
-        titleId,
-        this.titles.links(titleId),
-      ]),
-    );
+    const links = this.titles.linksFor([id, ...episodes.map((episode) => episode.titleId)]);
     const files = new Map(
       this.files
         .summaries(Array.from(links.values(), (each) => each.map((link) => link.fileId)).flat())
@@ -1016,6 +1005,12 @@ export class Library {
           if (error instanceof ProbeUnavailableError) {
             this.probeUnavailable = true;
             log.warn(error.message, 'Running times are not read.');
+          } else if (error instanceof ProbeTransientError) {
+            if (!isAborted()) {
+              // Transient timeout or lock: leave unprobed so the next scan tries again.
+              log.warn(`Cannot read ${filePath} right now: ${error.message}`);
+            }
+            return 'skip' as const;
           } else if (!isAborted()) {
             // The last line of what ffprobe wrote says why; the rest is its command line.
             const why = (error instanceof Error ? error.message : String(error)).trim();
@@ -1027,7 +1022,9 @@ export class Library {
         if (info === null || isAborted() || !this.db.open) {
           return;
         }
-        this.files.setMedia(file.id, info, Date.now());
+        if (info !== 'skip') {
+          this.files.setMedia(file.id, info, Date.now());
+        }
         running.progress = {
           rootId: root.id,
           phase: 'probing',

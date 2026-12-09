@@ -69,6 +69,45 @@ describe('Frames', () => {
     expect(renders).toBe(1);
   });
 
+  it('renders at most two distinct frames at once', async () => {
+    const frames = new Frames(framesDir);
+    const signatures = [
+      's1:11111111111111111111111111111111',
+      's1:22222222222222222222222222222222',
+      's1:33333333333333333333333333333333',
+      's1:44444444444444444444444444444444',
+    ];
+    let active = 0;
+    let peak = 0;
+    const gates = signatures.map(() => Promise.withResolvers<Uint8Array>());
+    const started = signatures.map(() => Promise.withResolvers<undefined>());
+
+    const tasks = signatures.map((signature, index) =>
+      frames.take(signature, async () => {
+        active++;
+        peak = Math.max(peak, active);
+        started[index]?.resolve(undefined);
+        try {
+          return await (gates[index]?.promise ?? Promise.resolve(JPEG));
+        } finally {
+          active--;
+        }
+      }),
+    );
+
+    await Promise.all([started[0]?.promise, started[1]?.promise]);
+    await Promise.resolve();
+    expect(active).toBe(2);
+    expect(peak).toBe(2);
+
+    for (const gate of gates) {
+      gate.resolve(JPEG);
+    }
+    const names = await Promise.all(tasks);
+    expect(names).toEqual(signatures.map((signature) => frameName(signature)));
+    expect(peak).toBe(2);
+  });
+
   it('keeps nothing when no frame could be taken, and tries again when asked again', async () => {
     const frames = new Frames(framesDir);
 

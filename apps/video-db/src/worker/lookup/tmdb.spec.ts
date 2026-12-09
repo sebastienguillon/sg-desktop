@@ -362,4 +362,66 @@ describe('Tmdb', () => {
     expect((await failure(client.check(GOOD_KEY)))[0]).toBe('unreachable');
     expect(called).toBe(0);
   });
+
+  it('reads Retry-After seconds and dates on HTTP 429 and clamps long waits', async () => {
+    const busyError = async (retryAfter: string): Promise<LookupError> => {
+      const client = new Tmdb(() =>
+        Promise.resolve(
+          new Response(null, { status: 429, headers: { 'retry-after': retryAfter } }),
+        ),
+      );
+      try {
+        await client.check(GOOD_KEY);
+      } catch (error) {
+        if (error instanceof LookupError) {
+          return error;
+        }
+        throw error;
+      }
+      throw new Error('The lookup did not fail');
+    };
+
+    expect((await busyError('3')).retryAfterMs).toBe(3_000);
+    expect((await busyError('999')).retryAfterMs).toBe(60_000);
+
+    const future = new Date(Date.now() + 5_000).toUTCString();
+    const fromDate = (await busyError(future)).retryAfterMs ?? 0;
+    expect(fromDate).toBeGreaterThan(0);
+    expect(fromDate).toBeLessThanOrEqual(6_000);
+  });
+
+  it('rejects oversized JSON and picture responses before buffering them', async () => {
+    const hugeHeader = new Tmdb(() =>
+      Promise.resolve(
+        new Response('{}', {
+          status: 200,
+          headers: { 'content-length': String(20 * 1024 * 1024) },
+        }),
+      ),
+    );
+    expect(await failure(hugeHeader.check(GOOD_KEY))).toEqual([
+      'failed',
+      'TMDb answered with an error (the answer is too large).',
+    ]);
+
+    const hugeStream = new Tmdb(() => {
+      let sent = 0;
+      const chunk = new Uint8Array(2 * 1024 * 1024);
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (sent >= 6) {
+            controller.close();
+            return;
+          }
+          sent++;
+          controller.enqueue(chunk);
+        },
+      });
+      return Promise.resolve(new Response(body, { status: 200 }));
+    });
+    expect(await failure(hugeStream.picture('/morning-fog.jpg', IMAGE_SIZES.poster))).toEqual([
+      'failed',
+      'TMDb answered with an error (the answer is too large).',
+    ]);
+  });
 });

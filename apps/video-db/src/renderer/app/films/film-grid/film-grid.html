@@ -30,7 +30,7 @@
   (dblclick)="nav.onDoubleClick($event)"
 >
   <div
-    *cdkVirtualFor="let line of nav.gridRows(); let row = index"
+    *cdkVirtualFor="let line of nav.gridRows(); let row = index; trackBy: trackRow"
     class="line"
     role="none"
     [style.height.px]="layout().rowHeight"

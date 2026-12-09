@@ -26,6 +26,13 @@ export class ProbeUnavailableError extends Error {
   }
 }
 
+/** A transient failure (timeout or temporary OS lock): retry on the next scan. */
+export class ProbeTransientError extends Error {
+  override readonly name = 'ProbeTransientError';
+}
+
+const TRANSIENT_CODES = new Set(['EACCES', 'EBUSY', 'EMFILE', 'ENFILE', 'ETIMEDOUT', 'EAGAIN']);
+
 /** A file is given up on past this delay: a damaged one may keep ffprobe busy for ever. */
 const TIMEOUT_MS = 30_000;
 
@@ -54,7 +61,7 @@ export async function probe(
     '-print_format',
     'json',
     '-show_entries',
-    'format=duration:stream=codec_type,codec_name,width,height,duration',
+    'format=duration:stream=codec_type,codec_name,width,height,duration:stream_disposition=attached_pic',
     filePath,
   ];
   const output = await new Promise<string>((resolve, reject) => {
@@ -66,8 +73,13 @@ export async function probe(
       (error, stdout) => {
         if (error === null) {
           resolve(stdout);
-        } else if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          return;
+        }
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === 'ENOENT') {
           reject(new ProbeUnavailableError());
+        } else if (error.killed === true || (code !== undefined && TRANSIENT_CODES.has(code))) {
+          reject(new ProbeTransientError(error.message, { cause: error }));
         } else {
           reject(new Error(error.message, { cause: error }));
         }
@@ -83,6 +95,7 @@ interface ProbeStream {
   readonly width?: unknown;
   readonly height?: unknown;
   readonly duration?: unknown;
+  readonly disposition?: { readonly attached_pic?: unknown };
 }
 
 /** What the JSON that ffprobe prints says. Throws when it is not JSON. */
@@ -92,8 +105,10 @@ export function readProbe(output: string): MediaInfo {
     readonly streams?: unknown;
   };
   const streams = Array.isArray(parsed.streams) ? (parsed.streams as ProbeStream[]) : [];
-  // Cover art is a video stream too, of no duration: the first real one is the picture.
-  const video = streams.find((stream) => stream.codec_type === 'video');
+  // Cover art is a video stream too (`disposition.attached_pic === 1`): pick the first real video.
+  const video = streams.find(
+    (stream) => stream.codec_type === 'video' && stream.disposition?.attached_pic !== 1,
+  );
   const seconds = positive(parsed.format?.duration) ?? positive(video?.duration);
   return {
     durationMs: seconds === null ? null : Math.round(seconds * 1000),

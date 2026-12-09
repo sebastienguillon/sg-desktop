@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Library } from './library';
 import type { Fetch } from './lookup/tmdb';
 import type { MediaInfo } from './probe/probe';
-import { ProbeUnavailableError } from './probe/probe';
+import { ProbeTransientError, ProbeUnavailableError } from './probe/probe';
 import type { Disk } from './scan/scanner';
 import { DISK } from './scan/scanner';
 import { FakeTmdb, GOOD_KEY, HARBOR_STREET, MORNING_FOG } from './testing/fake-tmdb';
@@ -193,8 +193,9 @@ describe('Library', () => {
   });
 
   it('runs one scan at a time, and stops it when asked', async () => {
-    write('a.mkv');
-    write('b.mkv');
+    for (const letter of ['a', 'b', 'c', 'd', 'e', 'f']) {
+      write(`${letter}.mkv`);
+    }
     const root = await client.call('addRoot', films, 'films');
     const reading = Promise.withResolvers<undefined>();
     const proceed = Promise.withResolvers<undefined>();
@@ -209,12 +210,12 @@ describe('Library', () => {
 
     await expect(client.call('scanRoot', root.id)).rejects.toThrow('already running');
     await expect(client.call('removeRoot', root.id)).rejects.toThrow('Stop the scan first');
-    expect((await client.call('getStatus')).scan).toMatchObject({ phase: 'reading', total: 2 });
+    expect((await client.call('getStatus')).scan).toMatchObject({ phase: 'reading', total: 6 });
 
     await client.call('cancelScan');
     proceed.resolve(undefined);
 
-    expect(await first).toMatchObject({ outcome: 'canceled', counts: { added: 1 } });
+    expect(await first).toMatchObject({ outcome: 'canceled', counts: { added: 4 } });
     expect((await client.call('getStatus')).scan).toBeNull();
     expect((await client.call('scanRoot', root.id)).outcome).toBe('done');
   });
@@ -733,7 +734,9 @@ describe('Library', () => {
       open();
       library.start();
 
-      expect(await named()).toEqual(['Cold Harbor (1996)']);
+      await vi.waitFor(async () => {
+        expect(await named()).toEqual(['Cold Harbor (1996)']);
+      }, WAIT);
     });
 
     it('reads no running time without ffprobe, says so, and tries again at the next scan', async () => {
@@ -765,6 +768,25 @@ describe('Library', () => {
       expect(probes).toBe(1);
       expect((await film('Cold Harbor')).durationMs).toBeNull();
       expect((await client.call('getStatus')).probeUnavailable).toBe(false);
+    });
+
+    it('retries probing on the next scan after a transient probe error', async () => {
+      let probes = 0;
+      disk.probe = () => {
+        probes++;
+        if (probes === 1) {
+          return Promise.reject(new ProbeTransientError('ffprobe timed out'));
+        }
+        return Promise.resolve(MEDIA);
+      };
+      write('Cold Harbor - 1996.mkv');
+
+      await scanned();
+      expect((await film('Cold Harbor')).durationMs).toBeNull();
+
+      await scanned();
+      expect(probes).toBe(2);
+      expect((await film('Cold Harbor')).durationMs).toBe(5_400_000);
     });
 
     it('adds the parts of a split copy up', async () => {
@@ -1100,7 +1122,9 @@ describe('Library', () => {
 
         await client.call('deleteTitle', other);
 
-        expect(posters()).toEqual([]);
+        await vi.waitFor(() => {
+          expect(posters()).toEqual([]);
+        }, WAIT);
       });
 
       it('shows how long TMDb says a film runs while no copy was measured', async () => {
@@ -2222,7 +2246,9 @@ describe('Library', () => {
         await client.call('moveEpisodes', all, 'Harbor Street again');
 
         expect(await client.call('getShow', id)).toBeNull();
-        expect(posters()).toEqual([]);
+        await vi.waitFor(() => {
+          expect(posters()).toEqual([]);
+        }, WAIT);
       });
 
       it('writes what TMDb said of the show and its episodes to the export', async () => {

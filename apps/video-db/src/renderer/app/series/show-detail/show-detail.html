@@ -104,7 +104,7 @@
         />
         <h3>
           {{ season.label }}
-          <span class="count">{{ count(season) }}</span>
+          <span class="count">{{ season.count }}</span>
         </h3>
         <button type="button" class="button compact" (click)="seeSeason(season)">
           @if (season.seen < season.episodes.length) {
@@ -115,7 +115,8 @@
         </button>
       </div>
       <ul class="episodes">
-        @for (episode of season.episodes; track episode.id) {
+        @for (row of season.episodes; track row.episode.id) {
+          @let episode = row.episode;
           <li
             class="episode"
             [class.open]="opened() === episode.id"
@@ -124,7 +125,7 @@
             <div class="line">
               <input
                 type="checkbox"
-                [attr.aria-label]="`Check ${code(episode)}`"
+                [attr.aria-label]="`Check ${row.code}`"
                 [checked]="isSelected(episode)"
                 (change)="select($event, episode)"
               />
@@ -134,7 +135,7 @@
                 [attr.aria-expanded]="opened() === episode.id"
                 (click)="toggle(episode)"
               >
-                <span class="code">{{ code(episode) }}</span>
+                <span class="code">{{ row.code }}</span>
                 <span class="episode-name" [class.untitled]="episode.name === ''">
                   {{ episode.name === '' ? 'No title' : episode.name }}
                 </span>
@@ -169,8 +170,10 @@
                 class="icon-button small"
                 aria-label="Show a frame of the episode"
                 title="Show a frame of the episode"
-                [disabled]="!hasPresentCopy(episode)"
-                [attr.aria-disabled]="takingEpisodeFrame(episode) || null"
+                [disabled]="!row.hasPresentCopy"
+                [attr.aria-disabled]="
+                  (row.playableFileId !== null && taking().has(row.playableFileId)) || null
+                "
                 (click)="showFrame(episode)"
               >
                 <kit-icon name="image" />
@@ -189,7 +192,7 @@
                 type="checkbox"
                 class="seen-box"
                 title="Seen"
-                [attr.aria-label]="`${code(episode)} seen`"
+                [attr.aria-label]="`${row.code} seen`"
                 [checked]="episode.seen"
                 (change)="setSeen($event, episode)"
               />

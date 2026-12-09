@@ -6,15 +6,15 @@ import {
   ElementRef,
   inject,
   Injector,
-  resource,
   signal,
 } from '@angular/core';
 import { Confirm, ConfirmCancel, ConfirmQuestion, focusAfterRender, focusLost, Icon } from '@sg/ui';
 import { createLogger } from '@sg/electron-kit/shared';
 import type { FolderKind, LibraryRoot, ScanCounts, ScanProgress } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
-import { LibraryStore } from '../core/library-store';
+import { RootsStore } from '../core/roots-store';
 import { countsWords, plural, progressWords } from '../core/scan-words';
+import { StatusStore } from '../core/status-store';
 import { WorkerClient } from '../core/worker-client';
 import { Nav } from '../ui/nav/nav';
 
@@ -58,7 +58,8 @@ const SECTIONS: readonly {
 export class FoldersPage {
   private readonly worker = inject(WorkerClient);
   private readonly desktop = inject(DESKTOP);
-  private readonly store = inject(LibraryStore);
+  private readonly rootsStore = inject(RootsStore);
+  private readonly status = inject(StatusStore).status;
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -69,14 +70,9 @@ export class FoldersPage {
       ? null
       : this.document.getElementById(`remove-root-${this.lastRemovedId}`);
 
-  private readonly revision = signal(0);
-  protected readonly roots = resource({
-    params: () => ({ connection: this.worker.generation(), revision: this.revision() }),
-    loader: () => this.worker.call('listRoots'),
-  });
   /** The listed folders, by kind; `undefined` until known. */
   protected readonly sections = computed(() => {
-    const list = this.roots.value();
+    const list = this.rootsStore.roots();
     return list === undefined
       ? undefined
       : SECTIONS.map((section) => ({
@@ -86,26 +82,22 @@ export class FoldersPage {
   });
 
   /** The scan under way, in any folder: one runs at a time. */
-  protected readonly scanning = computed<ScanProgress | null>(
-    () => this.store.status()?.scan ?? null,
-  );
+  protected readonly scanning = computed<ScanProgress | null>(() => this.status()?.scan ?? null);
   protected readonly scanWords = computed(() => {
     const scan = this.scanning();
     return scan === null ? '' : progressWords(scan);
   });
-  protected readonly probeUnavailable = computed(
-    () => this.store.status()?.probeUnavailable === true,
-  );
+  protected readonly probeUnavailable = computed(() => this.status()?.probeUnavailable === true);
   /** What adding, scanning or removing a folder last failed with. */
   protected readonly error = signal<string | null>(null);
   /** The folder whose removal waits for a confirmation. */
   protected readonly removing = signal<number | null>(null);
 
   constructor() {
-    const unsubscribe = this.worker.on('rootsChanged', () => {
-      this.revision.update((value) => value + 1);
-    });
-    this.destroyRef.onDestroy(unsubscribe);
+    // Re-check drive reachability when returning to the Folders page after another page loaded them.
+    if (this.rootsStore.roots() !== undefined) {
+      this.rootsStore.refresh();
+    }
   }
 
   /** What is known of a folder: "500 files, 3 missing". */
@@ -154,7 +146,9 @@ export class FoldersPage {
   }
 
   protected stop(): void {
-    void this.worker.call('cancelScan');
+    void this.worker.call('cancelScan').catch((error: unknown) => {
+      log.warn('Cannot cancel scan:', error);
+    });
   }
 
   protected askToRemove(id: number): void {

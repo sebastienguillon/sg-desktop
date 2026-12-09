@@ -154,6 +154,96 @@ describe('the catalog database', () => {
     db.close();
   });
 
+  it('upgrades a v8 catalog to aligned indexes and a trigram people index', () => {
+    const older = new Database(file);
+    older.transaction(() => {
+      for (const migration of MIGRATIONS.slice(0, 8)) {
+        older.exec(migration);
+      }
+      older.pragma('user_version = 8');
+      older
+        .prepare('INSERT INTO people (id, name, name_key) VALUES (1, ?, ?)')
+        .run('Martin Vance', 'martin vance');
+      older
+        .prepare('INSERT INTO person_names (person_id, name, name_key) VALUES (1, ?, ?)')
+        .run('M. Vance', 'm vance');
+    })();
+    older.close();
+
+    const db = openDatabase(file, { backupDir, now: () => 9012 });
+
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    expect(readdirSync(backupDir)).toEqual(['catalog-before-migration-9-9012.db']);
+    const indexNames = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' ORDER BY name")
+      .pluck()
+      .all() as string[];
+    expect(indexNames).toEqual(
+      expect.arrayContaining([
+        'files_added',
+        'files_unproposed',
+        'titles_added',
+        'titles_kind',
+        'titles_year',
+      ]),
+    );
+    const searchPeople = (term: string): number[] =>
+      db
+        .prepare<[string], number>(
+          'SELECT rowid FROM people_fts WHERE people_fts MATCH ? ORDER BY rowid',
+        )
+        .pluck()
+        .all(`"${term}"`);
+    expect(searchPeople('van')).toEqual([1]);
+    expect(searchPeople('m vance')).toEqual([1]);
+
+    db.prepare('INSERT INTO people (id, name, name_key) VALUES (2, ?, ?)').run(
+      'Claire Bennett',
+      'claire bennett',
+    );
+    db.prepare('INSERT INTO person_names (person_id, name, name_key) VALUES (2, ?, ?)').run(
+      'C. Bennett',
+      'c bennett',
+    );
+    expect(searchPeople('ben')).toEqual([2]);
+
+    db.prepare('UPDATE people SET name = ?, name_key = ? WHERE id = 2').run(
+      'Claire Halvorsen',
+      'claire halvorsen',
+    );
+    expect(searchPeople('halv')).toEqual([2]);
+    expect(searchPeople('c ben')).toEqual([2]);
+
+    db.prepare('DELETE FROM person_names WHERE person_id = 2').run();
+    expect(searchPeople('ben')).toEqual([]);
+
+    db.prepare('DELETE FROM people WHERE id = 1').run();
+    expect(searchPeople('van')).toEqual([]);
+
+    expect(() =>
+      db.exec("INSERT INTO people_fts(people_fts) VALUES ('integrity-check')"),
+    ).not.toThrow();
+    db.close();
+  });
+
+  it('upgrades cleanly from every prior schema version', () => {
+    for (let version = 1; version < MIGRATIONS.length; version++) {
+      const candidate = path.join(dir, `from-v${version}.db`);
+      const older = new Database(candidate);
+      older.transaction(() => {
+        for (const migration of MIGRATIONS.slice(0, version)) {
+          older.exec(migration);
+        }
+        older.pragma(`user_version = ${version}`);
+      })();
+      older.close();
+
+      const upgraded = openDatabase(candidate);
+      expect(schemaVersion(upgraded)).toBe(MIGRATIONS.length);
+      upgraded.close();
+    }
+  });
+
   it('refuses a catalog made by a newer build, and leaves it as it is', () => {
     const db = new Database(file);
     db.pragma(`user_version = ${MIGRATIONS.length + 1}`);

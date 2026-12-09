@@ -776,4 +776,71 @@ describe('FilmsPage', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: '/' }));
     expect(document.activeElement).toBe(input);
   });
+
+  it('fetches film rows once on a query change, after search results arrive', async () => {
+    await mount();
+    await focus(0);
+    const before = worker.callsTo('getTitles').length;
+
+    const search = Promise.withResolvers<{ ids: Int32Array; elapsedMs: number }>();
+    worker.respond('searchTitles', () => search.promise);
+    await type('cold');
+    expect(worker.callsTo('getTitles')).toHaveLength(before);
+
+    search.resolve({ ids: Int32Array.of(2), elapsedMs: 1 });
+    await render();
+
+    expect(worker.callsTo('getTitles').slice(before)).toEqual([[[2], 'cold']]);
+  });
+
+  it('skips background searches while inactive and refreshes once shown again', async () => {
+    await mount();
+    const before = worker.callsTo('searchTitles').length;
+
+    fixture.destroy();
+    worker.emit('titlesChanged', { ids: [1] });
+    await settle();
+    expect(worker.callsTo('searchTitles')).toHaveLength(before);
+
+    await mount();
+    expect(worker.callsTo('searchTitles')).toHaveLength(before + 1);
+  });
+
+  it('keeps grid poster elements mounted across refreshes', async () => {
+    films = [
+      film(1, 'Iron Tide', { poster: '1.jpg', lookedUpAt: 42 }),
+      film(2, 'Cold Harbor', { poster: '2.jpg', lookedUpAt: 42 }),
+    ];
+    TestBed.inject(PreferencesStore).titleView.set('grid');
+    await mount();
+    await focus(0);
+    const firstPoster = tiles()[0]?.querySelector('img');
+    expect(firstPoster).not.toBeNull();
+
+    films = [...films, film(3, 'Glass City', { poster: '3.jpg', lookedUpAt: 42 })];
+    worker.emit('titlesChanged', { ids: [3] });
+    await render();
+
+    expect(tiles()[0]?.querySelector('img')).toBe(firstPoster);
+  });
+
+  it('recovers cleanly when the worker reconnects during an in-flight call', async () => {
+    await mount();
+    await focus(0);
+    const pending = Promise.withResolvers<{ ids: Int32Array; elapsedMs: number }>();
+    let calls = 0;
+    worker.respond('searchTitles', () => {
+      calls++;
+      if (calls === 1) {
+        return pending.promise;
+      }
+      return { ids: Int32Array.of(2), elapsedMs: 1 };
+    });
+
+    await type('cold');
+    worker.reconnect();
+    await render();
+
+    expect(Array.from(TestBed.inject(FilmsStore).ids())).toEqual([2]);
+  });
 });

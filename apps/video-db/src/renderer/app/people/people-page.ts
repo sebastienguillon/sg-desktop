@@ -1,4 +1,4 @@
-import { Component, computed, inject, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, inject, viewChild } from '@angular/core';
 import { Icon } from '@sg/ui';
 import type { SearchHelp } from '../browser/search-bar/search-bar';
 import { SearchBar } from '../browser/search-bar/search-bar';
@@ -59,6 +59,10 @@ export class PeoplePage {
   });
 
   protected readonly listed = computed(() => peopleCount(this.store.ids().length));
+
+  constructor() {
+    inject(DestroyRef).onDestroy(this.store.activate());
+  }
 
   protected focusList(): void {
     this.list()?.focus();

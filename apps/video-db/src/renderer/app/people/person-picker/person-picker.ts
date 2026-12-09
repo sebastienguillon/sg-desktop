@@ -1,8 +1,11 @@
 import type { ElementRef } from '@angular/core';
 import { Component, inject, signal, viewChild } from '@angular/core';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { PersonSummary } from '@shared/model';
 import { WorkerClient } from '../../core/worker-client';
 import { personFacts } from '../person-words';
+
+const log = createLogger('person-picker');
 
 /** The people it lists at most: one is picked by typing a few letters of their name. */
 const LIMIT = 40;
@@ -39,7 +42,10 @@ export class PersonPicker {
     this.chosen = null;
     this.query.set('');
     void this.search('');
-    this.dialog().nativeElement.showModal();
+    const dialog = this.dialog().nativeElement;
+    if (!dialog.open) {
+      dialog.showModal();
+    }
     return new Promise((resolve) => {
       this.settle = resolve;
     });
@@ -59,36 +65,50 @@ export class PersonPicker {
 
   protected choose(id: number): void {
     this.chosen = id;
-    this.dialog().nativeElement.close();
+    const dialog = this.dialog().nativeElement;
+    if (dialog.open) {
+      dialog.close();
+    }
   }
 
   protected cancel(): void {
-    this.dialog().nativeElement.close();
+    const dialog = this.dialog().nativeElement;
+    if (dialog.open) {
+      dialog.close();
+    }
   }
 
   /** The dialog closed, by a choice, Cancel or Escape. */
   protected onClose(): void {
+    this.turn++;
     this.settle?.(this.chosen);
     this.settle = null;
   }
 
   private async search(query: string): Promise<void> {
     const turn = ++this.turn;
-    // Words alone: what is typed is a name, not the syntax of the search field.
-    const words = query.replaceAll(/["-]/g, ' ').replaceAll(/\bis:/gi, ' ');
-    const { ids } = await this.worker.call('searchPeople', words);
-    const shown = Array.from(ids.subarray(0, LIMIT + 1))
-      .filter((id) => id !== this.exclude)
-      .slice(0, LIMIT);
-    const rows = await this.worker.call('getPeople', shown);
-    // What was typed since is being searched for: these people are no longer the answer.
-    if (turn === this.turn) {
-      this.people.set(
-        shown.flatMap((id) => {
-          const row = rows.find((each) => each.id === id);
-          return row === undefined ? [] : [row];
-        }),
-      );
+    try {
+      // Words alone: what is typed is a name, not the syntax of the search field.
+      const words = query.replaceAll(/["-]/g, ' ').replaceAll(/\bis:/gi, ' ');
+      const { ids } = await this.worker.call('searchPeople', words);
+      if (turn !== this.turn) {
+        return;
+      }
+      const shown = Array.from(ids.subarray(0, LIMIT + 1))
+        .filter((id) => id !== this.exclude)
+        .slice(0, LIMIT);
+      const rows = await this.worker.call('getPeople', shown);
+      // What was typed since is being searched for: these people are no longer the answer.
+      if (turn === this.turn) {
+        this.people.set(
+          shown.flatMap((id) => {
+            const row = rows.find((each) => each.id === id);
+            return row === undefined ? [] : [row];
+          }),
+        );
+      }
+    } catch (error) {
+      log.warn('Cannot search people:', error);
     }
   }
 }

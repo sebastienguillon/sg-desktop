@@ -17,6 +17,7 @@ const CHECK_FILES = [
   /^tests\//,
   /^pnpm-workspace\.yaml$/,
   /^scripts\/design-tokens\.ts$/,
+  /^scripts\/tooling\//,
   /^apps\/[^/]+\/scripts\/electron-node\.ts$/,
   /^\.?lefthook(?:-local)?\.ya?ml$/,
   /^commitlint\.config\.[cm]?[jt]s$/,

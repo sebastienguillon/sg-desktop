@@ -5,13 +5,21 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import {
+  listElectronAppNames,
+  listWorkerAppNames,
+  listWorkspaceApps,
+} from '../scripts/tooling/workspace.js';
 
-/** @type {readonly [string, ...string[]]} */
-const ALL_APPS = ['sg-tag', 'video-tool', 'video-db'];
+/** @type {readonly string[]} */
+const ALL_APPS = listElectronAppNames();
+
+/** @type {readonly string[]} */
+const WORKER_APPS = listWorkerAppNames();
 
 /**
  * Each group: files that every app it names holds word for word.
- * @type {readonly { apps: readonly [string, ...string[]]; files: readonly string[] }[]}
+ * @type {readonly { apps: readonly string[]; files: readonly string[] }[]}
  */
 const GROUPS = [
   {
@@ -32,9 +40,9 @@ const GROUPS = [
       'tsconfig.spec.json',
     ],
   },
-  // Shared between SG Tag and VideoDB (until the kit takes them, or because they need better-sqlite3).
+  // Shared between Electron apps with a worker (until the kit takes them, or because they need better-sqlite3).
   {
-    apps: ['sg-tag', 'video-db'],
+    apps: WORKER_APPS,
     files: [
       'scripts/electron-node.ts',
       'src/renderer/app/app.config.ts',
@@ -56,10 +64,21 @@ const GALLERY_FILES = ['.browserslistrc'];
 /** @param {string} file Path from the repository root. */
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
+test('every workspace app package name matches its folder name', () => {
+  const apps = listWorkspaceApps();
+  assert.ok(apps.length > 0);
+  for (const app of apps) {
+    assert.equal(app.name, app.dir, `apps/${app.dir}/package.json name must match folder name`);
+  }
+});
+
 for (const { apps, files } of GROUPS) {
+  const [first, ...others] = apps;
+  if (first === undefined) {
+    continue;
+  }
   for (const file of files) {
     test(`${apps.join(', ')} have the same ${file}`, () => {
-      const [first, ...others] = apps;
       for (const other of others) {
         assert.equal(
           read(`apps/${other}/${file}`),

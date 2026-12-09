@@ -45,6 +45,8 @@ describe('TagsPage', () => {
   let library: Tag[];
   /** Where the page asked the router to go. */
   let navigations: (readonly unknown[])[];
+  let observedResizeTarget: Element | null;
+  let disconnectedResizeObserver: boolean;
 
   /** What the tag editor reads of `of`, from the library as it is. */
   const detailsOf = (of: Tag): TagDetails => ({
@@ -110,6 +112,22 @@ describe('TagsPage', () => {
   };
 
   beforeEach(async () => {
+    observedResizeTarget = null;
+    disconnectedResizeObserver = false;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(target: Element): void {
+          observedResizeTarget = target;
+        }
+        unobserve(): void {
+          // unused
+        }
+        disconnect(): void {
+          disconnectedResizeObserver = true;
+        }
+      },
+    );
     worker = new FakeWorkerClient();
     library = LIBRARY;
     worker.respond('listTags', () => library);
@@ -143,6 +161,7 @@ describe('TagsPage', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     Reflect.deleteProperty(Element.prototype, 'scrollTo');
   });
 
@@ -472,33 +491,10 @@ describe('TagsPage', () => {
     expect(document.activeElement).toBe(newTagField());
   });
 
-  it('observes viewport resizes and disconnects the observer on destroy', async () => {
-    let observed: Element | null = null;
-    let disconnected = false;
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe(target: Element): void {
-          observed = target;
-        }
-        unobserve(): void {
-          // unused
-        }
-        disconnect(): void {
-          disconnected = true;
-        }
-      },
-    );
-    try {
-      const resized = TestBed.createComponent(TagsPage);
-      await resized.whenStable();
-      expect(observed).toBe(
-        (resized.nativeElement as HTMLElement).querySelector('[role="listbox"]'),
-      );
-      resized.destroy();
-      expect(disconnected).toBe(true);
-    } finally {
-      vi.unstubAllGlobals();
-    }
+  it('observes viewport resizes and disconnects the observer on destroy', () => {
+    expect(observedResizeTarget).toBe(listbox());
+    expect(disconnectedResizeObserver).toBe(false);
+    fixture.destroy();
+    expect(disconnectedResizeObserver).toBe(true);
   });
 });

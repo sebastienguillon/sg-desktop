@@ -65,7 +65,9 @@ export class RescanStore {
   }
 
   stop(): void {
-    void this.worker.call('cancelScan');
+    void this.worker.call('cancelScan').catch((error: unknown) => {
+      log.warn('Cannot cancel scan:', error);
+    });
   }
 }
 

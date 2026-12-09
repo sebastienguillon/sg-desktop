@@ -259,6 +259,35 @@ describe('FilmDetail', () => {
     ).toEqual(['Claire Bennett']);
   });
 
+  it('ignores out-of-order person suggestions and clears them on empty input', async () => {
+    const first = Promise.withResolvers<readonly string[]>();
+    const second = Promise.withResolvers<readonly string[]>();
+    worker.respond('suggestPeople', (text) => (text === 'va' ? first.promise : second.promise));
+    await mount();
+    const add = field('Add an actor');
+
+    add.value = 'va';
+    add.dispatchEvent(new Event('input'));
+    add.value = 'van';
+    add.dispatchEvent(new Event('input'));
+    second.resolve(['Martin Vance']);
+    await render();
+    first.resolve(['Older Match']);
+    await render();
+
+    expect(
+      [...host.querySelectorAll<HTMLOptionElement>('#people option')].map((o) => o.value),
+    ).toEqual(['Martin Vance']);
+
+    const countBeforeClear = worker.callsTo('suggestPeople').length;
+    add.value = '   ';
+    add.dispatchEvent(new Event('input'));
+    await render();
+
+    expect(host.querySelectorAll('#people option')).toHaveLength(0);
+    expect(worker.callsTo('suggestPeople')).toHaveLength(countBeforeClear);
+  });
+
   it('lists the files of the film, and says what each is', async () => {
     shown = detail(1, 'Morning Fog', {
       files: [

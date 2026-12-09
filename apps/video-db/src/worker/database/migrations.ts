@@ -253,4 +253,91 @@ export const MIGRATIONS: readonly string[] = [
   SET report = json_set(report, '$.outcome', 'canceled')
   WHERE json_extract(report, '$.outcome') = 'cancelled';
   `,
+  /* sql */ `
+  -- Align title sort indexes with ORDER BY clauses, index files(added_at) and unproposed files,
+  -- and add trigram FTS5 over folded people names and aliases.
+  DROP INDEX IF EXISTS titles_kind;
+  CREATE INDEX titles_kind ON titles (kind, sort_key, year, id);
+  DROP INDEX IF EXISTS titles_year;
+  CREATE INDEX titles_year ON titles (kind, year, sort_key, id);
+  DROP INDEX IF EXISTS titles_added;
+  CREATE INDEX titles_added ON titles (kind, created_at, sort_key, id);
+  CREATE INDEX files_added ON files (added_at);
+  CREATE INDEX files_unproposed ON files (root_id) WHERE proposed_at IS NULL;
+
+  CREATE TABLE people_text (
+    person_id  INTEGER PRIMARY KEY,
+    names      TEXT NOT NULL
+  ) STRICT;
+
+  CREATE VIRTUAL TABLE people_fts USING fts5 (
+    names,
+    content = 'people_text', content_rowid = 'person_id',
+    tokenize = 'trigram'
+  );
+
+  CREATE TRIGGER people_fts_insert AFTER INSERT ON people_text BEGIN
+    INSERT INTO people_fts (rowid, names) VALUES (new.person_id, new.names);
+  END;
+  CREATE TRIGGER people_fts_delete AFTER DELETE ON people_text BEGIN
+    INSERT INTO people_fts (people_fts, rowid, names) VALUES ('delete', old.person_id, old.names);
+  END;
+  CREATE TRIGGER people_fts_update AFTER UPDATE ON people_text BEGIN
+    INSERT INTO people_fts (people_fts, rowid, names) VALUES ('delete', old.person_id, old.names);
+    INSERT INTO people_fts (rowid, names) VALUES (new.person_id, new.names);
+  END;
+
+  CREATE TRIGGER people_text_insert AFTER INSERT ON people BEGIN
+    INSERT INTO people_text (person_id, names) VALUES (new.id, new.name_key);
+  END;
+  CREATE TRIGGER people_text_update AFTER UPDATE OF name_key ON people BEGIN
+    UPDATE people_text
+    SET names = new.name_key || COALESCE(
+      (SELECT char(10) || group_concat(name_key, char(10))
+       FROM person_names WHERE person_id = new.id),
+      ''
+    )
+    WHERE person_id = new.id;
+  END;
+  CREATE TRIGGER people_text_delete AFTER DELETE ON people BEGIN
+    DELETE FROM people_text WHERE person_id = old.id;
+  END;
+
+  CREATE TRIGGER person_names_text_insert AFTER INSERT ON person_names BEGIN
+    UPDATE people_text
+    SET names = (SELECT p.name_key FROM people p WHERE p.id = new.person_id) || COALESCE(
+      (SELECT char(10) || group_concat(name_key, char(10))
+       FROM person_names WHERE person_id = new.person_id),
+      ''
+    )
+    WHERE person_id = new.person_id;
+  END;
+  CREATE TRIGGER person_names_text_update AFTER UPDATE OF name_key ON person_names BEGIN
+    UPDATE people_text
+    SET names = (SELECT p.name_key FROM people p WHERE p.id = new.person_id) || COALESCE(
+      (SELECT char(10) || group_concat(name_key, char(10))
+       FROM person_names WHERE person_id = new.person_id),
+      ''
+    )
+    WHERE person_id = new.person_id;
+  END;
+  CREATE TRIGGER person_names_text_delete AFTER DELETE ON person_names BEGIN
+    UPDATE people_text
+    SET names = (SELECT p.name_key FROM people p WHERE p.id = old.person_id) || COALESCE(
+      (SELECT char(10) || group_concat(name_key, char(10))
+       FROM person_names WHERE person_id = old.person_id),
+      ''
+    )
+    WHERE person_id = old.person_id
+      AND EXISTS (SELECT 1 FROM people p WHERE p.id = old.person_id);
+  END;
+
+  INSERT INTO people_text (person_id, names)
+  SELECT p.id, p.name_key || COALESCE(
+    (SELECT char(10) || group_concat(n.name_key, char(10))
+     FROM person_names n WHERE n.person_id = p.id),
+    ''
+  )
+  FROM people p;
+  `,
 ];

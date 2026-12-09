@@ -5,7 +5,6 @@ import {
   DestroyRef,
   inject,
   Injector,
-  resource,
   signal,
   viewChild,
 } from '@angular/core';
@@ -24,6 +23,7 @@ import { LookupsStore } from '../core/lookups-store';
 import { PreferencesStore } from '../core/preferences-store';
 import type { FolderNews } from '../core/rescan-store';
 import { RescanStore } from '../core/rescan-store';
+import { RootsStore } from '../core/roots-store';
 import { checkWords, plural, rescanWords } from '../core/scan-words';
 import { StatusStore } from '../core/status-store';
 import { WorkerClient } from '../core/worker-client';
@@ -103,6 +103,7 @@ const VIEWS: readonly {
 })
 export class FilmsPage {
   private readonly store = inject(FilmsStore);
+  private readonly rootsStore = inject(RootsStore);
   private readonly status = inject(StatusStore).status;
   private readonly worker = inject(WorkerClient);
   private readonly desktop = inject(DESKTOP);
@@ -118,7 +119,6 @@ export class FilmsPage {
   private readonly manyLookups = viewChild.required(ManyLookups);
   private readonly lookUpButton = viewChild<ElementRef<HTMLButtonElement>>('lookUpBtn');
   private readonly stopLookupsButton = viewChild<ElementRef<HTMLButtonElement>>('stopLookupsBtn');
-  private readonly rootsRevision = signal(0);
   private readonly isMac = this.desktop.platform === 'darwin';
 
   protected readonly help = HELP;
@@ -130,14 +130,9 @@ export class FilmsPage {
   /** What the last export wrote, or why it could not. */
   protected readonly exported = signal<string | null>(null);
 
-  private readonly roots = resource({
-    params: () => ({ connection: this.worker.generation(), revision: this.rootsRevision() }),
-    loader: () => this.worker.call('listRoots'),
-  });
-
   /** How many film folders are listed; `undefined` until known. */
   protected readonly filmFolders = computed(
-    () => this.roots.value()?.filter((root) => root.kind === 'films').length,
+    () => this.rootsStore.roots()?.filter((root) => root.kind === 'films').length,
   );
 
   protected readonly emptyState = computed<EmptyState | null>(() => {
@@ -222,10 +217,7 @@ export class FilmsPage {
   protected readonly note = computed(() => this.store.error() ?? this.exported());
 
   constructor() {
-    const unsubscribe = this.worker.on('rootsChanged', () => {
-      this.rootsRevision.update((value) => value + 1);
-    });
-    inject(DestroyRef).onDestroy(unsubscribe);
+    inject(DestroyRef).onDestroy(this.store.activate());
   }
 
   protected focusList(): void {

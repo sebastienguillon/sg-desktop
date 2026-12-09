@@ -22,6 +22,10 @@ const INTO = 0.1;
 /** Disc images hold a file system, not a stream that ffmpeg reads. */
 const NO_FRAME = new Set(['iso']);
 
+class FrameTimeoutError extends Error {
+  override readonly name = 'FrameTimeoutError';
+}
+
 /**
  * A frame of a video file as a JPEG, a tenth of the way into it (`durationMs`), or its first one
  * when that cannot be read or the length is not known. ffmpeg opens the file for reading alone,
@@ -46,7 +50,12 @@ export async function renderFrame(
   try {
     return await grab(executable, filePath, seconds, signal);
   } catch (error) {
-    if (error instanceof FfmpegUnavailableError || signal?.aborted === true || seconds === 0) {
+    if (
+      error instanceof FfmpegUnavailableError ||
+      error instanceof FrameTimeoutError ||
+      signal?.aborted === true ||
+      seconds === 0
+    ) {
       throw error;
     }
     return grab(executable, filePath, 0, signal);
@@ -91,6 +100,8 @@ function grab(
           resolve(new Uint8Array(stdout));
         } else if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
           reject(new FfmpegUnavailableError());
+        } else if (error?.killed === true) {
+          reject(new FrameTimeoutError('Cannot read a frame of this file.', { cause: error }));
         } else {
           // What ffmpeg said is for the log; the user is told what it means.
           const said = stderr.toString('utf8').trim().split(/\r?\n/).at(-1) ?? error?.message;

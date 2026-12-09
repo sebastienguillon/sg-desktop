@@ -234,4 +234,25 @@ describe('TitleLookup', () => {
     expect(host.querySelectorAll('.candidate')).toHaveLength(0);
     expect(text('h2')).toBe('Look “Cold Harbor” up on TMDb');
   });
+
+  it('ignores a stale applyMatch completion after closing and reopening, and handles reopening while open', async () => {
+    const applied = Promise.withResolvers<undefined>();
+    worker.respond('applyMatch', () => applied.promise);
+    await open();
+
+    await click('It is Morning Fog');
+    await click('Cancel');
+
+    worker.respond('findMatches', () => []);
+    fixture.componentInstance.open(detail(2, 'Cold Harbor', { year: 1996 }));
+    // Calling open while already open does not throw InvalidStateError.
+    fixture.componentInstance.open(detail(3, 'Glass City', { year: 1986 }));
+    await render();
+
+    applied.resolve(undefined);
+    await render();
+
+    expect(host.querySelector('dialog')?.hasAttribute('open')).toBe(true);
+    expect(text('h2')).toBe('Look “Glass City” up on TMDb');
+  });
 });

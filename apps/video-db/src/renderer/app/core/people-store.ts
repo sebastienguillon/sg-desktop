@@ -24,21 +24,48 @@ export class PeopleStore {
   readonly revision = signal(0);
   /** What the last change failed with; `null` once another one is made. */
   readonly error = signal<string | null>(null);
+  private readonly active = signal(0);
+  /** Parameters of the last search started; `null` while the list needs a refresh. */
+  private searchedKey: string | null = null;
+  private lastGeneration: number | null = null;
 
   constructor() {
     effect(() => {
-      this.query();
-      this.worker.generation();
+      const query = this.query();
+      const generation = this.worker.generation();
+      const isActive = this.active() > 0;
       untracked(() => {
-        this.search();
+        if (this.lastGeneration !== null && generation !== this.lastGeneration) {
+          this.list.deferForget(null);
+          this.searchedKey = null;
+        }
+        const params = JSON.stringify({ query, generation });
+        if (isActive && this.searchedKey !== params) {
+          this.runSearch(query, generation, params);
+        }
       });
     });
     this.worker.on('titlesChanged', () => {
       // Which people a change of titles touched is not said: all of them are read again.
-      this.list.forget(null);
+      this.list.deferForget(null);
       this.revision.update((revision) => revision + 1);
-      this.search();
+      this.searchedKey = null;
+      if (this.active() > 0) {
+        this.search();
+      }
     });
+  }
+
+  /** Marks this list as visible; returns a handle to release when the view leaves. */
+  activate(): () => void {
+    this.active.update((count) => count + 1);
+    let released = false;
+    return () => {
+      if (!released) {
+        released = true;
+        this.active.update((count) => count - 1);
+      }
+    };
   }
 
   /** The row of a person, if loaded. Reactive: re-evaluates when rows arrive. */
@@ -50,6 +77,7 @@ export class PeopleStore {
   show(id: number): void {
     this.query.set('');
     this.list.focusOn(id);
+    this.search();
   }
 
   update(id: number, patch: PersonPatch): Promise<void> {
@@ -76,6 +104,20 @@ export class PeopleStore {
 
   private search(): void {
     const query = this.query();
+    const generation = this.worker.generation();
+    if (this.lastGeneration !== null && generation !== this.lastGeneration) {
+      this.list.deferForget(null);
+      this.searchedKey = null;
+    }
+    const params = JSON.stringify({ query, generation });
+    if (this.searchedKey !== params) {
+      this.runSearch(query, generation, params);
+    }
+  }
+
+  private runSearch(query: string, generation: number, params: string): void {
+    this.lastGeneration = generation;
+    this.searchedKey = params;
     this.list.search(query, () => this.worker.call('searchPeople', query));
   }
 }

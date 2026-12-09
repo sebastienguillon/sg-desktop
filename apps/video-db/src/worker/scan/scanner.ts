@@ -1,4 +1,4 @@
-import { errorMessage } from '@sg/electron-kit/shared';
+import { errorMessage, mapLimit } from '@sg/electron-kit/shared';
 import type {
   ScanCounts,
   ScanHold,
@@ -13,10 +13,11 @@ import { access } from 'node:fs/promises';
 import type { Content, FileOnDisk, FileRecord, FilesRepository } from '../library/files-repository';
 import { commonTail, toAbsolute } from '../library/paths';
 import type { RootRecord, RootsRepository } from '../library/roots-repository';
-import { renderFrame } from '../probe/frame';
+import { FfmpegUnavailableError, renderFrame } from '../probe/frame';
+import type { MediaTools } from '../probe/media-tools';
 import { locateMediaTools } from '../probe/media-tools';
 import type { MediaInfo } from '../probe/probe';
-import { probe } from '../probe/probe';
+import { probe, ProbeUnavailableError } from '../probe/probe';
 import { isDirectory, listVideoFiles, volumeOf } from './inventory';
 import { signatureOf } from './signature';
 
@@ -28,6 +29,12 @@ const TIME_TOLERANCE_MS = 2_000;
 
 /** Below this many files known on disk, a folder that lost most of them is not worth a question. */
 const HOLD_MIN_KNOWN = 20;
+
+/** How many file signatures are read concurrently during a scan. */
+const SIGNATURE_CONCURRENCY = 4;
+
+/** How many read files are committed in a single SQLite transaction. */
+const WRITE_BATCH_SIZE = 32;
 
 /** What a scan reads of the disk. Tests replace parts of it. */
 export interface Disk {
@@ -63,13 +70,41 @@ export const DISK: Disk = {
   },
 };
 
-/** The real disk, looking for ffmpeg and ffprobe under `resourcesDir` first when given. */
+/**
+ * The real disk, looking for ffmpeg and ffprobe under `resourcesDir` first when given. Caches
+ * located tool paths once found so large scans do not re-stat PATH on every file, and re-checks
+ * if a tool is missing or disappears.
+ */
 export function diskFor(resourcesDir: string | null): Disk {
+  let cached: MediaTools | null = null;
+  const tool = (kind: keyof MediaTools): string | null => {
+    if (cached?.[kind] === undefined || cached[kind] === null) {
+      cached = locateMediaTools(resourcesDir);
+    }
+    return cached[kind];
+  };
   return {
     ...DISK,
-    probe: (filePath, signal) => probe(filePath, signal, locateMediaTools(resourcesDir).ffprobe),
-    frame: (filePath, durationMs, signal) =>
-      renderFrame(filePath, durationMs, locateMediaTools(resourcesDir).ffmpeg, signal),
+    probe: async (filePath, signal) => {
+      try {
+        return await probe(filePath, signal, tool('ffprobe'));
+      } catch (error) {
+        if (error instanceof ProbeUnavailableError) {
+          cached = null;
+        }
+        throw error;
+      }
+    },
+    frame: async (filePath, durationMs, signal) => {
+      try {
+        return await renderFrame(filePath, durationMs, tool('ffmpeg'), signal);
+      } catch (error) {
+        if (error instanceof FfmpegUnavailableError) {
+          cached = null;
+        }
+        throw error;
+      }
+    },
   };
 }
 
@@ -179,28 +214,30 @@ export async function scan(
     });
   }
 
-  // 4. Apply what needs no reading.
+  // 4. Apply what needs no reading, in one transaction.
   const counts: { -readonly [K in keyof ScanCounts]: ScanCounts[K] } = {
     ...NO_COUNTS,
     found: onDisk.length,
     unchanged: unchanged.length,
   };
-  for (const { row, file } of unchanged) {
-    // After a move to another disk, paths are the same and file ids are not.
-    if (row.fileId !== file.fileId) {
-      files.setSeen(row.id, file);
+  files.transaction(() => {
+    for (const { row, file } of unchanged) {
+      // After a move to another disk, paths are the same and file ids are not.
+      if (row.fileId !== file.fileId) {
+        files.setSeen(row.id, file);
+      }
     }
-  }
-  for (const { row, file } of returned) {
-    files.setSeen(row.id, file);
-    counts.returned++;
-  }
-  for (const { row, file } of movedById) {
-    files.relocate(row.id, root.id, file);
-    counts.moved++;
-  }
+    for (const { row, file } of returned) {
+      files.setSeen(row.id, file);
+      counts.returned++;
+    }
+    for (const { row, file } of movedById) {
+      files.relocate(row.id, root.id, file);
+      counts.moved++;
+    }
+  });
 
-  // 5. Read the rest: new paths, and paths whose file changed.
+  // 5. Read the rest in bounded batches: hash concurrently, commit each batch in one transaction.
   const reachable = new Map<number, Promise<boolean>>();
   /** A file of another folder, with that content, that is no longer where the catalog has it. */
   const movedFromOtherRoot = async (twins: readonly FileRecord[]): Promise<FileRecord | null> => {
@@ -222,79 +259,128 @@ export async function scan(
     return null;
   };
 
+  const isAborted = (): boolean => signal.aborted;
   let canceled = false;
-  for (const [index, file] of unread.entries()) {
-    if (signal.aborted) {
+  let reported = 0;
+  const readFile = async (
+    file: FileOnDisk,
+  ): Promise<{ readonly file: FileOnDisk; readonly content: Content } | null> => {
+    if (isAborted()) {
+      return null;
+    }
+    progress('reading', reported++, unread.length);
+    const content = await read(disk, toAbsolute(root.path, file.relPath), file.size);
+    return { file, content };
+  };
+  for (let start = 0; start < unread.length; start += WRITE_BATCH_SIZE) {
+    if (isAborted()) {
       canceled = true;
       break;
     }
-    progress('reading', index, unread.length);
-    const row = byPath.get(file.relPath);
-    const content = await read(disk, toAbsolute(root.path, file.relPath), file.size);
-    if (content.signature === null) {
-      problems.push({ path: file.relPath, message: content.readError });
-      counts.unreadable++;
-      // A known file keeps the signature it had: the next scan reads it again.
-      if (row === undefined) {
+    const batch = unread.slice(start, start + WRITE_BATCH_SIZE);
+    const readBatch = await mapLimit(batch, SIGNATURE_CONCURRENCY, readFile);
+
+    const completed = readBatch.filter(
+      (entry): entry is { readonly file: FileOnDisk; readonly content: Content } => entry !== null,
+    );
+    // Resolve any cross-root move checks before entering the synchronous SQLite transaction.
+    const movedElsewhere = new Map<FileOnDisk, FileRecord | null>();
+    for (const { file, content } of completed) {
+      if (content.signature === null || byPath.has(file.relPath)) {
+        continue;
+      }
+      const otherRootTwins = files
+        .bySignature(file.size, content.signature)
+        .filter((twin) => twin.rootId !== root.id && twin.missingSince === null);
+      if (otherRootTwins.length > 0) {
+        movedElsewhere.set(file, await movedFromOtherRoot(otherRootTwins));
+      }
+    }
+
+    const claimedOtherRoot = new Set<number>();
+    files.transaction(() => {
+      for (const { file, content } of completed) {
+        const row = byPath.get(file.relPath);
+        if (content.signature === null) {
+          problems.push({ path: file.relPath, message: content.readError });
+          counts.unreadable++;
+          // A known file keeps the signature it had: the next scan reads it again.
+          if (row === undefined) {
+            files.insert(root.id, file, content, now());
+            counts.added++;
+          }
+          continue;
+        }
+        if (row !== undefined) {
+          if (row.signature === content.signature && row.size === file.size) {
+            // Only its date changed.
+            files.setSeen(row.id, file);
+            counts[row.missingSince === null ? 'unchanged' : 'returned']++;
+          } else {
+            // Other content at the same path: the entry stays with the path.
+            files.setContent(row.id, file, content);
+            counts.changed++;
+          }
+          continue;
+        }
+        const twins = files.bySignature(file.size, content.signature);
+        const candidateOther = movedElsewhere.get(file) ?? null;
+        const otherMoved =
+          candidateOther !== null && !claimedOtherRoot.has(candidateOther.id)
+            ? candidateOther
+            : null;
+        const moved = candidates.takeBySignature(file, content.signature) ?? otherMoved;
+        if (moved !== null) {
+          if (moved === otherMoved) {
+            claimedOtherRoot.add(moved.id);
+          }
+          files.relocate(moved.id, root.id, file);
+          counts.moved++;
+          continue;
+        }
+        if (twins.some((twin) => twin.missingSince === null)) {
+          counts.duplicates++;
+        }
         files.insert(root.id, file, content, now());
         counts.added++;
       }
-      continue;
+    });
+
+    if (isAborted() || completed.length < batch.length) {
+      canceled = true;
+      break;
     }
-    if (row !== undefined) {
-      if (row.signature === content.signature && row.size === file.size) {
-        // Only its date changed.
-        files.setSeen(row.id, file);
-        counts[row.missingSince === null ? 'unchanged' : 'returned']++;
-      } else {
-        // Other content at the same path: the entry stays with the path.
-        files.setContent(row.id, file, content);
-        counts.changed++;
-      }
-      continue;
-    }
-    const twins = files.bySignature(file.size, content.signature);
-    const moved =
-      candidates.takeBySignature(file, content.signature) ?? (await movedFromOtherRoot(twins));
-    if (moved !== null) {
-      files.relocate(moved.id, root.id, file);
-      counts.moved++;
-      continue;
-    }
-    if (twins.some((twin) => twin.missingSince === null)) {
-      counts.duplicates++;
-    }
-    files.insert(root.id, file, content, now());
-    counts.added++;
   }
   if (canceled) {
     // Files not found are left as they were: the scan did not see everything.
     return report('canceled', null, counts);
   }
 
-  // 6. What was on disk and is not, and was not found elsewhere.
+  // 6. What was on disk and is not, and was not found elsewhere, committed in one transaction.
   progress('saving');
-  for (const row of vanished) {
-    if (candidates.isTaken(row.id)) {
-      continue;
+  files.transaction(() => {
+    for (const row of vanished) {
+      if (candidates.isTaken(row.id)) {
+        continue;
+      }
+      const copy =
+        row.signature === null
+          ? undefined
+          : files
+              .bySignature(row.size, row.signature)
+              .find((twin) => twin.id !== row.id && twin.missingSince === null);
+      if (copy === undefined) {
+        files.setMissing(row.id, now());
+        counts.missing++;
+      } else {
+        // The same content is in the catalog at another path: the file was moved there, or was a
+        // copy that went. Either way that entry carries on for this one.
+        files.handOver(row.id, copy.id);
+        counts.moved++;
+      }
     }
-    const copy =
-      row.signature === null
-        ? undefined
-        : files
-            .bySignature(row.size, row.signature)
-            .find((twin) => twin.id !== row.id && twin.missingSince === null);
-    if (copy === undefined) {
-      files.setMissing(row.id, now());
-      counts.missing++;
-    } else {
-      // The same content is in the catalog at another path: the file was moved there, or was a
-      // copy that went. Either way that entry carries on for this one.
-      files.handOver(row.id, copy.id);
-      counts.moved++;
-    }
-  }
-  roots.setVolume(root.id, volume);
+    roots.setVolume(root.id, volume);
+  });
   return report('done', null, counts);
 }
 

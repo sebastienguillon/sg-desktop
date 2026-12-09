@@ -37,22 +37,49 @@ export class SeriesStore {
   readonly revision = signal(0);
   /** What the last change failed with; `null` once another one is made. */
   readonly error = signal<string | null>(null);
+  private readonly active = signal(0);
+  /** Parameters of the last search started; `null` while the list needs a refresh. */
+  private searchedKey: string | null = null;
+  /** Query and connection last searched, so a change invalidates match snippets. */
+  private lastParams: string | null = null;
 
   constructor() {
     effect(() => {
-      this.query();
-      this.worker.generation();
+      const query = this.query();
+      const generation = this.worker.generation();
+      const isActive = this.active() > 0;
       untracked(() => {
-        // A row says why it matches what is searched for: the rows of another search are outdated.
-        this.list.forget(null);
-        this.search();
+        const params = JSON.stringify({ query, generation });
+        if (this.lastParams !== null && params !== this.lastParams) {
+          // A row says why it matches what is searched for: the rows of another search are outdated.
+          this.list.deferForget(null);
+          this.searchedKey = null;
+        }
+        if (isActive && this.searchedKey !== params) {
+          this.runSearch(query, params);
+        }
       });
     });
     this.worker.on('titlesChanged', ({ ids }) => {
-      this.list.forget(ids);
+      this.list.deferForget(ids);
       this.revision.update((revision) => revision + 1);
-      this.search();
+      this.searchedKey = null;
+      if (this.active() > 0) {
+        this.search();
+      }
     });
+  }
+
+  /** Marks this list as visible; returns a handle to release when the view leaves. */
+  activate(): () => void {
+    this.active.update((count) => count + 1);
+    let released = false;
+    return () => {
+      if (!released) {
+        released = true;
+        this.active.update((count) => count - 1);
+      }
+    };
   }
 
   /** The row of a show, if loaded. Reactive: re-evaluates when rows arrive. */
@@ -64,6 +91,7 @@ export class SeriesStore {
   show(id: number): void {
     this.query.set('');
     this.list.focusOn(id);
+    this.search();
   }
 
   /** The name, year, rating, note or status of a show. */
@@ -141,7 +169,21 @@ export class SeriesStore {
   }
 
   private search(): void {
-    const request = { query: this.query(), sort: SORT };
+    const query = this.query();
+    const params = JSON.stringify({ query, generation: this.worker.generation() });
+    if (this.lastParams !== null && params !== this.lastParams) {
+      this.list.deferForget(null);
+      this.searchedKey = null;
+    }
+    if (this.searchedKey !== params) {
+      this.runSearch(query, params);
+    }
+  }
+
+  private runSearch(query: string, params: string): void {
+    this.lastParams = params;
+    this.searchedKey = params;
+    const request = { query, sort: SORT };
     this.list.search(JSON.stringify(request), () => this.worker.call('searchShows', request));
   }
 }

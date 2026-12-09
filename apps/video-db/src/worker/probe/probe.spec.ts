@@ -20,6 +20,54 @@ describe('readProbe', () => {
     });
   });
 
+  it('skips attached cover art streams when reading video dimensions and codec', () => {
+    const output = JSON.stringify({
+      streams: [
+        {
+          codec_type: 'video',
+          codec_name: 'mjpeg',
+          width: 600,
+          height: 900,
+          disposition: { attached_pic: 1 },
+        },
+        {
+          codec_type: 'video',
+          codec_name: 'hevc',
+          width: 3840,
+          height: 2160,
+          disposition: { attached_pic: 0 },
+        },
+      ],
+      format: { duration: '120.0' },
+    });
+
+    expect(readProbe(output)).toEqual({
+      durationMs: 120_000,
+      width: 3840,
+      height: 2160,
+      videoCodec: 'hevc',
+    });
+
+    const coverOnly = JSON.stringify({
+      streams: [
+        {
+          codec_type: 'video',
+          codec_name: 'mjpeg',
+          width: 600,
+          height: 900,
+          disposition: { attached_pic: 1 },
+        },
+      ],
+      format: { duration: '90.0' },
+    });
+    expect(readProbe(coverOnly)).toEqual({
+      durationMs: 90_000,
+      width: null,
+      height: null,
+      videoCodec: null,
+    });
+  });
+
   it('takes the running time of the picture when the file gives none', () => {
     const output = JSON.stringify({
       streams: [{ codec_type: 'video', codec_name: 'mpeg2video', duration: '12.5' }],

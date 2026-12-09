@@ -1,8 +1,11 @@
 import type { ElementRef } from '@angular/core';
 import { Component, inject, signal, viewChild } from '@angular/core';
+import { createLogger } from '@sg/electron-kit/shared';
 import type { ShowSummary } from '@shared/model';
 import { plural } from '../../core/scan-words';
 import { WorkerClient } from '../../core/worker-client';
+
+const log = createLogger('show-picker');
 
 /** The shows it lists at most: one is picked by typing a few letters of its name. */
 const LIMIT = 40;
@@ -40,7 +43,10 @@ export class ShowPicker {
     this.chosen = null;
     this.query.set(query);
     void this.search(query);
-    this.dialog().nativeElement.showModal();
+    const dialog = this.dialog().nativeElement;
+    if (!dialog.open) {
+      dialog.showModal();
+    }
     return new Promise((resolve) => {
       this.settle = resolve;
     });
@@ -61,37 +67,51 @@ export class ShowPicker {
 
   protected choose(to: number | string): void {
     this.chosen = to;
-    this.dialog().nativeElement.close();
+    const dialog = this.dialog().nativeElement;
+    if (dialog.open) {
+      dialog.close();
+    }
   }
 
   protected cancel(): void {
-    this.dialog().nativeElement.close();
+    const dialog = this.dialog().nativeElement;
+    if (dialog.open) {
+      dialog.close();
+    }
   }
 
   /** The dialog closed, by a choice, Cancel or Escape. */
   protected onClose(): void {
+    this.turn++;
     this.settle?.(this.chosen);
     this.settle = null;
   }
 
   private async search(query: string): Promise<void> {
     const turn = ++this.turn;
-    const { ids } = await this.worker.call('searchShows', {
-      query: query.trim() === '' ? '' : `title:"${query.replaceAll('"', '')}"`,
-      sort: { field: 'name', direction: 'asc' },
-    });
-    const shown = Array.from(ids.subarray(0, LIMIT + 1))
-      .filter((id) => id !== this.exclude)
-      .slice(0, LIMIT);
-    const rows = await this.worker.call('getShows', shown, '');
-    // What was typed since is being searched for: these shows are no longer the answer.
-    if (turn === this.turn) {
-      this.shows.set(
-        shown.flatMap((id) => {
-          const row = rows.find((each) => each.id === id);
-          return row === undefined ? [] : [row];
-        }),
-      );
+    try {
+      const { ids } = await this.worker.call('searchShows', {
+        query: query.trim() === '' ? '' : `title:"${query.replaceAll('"', '')}"`,
+        sort: { field: 'name', direction: 'asc' },
+      });
+      if (turn !== this.turn) {
+        return;
+      }
+      const shown = Array.from(ids.subarray(0, LIMIT + 1))
+        .filter((id) => id !== this.exclude)
+        .slice(0, LIMIT);
+      const rows = await this.worker.call('getShows', shown, '');
+      // What was typed since is being searched for: these shows are no longer the answer.
+      if (turn === this.turn) {
+        this.shows.set(
+          shown.flatMap((id) => {
+            const row = rows.find((each) => each.id === id);
+            return row === undefined ? [] : [row];
+          }),
+        );
+      }
+    } catch (error) {
+      log.warn('Cannot search shows:', error);
     }
   }
 }

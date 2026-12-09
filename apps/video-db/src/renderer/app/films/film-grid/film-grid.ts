@@ -31,6 +31,8 @@ export class FilmGrid {
   protected readonly sorts = TITLE_SORTS;
   protected readonly sort = this.preferences.titleSort;
   protected readonly focusedId = this.store.focusedId;
+  /** Keeps grid row elements mounted across list refreshes so tiles and posters stay in place. */
+  protected readonly trackRow = (index: number): number => index;
   protected readonly layout = computed(() => gridLayout(this.nav.width()));
   protected readonly columnsTemplate = computed(
     () => `repeat(${this.layout().columns.toString()}, minmax(0, 1fr))`,

@@ -30,23 +30,50 @@ export class FilmsStore {
   readonly revision = signal(0);
   /** What the last change failed with; `null` once another one is made. */
   readonly error = signal<string | null>(null);
+  private readonly active = signal(0);
+  /** Parameters of the last search started; `null` while the list needs a refresh. */
+  private searchedKey: string | null = null;
+  /** Query, sort and connection last searched, so a change invalidates match snippets. */
+  private lastParams: string | null = null;
 
   constructor() {
     effect(() => {
-      this.query();
-      this.preferences.titleSort();
-      this.worker.generation();
+      const query = this.query();
+      const sort = this.preferences.titleSort();
+      const generation = this.worker.generation();
+      const isActive = this.active() > 0;
       untracked(() => {
-        // A row says why it matches what is searched for: the rows of another search are outdated.
-        this.list.forget(null);
-        this.search();
+        const params = JSON.stringify({ query, sort, generation });
+        if (this.lastParams !== null && params !== this.lastParams) {
+          // A row says why it matches what is searched for: the rows of another search are outdated.
+          this.list.deferForget(null);
+          this.searchedKey = null;
+        }
+        if (isActive && this.searchedKey !== params) {
+          this.runSearch(query, sort, params);
+        }
       });
     });
     this.worker.on('titlesChanged', ({ ids }) => {
-      this.list.forget(ids);
+      this.list.deferForget(ids);
       this.revision.update((revision) => revision + 1);
-      this.search();
+      this.searchedKey = null;
+      if (this.active() > 0) {
+        this.search();
+      }
     });
+  }
+
+  /** Marks this list as visible; returns a handle to release when the view leaves. */
+  activate(): () => void {
+    this.active.update((count) => count + 1);
+    let released = false;
+    return () => {
+      if (!released) {
+        released = true;
+        this.active.update((count) => count - 1);
+      }
+    };
   }
 
   /** The row of a film, if loaded. Reactive: re-evaluates when rows arrive. */
@@ -58,6 +85,7 @@ export class FilmsStore {
   show(id: number): void {
     this.query.set('');
     this.list.focusOn(id);
+    this.search();
   }
 
   update(id: number, patch: TitlePatch): Promise<void> {
@@ -122,7 +150,26 @@ export class FilmsStore {
   }
 
   private search(): void {
-    const request = { query: this.query(), sort: this.preferences.titleSort() };
+    const query = this.query();
+    const sort = this.preferences.titleSort();
+    const params = JSON.stringify({ query, sort, generation: this.worker.generation() });
+    if (this.lastParams !== null && params !== this.lastParams) {
+      this.list.deferForget(null);
+      this.searchedKey = null;
+    }
+    if (this.searchedKey !== params) {
+      this.runSearch(query, sort, params);
+    }
+  }
+
+  private runSearch(
+    query: string,
+    sort: ReturnType<PreferencesStore['titleSort']>,
+    params: string,
+  ): void {
+    this.lastParams = params;
+    this.searchedKey = params;
+    const request = { query, sort };
     this.list.search(JSON.stringify(request), () => this.worker.call('searchTitles', request));
   }
 }

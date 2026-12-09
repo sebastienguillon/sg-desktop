@@ -37,8 +37,10 @@ function toLookUp(
   ids: readonly number[],
   subject: LookupSubject,
 ): TitleRecord[] {
-  return [...new Set(ids)].flatMap((id) => {
-    const title = titles.get(id);
+  const unique = [...new Set(ids)];
+  const byId = new Map(titles.some(unique).map((title) => [title.id, title]));
+  return unique.flatMap((id) => {
+    const title = byId.get(id);
     return title?.kind === subject && title.lookedUpAt === null ? [title] : [];
   });
 }
@@ -160,7 +162,8 @@ async function lookUpOne(
         return 'failed';
       }
       if (error.reason === 'busy' && attempt < BUSY_RETRIES) {
-        await wait(BUSY_PAUSE_MS * (attempt + 1), signal);
+        const delay = Math.max(BUSY_PAUSE_MS * (attempt + 1), error.retryAfterMs ?? 0);
+        await wait(delay, signal);
         continue;
       }
       if (STOPPING.has(error.reason)) {

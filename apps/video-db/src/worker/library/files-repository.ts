@@ -184,6 +184,11 @@ export class FilesRepository {
     this.frameOf = frameOf;
   }
 
+  /** Runs `work` inside one SQLite transaction so batched scan writes commit once. */
+  transaction<T>(work: () => T): T {
+    return this.db.transaction(work)();
+  }
+
   get(id: number): FileRecord | undefined {
     return this.statements.get.get(id);
   }

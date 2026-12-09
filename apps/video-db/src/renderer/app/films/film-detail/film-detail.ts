@@ -24,6 +24,7 @@ import {
   Icon,
   revealLabel,
 } from '@sg/ui';
+import { createLogger } from '@sg/electron-kit/shared';
 import { frameUrl, posterUrl } from '@shared/desktop-api';
 import type { Credit, TitleDetail, TitleFile } from '@shared/model';
 import { MAX_CAST } from '@shared/model';
@@ -36,6 +37,7 @@ import { SavedValue } from '../../ui/saved-value';
 import { TitleLookup } from '../../lookup/title-lookup/title-lookup';
 import { FilmPicker } from '../film-picker/film-picker';
 
+const log = createLogger('film');
 const FIRST_YEAR = 1870;
 const LAST_YEAR = 2100;
 /** The parts the kind of a file can be chosen from; a film is seldom split further. */
@@ -104,6 +106,7 @@ export class FilmDetail {
   protected readonly missWords = missWords;
   /** The files a frame is being taken from. */
   protected readonly taking = this.actions.taking;
+  private suggestTurn = 0;
 
   constructor() {
     // The film is read again whenever films change, or a frame of a file is taken; what is shown
@@ -114,21 +117,32 @@ export class FilmDetail {
       this.actions.frameRevision();
       this.worker.generation();
       untracked(() => {
-        void this.worker.call('getTitle', id).then((film) => {
-          if (!this.destroyRef.destroyed && this.titleId() === id) {
-            const host = this.host.nativeElement;
-            const hadFocus = host.contains(host.ownerDocument.activeElement);
-            this.film.set(film);
-            if (hadFocus) {
-              focusAfterRender(this.injector, () => (focusLost(host.ownerDocument) ? host : null));
+        void this.worker
+          .call('getTitle', id)
+          .then((film) => {
+            if (!this.destroyRef.destroyed && this.titleId() === id) {
+              const host = this.host.nativeElement;
+              const hadFocus = host.contains(host.ownerDocument.activeElement);
+              this.film.set(film);
+              if (hadFocus) {
+                focusAfterRender(this.injector, () =>
+                  focusLost(host.ownerDocument) ? host : null,
+                );
+              }
             }
-          }
-        });
+          })
+          .catch((error: unknown) => {
+            log.warn('Cannot read film:', error);
+          });
       });
     });
     effect(() => {
       this.titleId();
-      this.deleting.set(false);
+      untracked(() => {
+        this.deleting.set(false);
+        this.suggestTurn++;
+        this.suggestions.set([]);
+      });
     });
   }
 
@@ -191,9 +205,21 @@ export class FilmDetail {
   /** Looks up the people whose name holds what is typed, for the field to complete it. */
   protected suggest(event: Event): void {
     const text = (event.target as Field).value;
-    void this.worker.call('suggestPeople', text).then((names) => {
-      this.suggestions.set(names);
-    });
+    const turn = ++this.suggestTurn;
+    if (text.trim() === '') {
+      this.suggestions.set([]);
+      return;
+    }
+    void this.worker
+      .call('suggestPeople', text)
+      .then((names) => {
+        if (!this.destroyRef.destroyed && turn === this.suggestTurn) {
+          this.suggestions.set(names);
+        }
+      })
+      .catch((error: unknown) => {
+        log.warn('Cannot suggest people:', error);
+      });
   }
 
   /** Adds a director or an actor from the fields of the line that adds one, and empties them. */
@@ -211,6 +237,7 @@ export class FilmDetail {
     if (character !== undefined) {
       character.value = '';
     }
+    this.suggestTurn++;
     this.suggestions.set([]);
     name.focus();
     this.saveCredits(film, [...film.credits, credit]);

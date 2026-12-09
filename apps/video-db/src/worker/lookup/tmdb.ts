@@ -10,6 +10,12 @@ const API = 'https://api.themoviedb.org/3';
 const IMAGES = 'https://image.tmdb.org/t/p';
 /** A request is given up on past this delay. */
 const TIMEOUT_MS = 15_000;
+/** Upper bound on a parsed `Retry-After` delay from HTTP 429 responses. */
+const MAX_RETRY_AFTER_MS = 60_000;
+/** Maximum accepted JSON response size (16 MiB). */
+const MAX_JSON_BYTES = 16 * 1024 * 1024;
+/** Maximum accepted poster image size (10 MiB). */
+const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 /** The path of a picture as TMDb gives it: `/kqjL17yufvn9OVLyXYpvtyrFfak.jpg`. */
 const IMAGE_PATH = /^\/[\w-]+\.(jpg|png|webp)$/;
 
@@ -34,11 +40,19 @@ const MESSAGES: Readonly<Record<LookupFailure, (subject: LookupSubject) => strin
 export class LookupError extends Error {
   override readonly name = 'LookupError';
   readonly reason: LookupFailure;
+  /** Delay requested by HTTP 429 `Retry-After`, when present and valid. */
+  readonly retryAfterMs: number | null;
 
-  constructor(reason: LookupFailure, detail = '', subject: LookupSubject = 'film') {
+  constructor(
+    reason: LookupFailure,
+    detail = '',
+    subject: LookupSubject = 'film',
+    retryAfterMs: number | null = null,
+  ) {
     const message = MESSAGES[reason](subject);
     super(detail === '' ? message : `${message.slice(0, -1)} (${detail}).`);
     this.reason = reason;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -306,7 +320,8 @@ export class Tmdb {
       throw new LookupError('failed', 'not the address of a picture');
     }
     const response = await this.get(`${IMAGES}/${size}${path}`, {});
-    return { bytes: new Uint8Array(await response.arrayBuffer()), kind };
+    const bytes = await readBoundedBytes(response, MAX_PICTURE_BYTES);
+    return { bytes, kind };
   }
 
   private async read(
@@ -327,8 +342,9 @@ export class Tmdb {
       url.searchParams.set('api_key', key);
     }
     const response = await this.get(url.toString(), headers, subject);
+    const bytes = await readBoundedBytes(response, MAX_JSON_BYTES);
     try {
-      return record(await response.json());
+      return record(JSON.parse(new TextDecoder().decode(bytes)));
     } catch {
       throw new LookupError('failed', 'the answer cannot be read');
     }
@@ -363,7 +379,7 @@ export class Tmdb {
       case 404:
         throw new LookupError('not-found', '', subject);
       case 429:
-        throw new LookupError('busy');
+        throw new LookupError('busy', '', subject, parseRetryAfterMs(response.headers));
       default:
         throw new LookupError('failed', String(response.status));
     }
@@ -485,4 +501,59 @@ function number(value: unknown): number | null {
 /** A whole number, 0 or more: the number of a season, where 0 is the specials. */
 function whole(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/** Parses HTTP `Retry-After` (delta-seconds or HTTP-date) clamped to `[0, MAX_RETRY_AFTER_MS]`. */
+function parseRetryAfterMs(headers: Headers): number | null {
+  const header = headers.get('retry-after')?.trim() ?? '';
+  if (header === '') {
+    return null;
+  }
+  if (/^\d+$/.test(header)) {
+    return Math.min(Number(header) * 1000, MAX_RETRY_AFTER_MS);
+  }
+  const timestamp = Date.parse(header);
+  if (Number.isNaN(timestamp)) {
+    return null;
+  }
+  return Math.max(0, Math.min(timestamp - Date.now(), MAX_RETRY_AFTER_MS));
+}
+
+/** Reads `response` up to `limit` bytes, rejecting oversized responses before buffering unbounded memory. */
+async function readBoundedBytes(response: Response, limit: number): Promise<Uint8Array> {
+  const declared = Number(response.headers.get('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > limit) {
+    await response.body?.cancel();
+    throw new LookupError('failed', 'the answer is too large');
+  }
+  const stream = response.body as ReadableStream<Uint8Array> | null;
+  const reader = stream?.getReader();
+  if (reader === undefined) {
+    const buffer = new Uint8Array(await response.arrayBuffer());
+    if (buffer.byteLength > limit) {
+      throw new LookupError('failed', 'the answer is too large');
+    }
+    return buffer;
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      throw new LookupError('failed', 'the answer is too large');
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged;
 }

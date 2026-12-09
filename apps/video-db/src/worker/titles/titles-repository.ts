@@ -254,10 +254,30 @@ function prepareStatements(db: Db) {
         'SELECT COUNT(*) FROM credits WHERE title_id = ? AND role = ? AND source = ?',
       )
       .pluck(),
-    forgetPeople: db.prepare(
-      'DELETE FROM people WHERE NOT EXISTS (SELECT 1 FROM credits c WHERE c.person_id = people.id)',
+    creditPeople: db
+      .prepare<[number], number>('SELECT DISTINCT person_id FROM credits WHERE title_id = ?')
+      .pluck(),
+    showCreditPeople: db
+      .prepare<[number, number], number>(
+        `SELECT DISTINCT person_id FROM credits
+         WHERE title_id = ? OR title_id IN (SELECT title_id FROM episodes WHERE show_id = ?)`,
+      )
+      .pluck(),
+    forgetSpecificPeople: db.prepare<[string]>(
+      `DELETE FROM people
+       WHERE id IN (SELECT value FROM json_each(?))
+         AND NOT EXISTS (SELECT 1 FROM credits c WHERE c.person_id = people.id)`,
     ),
-    suggestPeople: db
+    suggestPeopleFts: db
+      .prepare<[string], string>(
+        `
+      SELECT p.name FROM people p
+      WHERE p.id IN (SELECT rowid FROM people_fts WHERE people_fts MATCH ?)
+      ORDER BY (SELECT COUNT(*) FROM credits c WHERE c.person_id = p.id) DESC, p.name
+      LIMIT 12`,
+      )
+      .pluck(),
+    suggestPeopleLike: db
       .prepare<[string, string], string>(
         `
       SELECT p.name FROM people p
@@ -268,6 +288,13 @@ function prepareStatements(db: Db) {
       LIMIT 12`,
       )
       .pluck(),
+    dropRepeatedNames: db.prepare<{ id: number }>(`
+      DELETE FROM title_names
+      WHERE title_id = @id AND (
+        lower(name) = (SELECT lower(name) FROM titles WHERE id = @id)
+        OR id NOT IN (
+          SELECT MIN(id) FROM title_names WHERE title_id = @id GROUP BY lower(name)
+        ))`),
     // The other spellings of the people a title credits, to find it by them too.
     otherNamesOfCredits: db.prepare<[number], { role: CreditRole; name: string }>(`
       SELECT c.role, n.name FROM credits c JOIN person_names n ON n.person_id = c.person_id
@@ -304,6 +331,10 @@ function prepareStatements(db: Db) {
     links: db.prepare<[number], LinkRow>(`
       SELECT ${LINK_COLUMNS} FROM title_files WHERE title_id = ?
       ORDER BY extra, version, part, file_id`),
+    linksFor: db.prepare<[string], LinkRow>(`
+      SELECT ${LINK_COLUMNS} FROM title_files
+      WHERE title_id IN (SELECT value FROM json_each(?))
+      ORDER BY title_id, extra, version, part, file_id`),
     link: db.prepare<[number, number], LinkRow>(
       `SELECT ${LINK_COLUMNS} FROM title_files WHERE title_id = ? AND file_id = ?`,
     ),
@@ -372,12 +403,20 @@ export class TitlesRepository {
     return row === undefined ? undefined : record(row);
   }
 
+  /** Titles matching `ids`, in no guaranteed order. */
+  some(ids: readonly number[]): TitleRecord[] {
+    if (ids.length === 0) {
+      return [];
+    }
+    return this.statements.some.all(jsonIds(ids)).map(record);
+  }
+
   count(): number {
     return this.statements.count.get() ?? 0;
   }
 
   /** Makes a title. An episode is then placed in its show (see `ShowsRepository`), and indexed. */
-  create(title: NewTitle, now: number): number {
+  create(title: NewTitle, now: number, index = true): number {
     const result = this.statements.insert.run({
       kind: title.kind ?? 'film',
       name: title.name,
@@ -388,7 +427,9 @@ export class TitlesRepository {
       now,
     });
     const id = Number(result.lastInsertRowid);
-    this.index(id);
+    if (index) {
+      this.index(id);
+    }
     return id;
   }
 
@@ -444,12 +485,13 @@ export class TitlesRepository {
   /** Takes the title out of the catalog, a show with its episodes; its files stay, without one. */
   delete(id: number): void {
     this.db.transaction(() => {
+      const affectedPeople = this.statements.showCreditPeople.all(id, id);
       this.statements.deleteEpisodeTexts.run(id);
       this.statements.deleteEpisodes.run(id);
       this.statements.deleteCredits.run(id);
       this.statements.deleteText.run(id);
       this.statements.delete.run(id);
-      this.statements.forgetPeople.run();
+      this.forgetPeopleFor(affectedPeople);
     })();
   }
 
@@ -479,6 +521,7 @@ export class TitlesRepository {
    */
   setCredits(id: number, credits: readonly Credit[], source: Source, now: number): void {
     this.db.transaction(() => {
+      const affectedPeople = this.statements.creditPeople.all(id);
       const before = new Map(
         this.statements.credits
           .all(jsonIds([id]))
@@ -510,7 +553,7 @@ export class TitlesRepository {
           source: before.get(creditKey({ role: credit.role, name, character })) ?? source,
         });
       }
-      this.statements.forgetPeople.run();
+      this.forgetPeopleFor(affectedPeople);
       this.statements.touch.run(now, id);
       this.index(id);
     })();
@@ -519,12 +562,36 @@ export class TitlesRepository {
   /** Names of people that hold `text`, in the name they have or another of their spellings. */
   suggestPeople(text: string): string[] {
     const folded = foldText(text);
+    if (folded === '') {
+      return [];
+    }
+    if (Array.from(folded).length >= 3) {
+      return this.statements.suggestPeopleFts.all(`"${folded.replaceAll('"', '""')}"`);
+    }
     const pattern = `%${likeText(folded)}%`;
-    return folded === '' ? [] : this.statements.suggestPeople.all(pattern, pattern);
+    return this.statements.suggestPeopleLike.all(pattern, pattern);
   }
 
   links(titleId: number): LinkRecord[] {
     return this.statements.links.all(titleId).map(link);
+  }
+
+  /** Links for every title in `titleIds` in a single query, grouped by `titleId`. */
+  linksFor(titleIds: readonly number[]): Map<number, LinkRecord[]> {
+    const grouped = new Map<number, LinkRecord[]>();
+    if (titleIds.length === 0) {
+      return grouped;
+    }
+    for (const row of this.statements.linksFor.all(jsonIds(titleIds))) {
+      const entry = link(row);
+      const list = grouped.get(entry.titleId);
+      if (list === undefined) {
+        grouped.set(entry.titleId, [entry]);
+      } else {
+        list.push(entry);
+      }
+    }
+    return grouped;
   }
 
   linksOfFile(fileId: number): LinkRecord[] {
@@ -602,12 +669,13 @@ export class TitlesRepository {
         this.statements.insertName.run(id, 'other', other.trim(), 'tmdb');
       }
       this.dropRepeatedNames(id);
+      const affectedPeople = this.statements.creditPeople.all(id);
       this.replaceCredits(id, 'director', data.directors);
       this.replaceCredits(id, 'actor', data.cast.slice(0, MAX_CAST));
       if (confirm) {
         this.statements.setStatus.run('confirmed', id);
       }
-      this.statements.forgetPeople.run();
+      this.forgetPeopleFor(affectedPeople);
       this.statements.touch.run(now, id);
       this.index(id);
     })();
@@ -678,6 +746,7 @@ export class TitlesRepository {
       this.statements.insertName.run(intoId, 'other', from.name, from.nameSource);
       this.dropRepeatedNames(intoId);
 
+      const affectedPeople = this.statements.creditPeople.all(fromId);
       for (const role of ['director', 'actor'] as const) {
         if (this.statements.countCredits.get(intoId, role) === 0) {
           this.statements.moveCredits.run(intoId, fromId, role);
@@ -705,7 +774,7 @@ export class TitlesRepository {
       }
       this.statements.deleteText.run(fromId);
       this.statements.delete.run(fromId);
-      this.statements.forgetPeople.run();
+      this.forgetPeopleFor(affectedPeople);
       this.statements.touch.run(now, intoId);
       this.index(intoId);
     })();
@@ -756,17 +825,14 @@ export class TitlesRepository {
 
   /** A film needs each of its names once: not twice, and not its own name among the others. */
   private dropRepeatedNames(id: number): void {
-    this.db
-      .prepare<{ id: number }>(
-        `
-        DELETE FROM title_names
-        WHERE title_id = @id AND (
-          lower(name) = (SELECT lower(name) FROM titles WHERE id = @id)
-          OR id NOT IN (
-            SELECT MIN(id) FROM title_names WHERE title_id = @id GROUP BY lower(name)
-          ))`,
-      )
-      .run({ id });
+    this.statements.dropRepeatedNames.run({ id });
+  }
+
+  /** Deletes any person in `personIds` who no longer has any credits. */
+  private forgetPeopleFor(personIds: readonly number[]): void {
+    if (personIds.length > 0) {
+      this.statements.forgetSpecificPeople.run(jsonIds(personIds));
+    }
   }
 
   /** The person a typed credit names: by their name, or another of their spellings; else a new one. */

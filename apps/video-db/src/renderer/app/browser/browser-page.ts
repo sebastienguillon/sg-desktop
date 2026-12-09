@@ -1,21 +1,13 @@
-import {
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  resource,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, DestroyRef, inject, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Icon, revealLabel } from '@sg/ui';
 import type { FileSummary, LibraryRoot } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { FilmsStore } from '../core/films-store';
 import { LibraryStore } from '../core/library-store';
+import { RootsStore } from '../core/roots-store';
 import { plural } from '../core/scan-words';
 import { SeriesStore } from '../core/series-store';
-import { WorkerClient } from '../core/worker-client';
 import { FilmPicker } from '../films/film-picker/film-picker';
 import { isEditable } from '../ui/keys';
 import { Nav } from '../ui/nav/nav';
@@ -52,32 +44,26 @@ const HELP: readonly SearchHelp[] = [
 })
 export class BrowserPage {
   private readonly store = inject(LibraryStore);
+  private readonly rootsStore = inject(RootsStore);
   private readonly films = inject(FilmsStore);
   private readonly series = inject(SeriesStore);
-  private readonly worker = inject(WorkerClient);
   private readonly desktop = inject(DESKTOP);
   private readonly router = inject(Router);
 
   private readonly searchBar = viewChild.required(SearchBar);
   private readonly list = viewChild(FileList);
   private readonly picker = viewChild.required(FilmPicker);
-  private readonly rootsRevision = signal(0);
   private readonly isMac = this.desktop.platform === 'darwin';
 
   protected readonly revealLabel = revealLabel(this.desktop.platform);
   protected readonly help = HELP;
   protected readonly query = this.store.query;
 
-  private readonly roots = resource({
-    params: () => ({ connection: this.worker.generation(), revision: this.rootsRevision() }),
-    loader: () => this.worker.call('listRoots'),
-  });
-
   protected readonly emptyState = computed<EmptyState | null>(() => {
     if (this.store.ids().length > 0) {
       return null;
     }
-    const roots = this.roots.value();
+    const roots = this.rootsStore.roots();
     if (roots === undefined || !this.store.searched()) {
       return 'loading';
     }
@@ -94,7 +80,7 @@ export class BrowserPage {
   });
   protected readonly focusedPath = computed(() => {
     const file = this.focused();
-    const root = this.roots.value()?.find((candidate) => candidate.id === file?.rootId);
+    const root = this.rootsStore.roots()?.find((candidate) => candidate.id === file?.rootId);
     return file === undefined || root === undefined ? null : displayPath(root, file);
   });
 
@@ -111,10 +97,7 @@ export class BrowserPage {
   });
 
   constructor() {
-    const unsubscribe = this.worker.on('rootsChanged', () => {
-      this.rootsRevision.update((value) => value + 1);
-    });
-    inject(DestroyRef).onDestroy(unsubscribe);
+    inject(DestroyRef).onDestroy(this.store.activate());
   }
 
   protected focusList(): void {

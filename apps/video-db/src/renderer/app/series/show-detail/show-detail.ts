@@ -24,6 +24,7 @@ import {
   Icon,
   revealLabel,
 } from '@sg/ui';
+import { createLogger } from '@sg/electron-kit/shared';
 import { frameUrl, posterUrl } from '@shared/desktop-api';
 import type { Episode, EpisodePatch, ShowDetail as Show, TitleFile } from '@shared/model';
 import { DESKTOP } from '../../core/desktop';
@@ -37,6 +38,7 @@ import { MinutesPipe } from '../../ui/format/minutes-pipe';
 import { SavedValue } from '../../ui/saved-value';
 import { ShowPicker } from '../show-picker/show-picker';
 
+const log = createLogger('show');
 const FIRST_YEAR = 1870;
 const LAST_YEAR = 2100;
 /** The parts the kind of a file can be chosen from. */
@@ -44,12 +46,21 @@ const PARTS = [1, 2, 3, 4, 5, 6] as const;
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
+/** Precomputed row data of one episode so the template skips per-row formatting and file scans. */
+interface EpisodeRow {
+  readonly episode: Episode;
+  readonly code: string;
+  readonly playableFileId: number | null;
+  readonly hasPresentCopy: boolean;
+}
+
 /** The episodes of one season, or the specials, or those without a season. */
 interface Season {
   /** Tells one season from another in the template. */
   readonly key: string;
   readonly label: string;
-  readonly episodes: readonly Episode[];
+  readonly count: string;
+  readonly episodes: readonly EpisodeRow[];
   readonly seen: number;
 }
 
@@ -115,12 +126,29 @@ export class ShowDetail {
   protected readonly seasons = computed<Season[]>(() => {
     const episodes = this.show()?.episodes ?? [];
     const groups = Map.groupBy(episodes, (episode) => episode.season);
-    return Array.from(groups, ([season, inSeason]) => ({
-      key: String(season),
-      label: seasonLabel(season),
-      episodes: inSeason,
-      seen: inSeason.filter((episode) => episode.seen).length,
-    }));
+    return Array.from(groups, ([season, inSeason]) => {
+      let seen = 0;
+      const rows: EpisodeRow[] = [];
+      for (const episode of inSeason) {
+        if (episode.seen) {
+          seen++;
+        }
+        const copy = firstCopy(episode);
+        rows.push({
+          episode,
+          code: episodeCode(episode),
+          playableFileId: copy?.file.id ?? null,
+          hasPresentCopy: copy?.file.state === 'present',
+        });
+      }
+      return {
+        key: String(season),
+        label: seasonLabel(season),
+        count: seenWords(seen, rows.length),
+        episodes: rows,
+        seen,
+      };
+    });
   });
   /** `12 of 30 episodes seen`. */
   protected readonly progress = computed(() => {
@@ -155,17 +183,24 @@ export class ShowDetail {
       this.actions.frameRevision();
       this.worker.generation();
       untracked(() => {
-        void this.worker.call('getShow', id).then((show) => {
-          if (!this.destroyRef.destroyed && this.showId() === id) {
-            const host = this.host.nativeElement;
-            const hadFocus = host.contains(host.ownerDocument.activeElement);
-            this.show.set(show);
-            this.forgetGone(show);
-            if (hadFocus) {
-              focusAfterRender(this.injector, () => (focusLost(host.ownerDocument) ? host : null));
+        void this.worker
+          .call('getShow', id)
+          .then((show) => {
+            if (!this.destroyRef.destroyed && this.showId() === id) {
+              const host = this.host.nativeElement;
+              const hadFocus = host.contains(host.ownerDocument.activeElement);
+              this.show.set(show);
+              this.forgetGone(show);
+              if (hadFocus) {
+                focusAfterRender(this.injector, () =>
+                  focusLost(host.ownerDocument) ? host : null,
+                );
+              }
             }
-          }
-        });
+          })
+          .catch((error: unknown) => {
+            log.warn('Cannot read show:', error);
+          });
       });
     });
     effect(() => {
@@ -177,23 +212,6 @@ export class ShowDetail {
         this.deletingEpisode.set(null);
       });
     });
-  }
-
-  /** `2 of 13 episodes seen`, or `13 episodes` when none was. */
-  protected count(season: Season): string {
-    return seenWords(season.seen, season.episodes.length);
-  }
-
-  /**
-   * `S01E02`, `E84`, `2014-05-08`, `S03`; a dash for an episode placed nowhere. A numbered episode
-   * is told by its number, one numbered by day by its day.
-   */
-  protected code(episode: Episode): string {
-    const season = episode.season === null ? '' : `S${String(episode.season).padStart(2, '0')}`;
-    if (episode.number !== null) {
-      return `${season}E${String(episode.number).padStart(2, '0')}`;
-    }
-    return episode.aired ?? (season === '' ? '—' : season);
   }
 
   /** Opens the dialog that looks the show up on TMDb. */
@@ -263,10 +281,10 @@ export class ShowDetail {
 
   /** Checks every episode of a season, or none when all of them are. */
   protected selectSeason(season: Season): void {
-    const all = season.episodes.every((episode) => this.selected().has(episode.id));
+    const all = season.episodes.every(({ episode }) => this.selected().has(episode.id));
     this.selected.update((ids) => {
       const next = new Set(ids);
-      for (const episode of season.episodes) {
+      for (const { episode } of season.episodes) {
         if (all) {
           next.delete(episode.id);
         } else {
@@ -278,7 +296,7 @@ export class ShowDetail {
   }
 
   protected seasonSelected(season: Season): boolean {
-    return season.episodes.every((episode) => this.selected().has(episode.id));
+    return season.episodes.every(({ episode }) => this.selected().has(episode.id));
   }
 
   protected clearSelection(): void {
@@ -294,7 +312,7 @@ export class ShowDetail {
   protected seeSeason(season: Season): void {
     const seen = season.seen < season.episodes.length;
     void this.store.setSeen(
-      season.episodes.map((episode) => episode.id),
+      season.episodes.map(({ episode }) => episode.id),
       seen,
     );
   }
@@ -394,17 +412,6 @@ export class ShowDetail {
     }
   }
 
-  /** Whether the episode has a present copy that a frame can be read from. */
-  protected hasPresentCopy(episode: Episode): boolean {
-    return firstCopy(episode)?.file.state === 'present';
-  }
-
-  /** Whether a frame of the episode's playable copy is currently being taken. */
-  protected takingEpisodeFrame(episode: Episode): boolean {
-    const copy = firstCopy(episode);
-    return copy !== undefined && this.taking().has(copy.file.id);
-  }
-
   /** Opens the episode, where a frame of the copy Play plays is shown; takes it when there is none. */
   protected showFrame(episode: Episode): void {
     const copy = firstCopy(episode);
@@ -486,6 +493,18 @@ export class ShowDetail {
       this.opened.set(null);
     }
   }
+}
+
+/**
+ * `S01E02`, `E84`, `2014-05-08`, `S03`; a dash for an episode placed nowhere. A numbered episode
+ * is told by its number, one numbered by day by its day.
+ */
+function episodeCode(episode: Episode): string {
+  const season = episode.season === null ? '' : `S${String(episode.season).padStart(2, '0')}`;
+  if (episode.number !== null) {
+    return `${season}E${String(episode.number).padStart(2, '0')}`;
+  }
+  return episode.aired ?? (season === '' ? '—' : season);
 }
 
 /** `2 of 13 episodes seen`, or `13 episodes` when none was. */

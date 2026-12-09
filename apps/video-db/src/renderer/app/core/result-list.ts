@@ -42,6 +42,8 @@ export class ResultList<Row extends { readonly id: number }> {
   private readonly stale = new Set<number>();
   private readonly requested = new Set<number>();
   private readonly staleVersion = signal(0);
+  /** Cached rows to mark outdated as soon as the next search result is applied. */
+  private pendingInvalidate: Set<number> | 'all' | null = null;
 
   /** Changes when cached rows become stale; visible ranges should be re-ensured. */
   readonly invalidated = this.staleVersion.asReadonly();
@@ -109,13 +111,49 @@ export class ResultList<Row extends { readonly id: number }> {
     this.markStale(ids);
   }
 
-  private markStale(ids: readonly number[] | null): void {
+  /**
+   * Declares cached rows outdated (`null`: all of them) without waking listeners yet: they are
+   * marked stale together with the next search result, so visible rows are fetched once, not twice.
+   */
+  deferForget(ids: readonly number[] | null): void {
+    this.epoch++;
+    this.queuePending(ids);
+  }
+
+  private queuePending(ids: readonly number[] | null): void {
+    if (ids === null || this.pendingInvalidate === 'all') {
+      this.pendingInvalidate = 'all';
+      return;
+    }
+    if (this.pendingInvalidate === null) {
+      this.pendingInvalidate = new Set(ids);
+    } else {
+      for (const id of ids) {
+        this.pendingInvalidate.add(id);
+      }
+    }
+  }
+
+  private flushInvalidation(): void {
+    const pending = this.pendingInvalidate;
+    if (pending === null) {
+      return;
+    }
+    this.pendingInvalidate = null;
+    this.markStale(pending === 'all' ? null : pending);
+  }
+
+  private markStale(ids: Iterable<number> | null): void {
+    let changed = false;
     for (const id of ids ?? this.rows.keys()) {
       if (this.rows.has(id)) {
         this.stale.add(id);
+        changed = true;
       }
     }
-    this.staleVersion.update((version) => version + 1);
+    if (changed) {
+      this.staleVersion.update((version) => version + 1);
+    }
   }
 
   private async fetch(ids: readonly number[]): Promise<void> {
@@ -140,7 +178,11 @@ export class ResultList<Row extends { readonly id: number }> {
     }
     // Rows were declared outdated while these were on their way: they may be the old ones.
     if (epoch !== this.epoch) {
-      this.markStale(ids);
+      if (this.inFlight) {
+        this.queuePending(ids);
+      } else {
+        this.markStale(ids);
+      }
     }
   }
 
@@ -150,6 +192,7 @@ export class ResultList<Row extends { readonly id: number }> {
       const result = await request.run();
       // A newer query is waiting: this result is already stale.
       if (this.queued === null) {
+        this.flushInvalidation();
         this.apply(result, request.key === this.lastKey);
         if (request.key !== this.lastKey) {
           this.lastKey = request.key;
@@ -158,6 +201,9 @@ export class ResultList<Row extends { readonly id: number }> {
       }
     } catch (error) {
       log.error('Search failed:', error);
+      if (this.queued === null) {
+        this.flushInvalidation();
+      }
     } finally {
       this.inFlight = false;
       const next = this.queued;

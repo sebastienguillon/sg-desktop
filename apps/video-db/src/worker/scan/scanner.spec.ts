@@ -503,9 +503,9 @@ describe('scan', () => {
       await catalog.scan();
       // Written before removing `gone.mkv`: Linux can reuse a freed inode immediately, and with
       // the same 1 KiB size and close mtime the scan would see the new file as a rename.
-      catalog.write('new 1.mkv');
-      catalog.write('new 2.mkv');
-      catalog.write('new 3.mkv');
+      for (let index = 1; index <= 6; index++) {
+        catalog.write(`new ${index}.mkv`);
+      }
       catalog.remove('gone.mkv');
       const controller = new AbortController();
       catalog.disk.signatureOf = async (filePath, size) => {
@@ -517,10 +517,13 @@ describe('scan', () => {
       const report = await catalog.scan({ signal: controller.signal });
 
       expect(report.outcome).toBe('canceled');
-      expect(report.counts).toEqual(counts({ found: 3, added: 1 }));
+      expect(report.counts).toEqual(counts({ found: 6, added: 4 }));
       expect(catalog.records().map((file) => [file.relPath, file.missingSince])).toEqual([
         ['gone.mkv', null],
         ['new 1.mkv', null],
+        ['new 2.mkv', null],
+        ['new 3.mkv', null],
+        ['new 4.mkv', null],
       ]);
     });
 

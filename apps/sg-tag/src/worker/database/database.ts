@@ -76,6 +76,11 @@ export function migrate(db: Db): void {
   });
 }
 
+/** Refreshes SQLite's query planner statistics where table sizes changed meaningfully. */
+export function optimizeDatabase(db: Db): void {
+  db.pragma('optimize');
+}
+
 /** Binds a list of integers as one JSON parameter, for `IN (SELECT value FROM json_each(?))`. */
 export function jsonIds(ids: Iterable<number>): string {
   return JSON.stringify(Array.from(ids));

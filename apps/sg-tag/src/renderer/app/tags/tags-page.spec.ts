@@ -471,4 +471,34 @@ describe('TagsPage', () => {
     await click(pane?.querySelector('button'));
     expect(document.activeElement).toBe(newTagField());
   });
+
+  it('observes viewport resizes and disconnects the observer on destroy', async () => {
+    let observed: Element | null = null;
+    let disconnected = false;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(target: Element): void {
+          observed = target;
+        }
+        unobserve(): void {
+          // unused
+        }
+        disconnect(): void {
+          disconnected = true;
+        }
+      },
+    );
+    try {
+      const resized = TestBed.createComponent(TagsPage);
+      await resized.whenStable();
+      expect(observed).toBe(
+        (resized.nativeElement as HTMLElement).querySelector('[role="listbox"]'),
+      );
+      resized.destroy();
+      expect(disconnected).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

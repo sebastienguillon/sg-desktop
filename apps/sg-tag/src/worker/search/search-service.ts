@@ -6,6 +6,7 @@ import type { CatalogLocator } from '../catalog/catalog-locator';
 import type { Db } from '../database/database';
 import { CatalogTextIndex, type CanonicalRow } from './catalog-text';
 import { compileQuery } from './query-compiler';
+import type { Clause } from './query-parser';
 import { parseQuery } from './query-parser';
 
 const STATEMENT_CACHE_SIZE = 64;
@@ -36,10 +37,13 @@ export class SearchService {
     this.catalogQuery = catalog && index ? () => index.query(locator, canonicalRow) : null;
   }
 
-  search(request: SearchRequest): SearchResult {
+  search(
+    request: SearchRequest,
+    clauses: readonly Clause[] = parseQuery(request.query),
+  ): SearchResult {
     const started = performance.now();
     const find = this.catalogQuery?.();
-    const { sql, params } = compileQuery(parseQuery(request.query), request.sort, {
+    const { sql, params } = compileQuery(clauses, request.sort, {
       offlineRootIds: this.offlineRootIds(),
       ...(find && { catalogFiles: find }),
     });

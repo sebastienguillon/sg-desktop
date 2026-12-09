@@ -68,8 +68,9 @@ export class Indexer {
   }
 
   async start(): Promise<void> {
-    for (const root of this.roots.list()) {
-      await this.activate(root);
+    await Promise.all(this.roots.list().map((root) => this.activate(root)));
+    if (this.stopped) {
+      return;
     }
     this.pollTimer = setInterval(() => {
       this.pollOffline().catch((error: unknown) => {
@@ -145,12 +146,25 @@ export class Indexer {
     this.emit(await this.enqueue(() => this.reconciler.forget(id)));
   }
 
+  private isStopped(): boolean {
+    return this.stopped;
+  }
+
   private async activate(root: RootRecord): Promise<void> {
     if (await isDirectory(root.path)) {
+      if (this.isStopped()) {
+        return;
+      }
       this.offline.delete(root.id);
       await this.watch(root);
+      if (this.isStopped()) {
+        return;
+      }
       this.schedule(() => this.scan(root));
     } else {
+      if (this.isStopped()) {
+        return;
+      }
       log.warn(`Root offline: ${root.path}`);
       this.offline.add(root.id);
     }
@@ -165,17 +179,19 @@ export class Indexer {
   }
 
   private async pollOffline(): Promise<void> {
-    for (const id of this.offline) {
-      const root = this.roots.get(id);
-      if (root && !this.stopped && (await isDirectory(root.path))) {
-        log.info(`Root back online: ${root.path}`);
-        await this.activate(root);
-      }
-    }
+    await Promise.all(
+      [...this.offline].map(async (id) => {
+        const root = this.roots.get(id);
+        if (root && !this.stopped && (await isDirectory(root.path))) {
+          log.info(`Root back online: ${root.path}`);
+          await this.activate(root);
+        }
+      }),
+    );
   }
 
   private async watch(root: RootRecord): Promise<void> {
-    if (this.subscriptions.has(root.id)) {
+    if (this.subscriptions.has(root.id) || this.isStopped()) {
       return;
     }
     try {
@@ -191,6 +207,12 @@ export class Indexer {
         },
         { ignore: WATCH_IGNORE },
       );
+      if (this.isStopped()) {
+        await subscription.unsubscribe().catch((error: unknown) => {
+          log.warn('Unsubscribe failed:', error);
+        });
+        return;
+      }
       this.subscriptions.set(root.id, subscription);
     } catch (error) {
       // The index stays correct as of the last scan; changes show up on the next start.

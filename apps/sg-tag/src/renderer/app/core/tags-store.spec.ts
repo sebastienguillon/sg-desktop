@@ -209,6 +209,38 @@ describe('TagsStore.suggest', () => {
     expect(names(store.suggest('ja'))).toEqual(['Japan', 'jazz']);
   });
 
+  it('reuses normalized tag keys across count-only reloads while picking up renamed tags', async () => {
+    const initial = [
+      tag(1, 'Été', 1, { aliases: ['Août'] }),
+      ...Array.from({ length: 20 }, (_, index) => tag(index + 2, `Tag ${index}`, 2)),
+    ];
+    const store = await storeOf(initial);
+    // Prime the computed cache.
+    expect(names(store.suggest('ete'))).toEqual(['Été']);
+
+    const normalize = vi.spyOn(String.prototype, 'normalize');
+    worker.respond('listTags', () =>
+      initial.map((item) => ({ ...item, fileCount: item.fileCount + 3 })),
+    );
+    worker.emit('tagsChanged', null);
+    TestBed.tick();
+    await settle();
+    expect(store.resolve('aout')?.fileCount).toBe(4);
+    const countReloadCalls = normalize.mock.calls.length;
+    normalize.mockRestore();
+
+    // Only the lookup query `'aout'` was normalized (5 calls), not the 22 cached tag names/aliases.
+    expect(countReloadCalls).toBeLessThan(10);
+
+    // Renamed or added tags are still indexed accurately.
+    worker.respond('listTags', () => [tag(1, 'Hiver', 4), tag(2, 'Japan', 5)]);
+    worker.emit('tagsChanged', null);
+    TestBed.tick();
+    await settle();
+    expect(store.resolve('ete')).toBeNull();
+    expect(store.resolve('hiver')?.id).toBe(1);
+  });
+
   it('matches the aliases of tags as it matches names, and suggests each tag once', async () => {
     const store = await storeOf([
       tag(1, 'Paris', 40, { aliases: ['Paname', 'Lutèce'] }),

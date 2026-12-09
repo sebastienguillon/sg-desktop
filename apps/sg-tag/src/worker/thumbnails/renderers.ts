@@ -85,6 +85,8 @@ async function extractFrame(
       '-loglevel',
       'error',
       '-nostdin',
+      '-threads',
+      '2',
       '-ss',
       seconds.toFixed(3),
       '-i',
@@ -100,6 +102,8 @@ async function extractFrame(
       'image2pipe',
       '-c:v',
       'png',
+      '-compression_level',
+      '1',
       'pipe:1',
     ],
     {

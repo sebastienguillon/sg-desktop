@@ -940,6 +940,27 @@ describe('DetailsPanel', () => {
     expect(chip('Kansai')).toBeDefined();
   });
 
+  it('reloads file details and multi-selection tags when the worker reconnects', async () => {
+    const initialDetails = worker.callsTo('getDetails').length;
+    worker.respond('getDetails', () => ({ ...photo, name: 'reloaded.jpg' }));
+    worker.reconnect();
+    await render();
+    expect(worker.callsTo('getDetails').length).toBeGreaterThan(initialDetails);
+    expect(host.querySelector('.title')?.textContent.trim()).toBe('reloaded.jpg');
+
+    worker.respond('search', () => ({ ids: Int32Array.from([photo.id, 4]), elapsedMs: 0 }));
+    worker.respond('getSelectionTags', () => [{ id: 10, name: 'Japan', fileCount: 2 }]);
+    TestBed.inject(LibraryStore).selection.set(new Set([photo.id, 4]));
+    await render();
+    const initialSelection = worker.callsTo('getSelectionTags').length;
+
+    worker.respond('getSelectionTags', () => [{ id: 11, name: 'Kyoto', fileCount: 2 }]);
+    worker.reconnect();
+    await render();
+    expect(worker.callsTo('getSelectionTags').length).toBeGreaterThan(initialSelection);
+    expect(chip('Kyoto')).toBeDefined();
+  });
+
   describe('when a change to the tags fails', () => {
     /** The lines of the panel that say why a change to the tags was not made. */
     const failures = (): string[] =>

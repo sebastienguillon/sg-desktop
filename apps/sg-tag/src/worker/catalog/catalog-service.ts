@@ -80,6 +80,11 @@ export class CatalogService {
     this.chosen = options.settings.catalogFile();
   }
 
+  /** Whether a catalog file is currently selected in Settings. */
+  get isChosen(): boolean {
+    return this.chosen !== null;
+  }
+
   /** Reads the catalog chosen before, if any. */
   async start(): Promise<void> {
     await this.refresh(true);

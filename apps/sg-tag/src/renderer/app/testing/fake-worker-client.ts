@@ -12,6 +12,7 @@ export class FakeWorkerClient {
   readonly calls: { readonly method: keyof LibraryApi; readonly args: readonly unknown[] }[] = [];
   private readonly responders = new Map<keyof LibraryApi, Responder>();
   private readonly listeners = new Map<keyof LibraryEvents, Set<(payload: never) => void>>();
+  private readonly pending = new Set<(error: Error) => void>();
 
   /** Unscripted methods return a promise that never settles. */
   respond<K extends keyof LibraryApi>(
@@ -33,9 +34,27 @@ export class FakeWorkerClient {
           ...a: RpcArgs<LibraryApi, K>
         ) => RpcResult<LibraryApi, K> | Promise<RpcResult<LibraryApi, K>>)
       | undefined;
-    return responder
-      ? Promise.resolve(responder(...args))
-      : new Promise<RpcResult<LibraryApi, K>>(() => undefined);
+    if (!responder) {
+      return new Promise<RpcResult<LibraryApi, K>>((_resolve, reject) => {
+        this.pending.add(reject);
+      });
+    }
+    return new Promise<RpcResult<LibraryApi, K>>((resolve, reject) => {
+      const onDisconnect = (error: Error): void => {
+        reject(error);
+      };
+      this.pending.add(onDisconnect);
+      Promise.resolve(responder(...args)).then(
+        (value) => {
+          this.pending.delete(onDisconnect);
+          resolve(value);
+        },
+        (error: unknown) => {
+          this.pending.delete(onDisconnect);
+          reject(error instanceof Error ? error : new Error(String(error)));
+        },
+      );
+    });
   }
 
   callsTo(method: keyof LibraryApi): readonly (readonly unknown[])[] {
@@ -57,6 +76,11 @@ export class FakeWorkerClient {
 
   /** As when the indexer restarts and a new port arrives. */
   reconnect(): void {
+    const error = new Error('The worker restarted.');
+    for (const reject of [...this.pending]) {
+      reject(error);
+    }
+    this.pending.clear();
     this.connections.update((count) => count + 1);
   }
 

@@ -43,5 +43,17 @@ export class FileTile {
     return file ? `thumb://file/${file.id}?v=${file.mtimeMs}` : null;
   });
   protected readonly loaded = linkedSignal({ source: this.thumbnailUrl, computation: () => false });
-  protected readonly failed = linkedSignal({ source: this.thumbnailUrl, computation: () => false });
+  /**
+   * Resets a failed thumbnail when the file changes, its drive reconnects, background rendering
+   * finishes (`mediaChanged`), or the worker restarts; already-loaded tiles are not cleared.
+   */
+  protected readonly failed = linkedSignal({
+    source: () => {
+      const url = this.thumbnailUrl();
+      const offline = this.file()?.offline === true ? 1 : 0;
+      const retry = this.store.thumbnailRetry(this.fileId());
+      return `${url ?? ''}|${offline}|${retry}`;
+    },
+    computation: () => false,
+  });
 }

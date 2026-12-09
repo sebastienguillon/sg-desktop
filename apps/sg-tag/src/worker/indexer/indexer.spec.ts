@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -174,5 +175,24 @@ describe('Indexer', () => {
     expect(library.files.pathOf(kept)).not.toBeNull();
     busy.resolve({ changed: [], deleted: [] });
     await queued;
+  });
+
+  it('activates multiple roots on startup even when one root is offline', async () => {
+    vi.useRealTimers();
+    const onlineDir = await mkdtemp(path.join(os.tmpdir(), 'sg-tag-online-'));
+    try {
+      await writeFile(path.join(onlineDir, 'photo.jpg'), 'data');
+      const online = library.roots.insert(onlineDir);
+
+      await indexer.start();
+      await indexer.whenIdle();
+
+      expect(indexer.isOnline(online.id)).toBe(true);
+      expect(indexer.isOnline(drive.id)).toBe(false);
+      expect(library.files.findByPath(path.join(onlineDir, 'photo.jpg'))).toBeDefined();
+    } finally {
+      await indexer.stop();
+      await rm(onlineDir, { recursive: true, force: true });
+    }
   });
 });

@@ -160,4 +160,23 @@ export const MIGRATIONS: readonly string[] = [
   -- is:favorite, and the favorites a tags export writes, without reading every file.
   CREATE INDEX files_favorite ON files (id) WHERE favorite = 1;
   `,
+
+  /* sql */ `
+  -- Cover folder counts (present files, tagged files, favorites) and skip offline roots while
+  -- queuing background thumbnailing and fingerprinting without reading table rows for excluded
+  -- files.
+  DROP INDEX files_root;
+  CREATE INDEX files_root ON files (root_id, missing_since);
+
+  DROP INDEX files_favorite;
+  CREATE INDEX files_favorite ON files (id, root_id) WHERE favorite = 1;
+
+  DROP INDEX files_pending;
+  CREATE INDEX files_pending ON files (kind, mtime_ms, root_id)
+    WHERE thumb_state = 0 AND missing_since IS NULL;
+
+  DROP INDEX files_unprinted;
+  CREATE INDEX files_unprinted ON files (mtime_ms, root_id)
+    WHERE fingerprint IS NULL AND missing_since IS NULL AND thumb_state != 0;
+  `,
 ];

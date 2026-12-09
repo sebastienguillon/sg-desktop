@@ -580,10 +580,25 @@ export class TagsRepository {
   /** The tag names of each of `fileIds`, sorted as `list()` sorts them; untagged files left out. */
   namesForFiles(fileIds: readonly number[]): Map<number, string[]> {
     const names = new Map<number, string[]>();
+    for (const [fileId, refs] of this.refsForFiles(fileIds)) {
+      names.set(
+        fileId,
+        refs.map((ref) => ref.name),
+      );
+    }
+    return names;
+  }
+
+  /** The tags of each of `fileIds`, sorted as `list()` sorts them; untagged files left out. */
+  refsForFiles(fileIds: readonly number[]): Map<number, TagRef[]> {
+    const refs = new Map<number, TagRef[]>();
+    if (fileIds.length === 0) {
+      return refs;
+    }
     const carriers = new Map<number, TagRow & { readonly fileIds: number[] }>();
     for (const { fileId, id, name, key } of this.statements.forFiles.all(jsonIds(fileIds))) {
-      if (!names.has(fileId)) {
-        names.set(fileId, []);
+      if (!refs.has(fileId)) {
+        refs.set(fileId, []);
       }
       const tag = carriers.get(id);
       if (tag) {
@@ -595,11 +610,12 @@ export class TagsRepository {
     // Tags are sorted once and dealt out to their files in that order: comparing names is the slow
     // part, and a page of files carries far fewer distinct tags than it has file tags.
     for (const tag of [...carriers.values()].sort(byName)) {
+      const ref = toRef(tag);
       for (const fileId of tag.fileIds) {
-        names.get(fileId)?.push(tag.name);
+        refs.get(fileId)?.push(ref);
       }
     }
-    return names;
+    return refs;
   }
 
   /** The tag ids of each of `fileIds`; untagged files left out. */

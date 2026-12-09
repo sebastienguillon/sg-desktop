@@ -80,14 +80,17 @@ export class TrashGuard {
       if (kept.length === 0) {
         throw new Error(`${whyNoCopy(leaving, offline)}, so this one was kept.`);
       }
-      const own = tags.forFile(id).map((tag) => tag.id);
+      const tagIdsByFile = tags.idsForFiles([id, ...kept]);
+      const own = tagIdsByFile.get(id) ?? [];
       const given = new Map(
         kept.map((copyId) => {
-          const has = new Set(tags.forFile(copyId).map((tag) => tag.id));
+          const has = new Set(tagIdsByFile.get(copyId));
           return [copyId, own.filter((tagId) => !has.has(tagId))] as const;
         }),
       );
-      tags.copyTags([id], kept);
+      if (own.length > 0) {
+        tags.copyTags([id], kept);
+      }
       this.pending.set(id, { path: file.path, fileId: disk.fileId, given });
       this.options.expectDeletion(id);
       return file.path;

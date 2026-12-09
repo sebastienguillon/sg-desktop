@@ -109,7 +109,9 @@ export class DetailsPanel {
   private readonly details = resource({
     params: () => {
       const id = this.singleId();
-      return id === undefined ? undefined : { id, revision: this.revision() };
+      return id === undefined
+        ? undefined
+        : { id, revision: this.revision(), connection: this.worker.generation() };
     },
     loader: ({ params }) => this.worker.call('getDetails', params.id),
   });
@@ -149,7 +151,13 @@ export class DetailsPanel {
 
   private readonly selectionTags = resource({
     params: () =>
-      this.count() > 1 ? { ids: this.selectedIds(), revision: this.revision() } : undefined,
+      this.count() > 1
+        ? {
+            ids: this.selectedIds(),
+            revision: this.revision(),
+            connection: this.worker.generation(),
+          }
+        : undefined,
     loader: ({ params }) => this.worker.call('getSelectionTags', params.ids),
   });
 

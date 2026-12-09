@@ -148,6 +148,55 @@ describe('LibraryStore', () => {
     expect(store.summary(1)?.name).toBe('after.jpg');
   });
 
+  it('ignores invalidations for uncached ids and re-fetches summaries invalidated in flight', async () => {
+    const { store, worker } = setup();
+    let version = 1;
+    const inflight = Promise.withResolvers<FileSummary[]>();
+    worker.respond('getFiles', (ids) =>
+      version === 1 ? inflight.promise : ids.map((id) => summary(id, `v${version}.jpg`)),
+    );
+
+    const before = store.invalidated();
+    worker.emit('mediaChanged', { ids: [999] });
+    expect(store.invalidated()).toBe(before);
+
+    store.ensureLoaded([1]);
+    // Invalidated while the initial getFiles call is still pending.
+    worker.emit('mediaChanged', { ids: [1] });
+    expect(store.invalidated()).toBe(before);
+
+    version = 2;
+    inflight.resolve([summary(1, 'v1.jpg')]);
+    await settle();
+    expect(store.summary(1)?.name).toBe('v1.jpg');
+    expect(store.invalidated()).toBe(before + 1);
+
+    store.ensureLoaded([1]);
+    await settle();
+    expect(store.summary(1)?.name).toBe('v2.jpg');
+  });
+
+  it('handles worker reconnect while status is still pending without unhandled rejections', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { store, worker } = setup();
+    TestBed.tick();
+
+    worker.respond('getStatus', () => ({
+      totalFiles: 5,
+      scanning: null,
+      pendingThumbnails: 0,
+      offlineRoots: 0,
+      duplicateCheck: null,
+      tagTransfer: null,
+      removingFolders: 0,
+    }));
+    worker.reconnect();
+    TestBed.tick();
+    await settle();
+
+    expect(store.status()?.totalFiles).toBe(5);
+  });
+
   it('shows a star on tiles at once, and as the worker has it when the change fails', async () => {
     const { store, worker } = setup();
     worker.respond('getFiles', (ids) => ids.map((id) => summary(id)));

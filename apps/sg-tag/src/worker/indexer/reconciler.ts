@@ -1,4 +1,10 @@
-import type { FileRecord, FilesRepository, IndexedFile } from '../library/files-repository';
+import { mapLimit } from '@sg/electron-kit/shared';
+import type {
+  FileRecord,
+  FilesRepository,
+  IndexedFile,
+  MissingCandidate,
+} from '../library/files-repository';
 import { formatOf } from '../library/formats';
 import { splitPath } from '../library/paths';
 import type { RootRecord } from '../library/roots-repository';
@@ -35,6 +41,10 @@ interface Match {
 }
 
 const NO_CHANGES: ChangeSet = { changed: [], deleted: [] };
+/** Maximum rows written in one SQLite transaction before yielding to serve RPCs. */
+export const WRITE_BATCH_SIZE = 500;
+/** Parallel file reads when matching cross-volume moves by fingerprint. */
+const FINGERPRINT_CONCURRENCY = 4;
 
 /**
  * Applies what is on disk to the index, preserving file identity across renames and moves done
@@ -123,18 +133,26 @@ export class Reconciler {
     // Removals first, so that a file moved within this same batch is already "missing" below.
     const now = this.now();
     const vanished: IndexedFile[] = [];
-    this.files.transaction(() => {
-      for (const file of removed) {
-        if (this.expected.delete(file.id)) {
-          deleted.push(file.id);
-        } else {
-          this.files.markMissing(file.id, now);
-          changed.push(file.id);
-          vanished.push(file);
+    for (let offset = 0; offset < removed.length; offset += WRITE_BATCH_SIZE) {
+      const batch = removed.slice(offset, offset + WRITE_BATCH_SIZE);
+      const batchDeleted: number[] = [];
+      this.files.transaction(() => {
+        for (const file of batch) {
+          if (this.expected.delete(file.id)) {
+            batchDeleted.push(file.id);
+          } else {
+            this.files.markMissing(file.id, now);
+            changed.push(file.id);
+            vanished.push(file);
+          }
         }
+        this.files.delete(batchDeleted);
+      });
+      deleted.push(...batchDeleted);
+      if (offset + WRITE_BATCH_SIZE < removed.length) {
+        await yieldToEventLoop();
       }
-      this.files.delete(deleted);
-    });
+    }
 
     const writes = upserts.flatMap((upsert) => {
       const record = toRecord(root, upsert.disk);
@@ -152,43 +170,90 @@ export class Reconciler {
     const matches = this.missingByInode(fresh, claimed);
     const busy = new Set(writes.flatMap(({ known }) => (known ? [known.id] : [])));
     const moved = this.recentByInode(vanished, busy, claimed, now);
-    for (const [path, match] of await this.missingByFingerprint(fresh, claimed, now)) {
+    for (const [path, match] of await this.missingByFingerprint(
+      fresh,
+      claimed,
+      new Set(matches.keys()),
+      now,
+    )) {
       matches.set(path, match);
     }
 
-    this.files.transaction(() => {
-      // A missing file found elsewhere is not the one at its path any more.
-      const taken = (known: IndexedFile | undefined, path: string): boolean =>
-        known !== undefined && claimed.has(known.id) && matches.get(path)?.id !== known.id;
-      // It leaves that path first, for the file there to take it (even its own, in a swap).
-      for (const { disk, known } of writes) {
-        if (known && taken(known, disk.path)) {
-          this.files.park(known.id);
-        }
+    // A missing file found elsewhere is not the one at its path any more.
+    const taken = (known: IndexedFile | undefined, path: string): boolean =>
+      known !== undefined && claimed.has(known.id) && matches.get(path)?.id !== known.id;
+    // Relocations, merges and swaps stay in one atomic transaction so no parked row is ever
+    // visible between chunks; independent inserts and in-place updates commit in bounded batches.
+    const complexWrites: typeof writes = [];
+    const plainWrites: typeof writes = [];
+    for (const write of writes) {
+      if (taken(write.known, write.disk.path) || matches.has(write.disk.path)) {
+        complexWrites.push(write);
+      } else {
+        plainWrites.push(write);
       }
-      for (const { disk, known: atPath, record } of writes) {
-        const known = taken(atPath, disk.path) ? undefined : atPath;
-        const match = matches.get(disk.path);
-        // Matched by fingerprint only: the file it really is may still vanish (recentByFingerprint).
-        const addedAt = match?.sure === false ? now : null;
-        if (match && known && match.id !== known.id) {
-          this.files.merge(match.id, known.id, record, addedAt);
-          changed.push(match.id);
-          deleted.push(known.id);
-        } else if (match && !known) {
-          this.files.relocate(match.id, record, addedAt);
-          changed.push(match.id);
-        } else if (known) {
-          // At the path of a missing file, unless it is certainly that file: it may have come from
-          // elsewhere.
-          const arrived = known.missing && match?.sure !== true;
-          this.files.update(known.id, record, isContentChanged(known, disk), arrived ? now : null);
-          changed.push(known.id);
-        } else {
-          changed.push(this.files.insert(record, now));
+    }
+
+    if (complexWrites.length > 0) {
+      this.files.transaction(() => {
+        // Free old paths first, for the file now there to take them (even its own, in a swap).
+        for (const { disk, known } of complexWrites) {
+          if (known && taken(known, disk.path)) {
+            this.files.park(known.id);
+          }
         }
+        for (const { disk, known: atPath, record } of complexWrites) {
+          const known = taken(atPath, disk.path) ? undefined : atPath;
+          const match = matches.get(disk.path);
+          // Matched by fingerprint only: the file it really is may still vanish (recentByFingerprint).
+          const addedAt = match?.sure === false ? now : null;
+          if (match && known && match.id !== known.id) {
+            this.files.merge(match.id, known.id, record, addedAt);
+            changed.push(match.id);
+            deleted.push(known.id);
+          } else if (match && !known) {
+            this.files.relocate(match.id, record, addedAt);
+            changed.push(match.id);
+          } else if (known) {
+            // At the path of a missing file, unless it is certainly that file: it may have come
+            // from elsewhere.
+            const arrived = known.missing && match?.sure !== true;
+            this.files.update(
+              known.id,
+              record,
+              isContentChanged(known, disk),
+              arrived ? now : null,
+            );
+            changed.push(known.id);
+          } else {
+            changed.push(this.files.insert(record, now));
+          }
+        }
+      });
+    }
+
+    for (let offset = 0; offset < plainWrites.length; offset += WRITE_BATCH_SIZE) {
+      const batch = plainWrites.slice(offset, offset + WRITE_BATCH_SIZE);
+      this.files.transaction(() => {
+        for (const { disk, known, record } of batch) {
+          if (known) {
+            const arrived = known.missing;
+            this.files.update(
+              known.id,
+              record,
+              isContentChanged(known, disk),
+              arrived ? now : null,
+            );
+            changed.push(known.id);
+          } else {
+            changed.push(this.files.insert(record, now));
+          }
+        }
+      });
+      if (offset + WRITE_BATCH_SIZE < plainWrites.length) {
+        await yieldToEventLoop();
       }
-    });
+    }
 
     // Files that vanished after a copy of them appeared: the copy becomes the file.
     const copied = await this.recentByFingerprint(
@@ -287,6 +352,7 @@ export class Reconciler {
   private async missingByFingerprint(
     fresh: readonly Upsert[],
     claimed: Set<number>,
+    alreadyMatched: ReadonlySet<string>,
     now: number,
   ): Promise<Map<string, Match>> {
     const matches = new Map<string, Match>();
@@ -296,19 +362,42 @@ export class Reconciler {
     const occupied = new Set(
       fresh.flatMap(({ known }) => (known?.missing === true ? [known.id] : [])),
     );
-    for (const { disk, known } of fresh) {
-      const back = known?.missing === true && !claimed.has(known.id) ? [known] : [];
-      const candidates = this.files
-        .missingCandidates(disk.size)
-        .filter((candidate) => !occupied.has(candidate.id) && !claimed.has(candidate.id));
-      if (
-        matches.has(disk.path) ||
-        disk.size === 0 ||
-        ![...back, ...candidates].some((file) => file.fingerprint !== null)
-      ) {
+    const bySize = new Map<number, readonly MissingCandidate[]>();
+    const candidatesFor = (size: number): readonly MissingCandidate[] => {
+      let list = bySize.get(size);
+      if (list === undefined) {
+        list = this.files.missingCandidates(size);
+        bySize.set(size, list);
+      }
+      return list;
+    };
+    const eligible: Upsert[] = [];
+    for (const item of fresh) {
+      const { disk, known } = item;
+      if (alreadyMatched.has(disk.path) || disk.size === 0) {
         continue;
       }
-      const print = await fingerprint(disk.path, disk.size).catch(() => null);
+      const back = known?.missing === true && !claimed.has(known.id) ? [known] : [];
+      const candidates = candidatesFor(disk.size).filter(
+        (candidate) => !occupied.has(candidate.id) && !claimed.has(candidate.id),
+      );
+      if ([...back, ...candidates].some((file) => file.fingerprint !== null)) {
+        eligible.push(item);
+      }
+    }
+    const prints = new Map<string, string | null>();
+    await mapLimit(eligible, FINGERPRINT_CONCURRENCY, async ({ disk }) => {
+      prints.set(disk.path, await fingerprint(disk.path, disk.size).catch(() => null));
+    });
+    for (const { disk, known } of eligible) {
+      if (matches.has(disk.path)) {
+        continue;
+      }
+      const back = known?.missing === true && !claimed.has(known.id) ? [known] : [];
+      const candidates = candidatesFor(disk.size).filter(
+        (candidate) => !occupied.has(candidate.id) && !claimed.has(candidate.id),
+      );
+      const print = prints.get(disk.path) ?? null;
       // Files that vanished in this very batch first (a move), then the most alike.
       const vanished = candidates.filter((candidate) => candidate.missingSince === now);
       const earlier = candidates.filter((candidate) => candidate.missingSince !== now);
@@ -363,15 +452,41 @@ export class Reconciler {
     now: number,
   ): Promise<Map<number, IndexedFile>> {
     const matches = new Map<number, IndexedFile>();
+    const since = now - MOVE_WINDOW_MS;
+    const bySize = new Map<number, readonly IndexedFile[]>();
+    const candidatesFor = (size: number): readonly IndexedFile[] => {
+      let list = bySize.get(size);
+      if (list === undefined) {
+        list = this.files.recentCandidates(size, since);
+        bySize.set(size, list);
+      }
+      return list;
+    };
     // Fingerprints read in this batch: many files may share a size (camera raws), each is read once.
     const read = new Map<number, string | null>();
+    // Pre-read the likeliest copy of each vanished file in parallel so folder moves overlap I/O
+    // without reading unrelated same-size candidates when the first guess matches.
+    const firstGuesses = new Map<number, IndexedFile>();
     for (const file of vanished) {
       if (file.fingerprint === null || file.size === 0) {
         continue;
       }
-      const candidates = this.files
-        .recentCandidates(file.size, now - MOVE_WINDOW_MS)
-        .filter((candidate) => !claimed.has(candidate.id));
+      const best = byLikeness(
+        candidatesFor(file.size).filter((candidate) => !claimed.has(candidate.id)),
+        file.path,
+      )[0];
+      if (best?.fingerprint === null && !firstGuesses.has(best.id)) {
+        firstGuesses.set(best.id, best);
+      }
+    }
+    await mapLimit([...firstGuesses.values()], FINGERPRINT_CONCURRENCY, async (candidate) => {
+      await this.fingerprintOf(candidate, read);
+    });
+    for (const file of vanished) {
+      if (file.fingerprint === null || file.size === 0) {
+        continue;
+      }
+      const candidates = candidatesFor(file.size).filter((candidate) => !claimed.has(candidate.id));
       for (const candidate of byLikeness(candidates, file.path)) {
         if ((await this.fingerprintOf(candidate, read)) === file.fingerprint) {
           matches.set(file.id, candidate);
@@ -449,6 +564,12 @@ function isContentChanged(known: IndexedFile, disk: DiskFile): boolean {
 
 function isModified(known: IndexedFile, disk: DiskFile): boolean {
   return isContentChanged(known, disk) || known.fileId !== disk.fileId;
+}
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve);
+  });
 }
 
 function toRecord(root: RootRecord, disk: DiskFile): FileRecord | null {

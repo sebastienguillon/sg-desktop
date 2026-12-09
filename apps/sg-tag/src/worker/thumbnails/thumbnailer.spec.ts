@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,5 +94,24 @@ describe('Thumbnailer', () => {
     expect(await thumbnail).toEqual({ kind: 'none' });
     // Not failed: rendered when the library opens again.
     expect(library.files.thumbInfo(id)?.thumbState).toBe(ThumbState.pending);
+  });
+
+  it('removes orphaned cached thumbnails while keeping thumbnails for indexed files', async () => {
+    const kept = library.addFile('kept.jpg');
+    const keptPath = thumbnailer.pathFor(kept);
+    const orphanPath = thumbnailer.pathFor(99_999);
+    const notePath = path.join(path.dirname(orphanPath), 'note.txt');
+    await mkdir(path.dirname(keptPath), { recursive: true });
+    await mkdir(path.dirname(orphanPath), { recursive: true });
+    await writeFile(keptPath, 'webp');
+    await writeFile(orphanPath, 'orphan');
+    await writeFile(notePath, 'keep');
+
+    const removed = await thumbnailer.cleanOrphans();
+
+    expect(removed).toBe(1);
+    expect(existsSync(keptPath)).toBe(true);
+    expect(existsSync(orphanPath)).toBe(false);
+    expect(existsSync(notePath)).toBe(true);
   });
 });

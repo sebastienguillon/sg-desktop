@@ -146,6 +146,36 @@ describe('handleProtocols', () => {
     expect(worker.call).not.toHaveBeenCalled();
   });
 
+  it('deduplicates concurrent OS thumbnail renders and responds before disk persistence completes', async () => {
+    const serveThumb = electron.handlers.get('thumb')!;
+    const pngBytes = Buffer.from([137, 80, 78, 71]);
+    const render = Promise.withResolvers<{ isEmpty: () => boolean; toPNG: () => Buffer }>();
+    const storing = Promise.withResolvers<string | null>();
+    electron.nativeImage.createThumbnailFromPath.mockReturnValue(render.promise);
+    const systemSource = { kind: 'system', sourcePath: path.join(dir, 'raw.heic') };
+    worker.call
+      .mockResolvedValueOnce(systemSource)
+      .mockResolvedValueOnce(systemSource)
+      .mockReturnValueOnce(storing.promise);
+
+    const first = serveThumb(new Request('thumb://file/11?v=1'));
+    const second = serveThumb(new Request('thumb://file/11?v=1'));
+    await vi.waitFor(() => {
+      expect(electron.nativeImage.createThumbnailFromPath).toHaveBeenCalledTimes(1);
+    });
+
+    render.resolve({ isEmpty: () => false, toPNG: () => pngBytes });
+    const [resA, resB] = await Promise.all([first, second]);
+
+    expect(resA.status).toBe(200);
+    expect(resB.status).toBe(200);
+    expect(resA.headers.get('Content-Type')).toBe('image/png');
+    expect(new Uint8Array(await resA.arrayBuffer())).toEqual(new Uint8Array(pngBytes));
+    expect(electron.nativeImage.createThumbnailFromPath).toHaveBeenCalledTimes(1);
+    expect(worker.call).toHaveBeenCalledWith('storeThumbnail', 11, new Uint8Array(pngBytes));
+    storing.resolve(path.join(dir, '11.webp'));
+  });
+
   it('serves indexed video byte ranges and HEAD requests on media:// and honors abort', async () => {
     const serveMedia = electron.handlers.get('media')!;
     const clip = path.join(dir, 'clip.mp4');

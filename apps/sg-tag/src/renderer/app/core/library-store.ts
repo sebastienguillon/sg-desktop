@@ -47,7 +47,11 @@ export class LibraryStore {
   /** Cached summaries known to be outdated: still shown, but fetched again when visible. */
   private readonly stale = new Set<number>();
   private readonly requested = new Set<number>();
+  /** In-flight summary ids invalidated before `getFiles` returned: marked stale on arrival. */
+  private readonly invalidatedInFlight = new Set<number>();
   private readonly staleVersion = signal(0);
+  private readonly thumbRetries = new Map<number, number>();
+  private readonly thumbRetryVersion = signal(0);
 
   /** Changes when cached summaries become stale; visible ranges should be re-ensured. */
   readonly invalidated = this.staleVersion.asReadonly();
@@ -67,9 +71,14 @@ export class LibraryStore {
     effect(() => {
       this.worker.generation();
       untracked(() => {
-        void this.worker.call('getStatus').then((status) => {
-          this.status.set(status);
-        });
+        this.worker
+          .call('getStatus')
+          .then((status) => {
+            this.status.set(status);
+          })
+          .catch((error: unknown) => {
+            log.error('Cannot load status:', error);
+          });
       });
     });
     this.worker.on('status', (status) => {
@@ -81,6 +90,12 @@ export class LibraryStore {
     });
     this.worker.on('mediaChanged', ({ ids }) => {
       this.forget(ids);
+      if (ids.length > 0) {
+        for (const id of ids) {
+          this.thumbRetries.set(id, (this.thumbRetries.get(id) ?? 0) + 1);
+        }
+        this.thumbRetryVersion.update((version) => version + 1);
+      }
     });
     // Adding France above Paris makes `tag:France` find the files tagged Paris, though no file
     // changed. Other searches find the same files: they are not run again for nothing.
@@ -104,6 +119,12 @@ export class LibraryStore {
     return this.summaries.get(id);
   }
 
+  /** Monotonic retry key for a tile's thumbnail: increments on worker restart and `mediaChanged`. */
+  thumbnailRetry(id: number): number {
+    this.thumbRetryVersion();
+    return this.worker.generation() + (this.thumbRetries.get(id) ?? 0);
+  }
+
   /** Fetches summaries that are not cached, or stale, in one batch. */
   ensureLoaded(ids: Iterable<number>): void {
     const missing: number[] = [];
@@ -119,23 +140,32 @@ export class LibraryStore {
     this.worker
       .call('getFiles', missing)
       .then((files) => {
+        let invalidated = false;
         for (const id of missing) {
-          this.stale.delete(id);
+          this.requested.delete(id);
           this.summaries.delete(id);
+          if (this.invalidatedInFlight.delete(id)) {
+            this.stale.add(id);
+            invalidated = true;
+          } else {
+            this.stale.delete(id);
+          }
         }
         for (const file of files) {
           this.summaries.set(file.id, file);
         }
         this.trimCache();
         this.summariesVersion.update((version) => version + 1);
+        if (invalidated) {
+          this.staleVersion.update((version) => version + 1);
+        }
       })
       .catch((error: unknown) => {
-        log.error('Cannot load files:', error);
-      })
-      .finally(() => {
         for (const id of missing) {
           this.requested.delete(id);
+          this.invalidatedInFlight.delete(id);
         }
+        log.error('Cannot load files:', error);
       });
   }
 
@@ -302,12 +332,29 @@ export class LibraryStore {
 
   /** Marks cached summaries as outdated (`null`: all of them); they refresh when next visible. */
   private forget(ids: readonly number[] | null): void {
-    for (const id of ids ?? this.summaries.keys()) {
-      if (this.summaries.has(id)) {
+    let changed = false;
+    if (ids === null) {
+      for (const id of this.summaries.keys()) {
         this.stale.add(id);
+        changed = true;
+      }
+      for (const id of this.requested) {
+        this.invalidatedInFlight.add(id);
+      }
+    } else {
+      for (const id of ids) {
+        if (this.summaries.has(id)) {
+          this.stale.add(id);
+          changed = true;
+        }
+        if (this.requested.has(id)) {
+          this.invalidatedInFlight.add(id);
+        }
       }
     }
-    this.staleVersion.update((version) => version + 1);
+    if (changed) {
+      this.staleVersion.update((version) => version + 1);
+    }
   }
 
   private trimCache(): void {
@@ -322,6 +369,7 @@ export class LibraryStore {
       }
       this.summaries.delete(id);
       this.stale.delete(id);
+      this.thumbRetries.delete(id);
     }
   }
 }

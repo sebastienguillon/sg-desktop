@@ -1,97 +1,15 @@
 # Git hooks — https://lefthook.dev
 # Installed automatically by `pnpm install` at the root (lefthook's postinstall).
-# An app's files are linted and formatted from the app's folder, with its own settings.
+# Apps and packages are discovered dynamically from apps/*/package.json and packages/*/package.json;
+# each app's files are linted and formatted from its folder, with its own settings.
 glob_matcher: doublestar
 # This repository does not use Git LFS: don't run its hooks even when git-lfs is installed.
 skip_lfs: true
 
 pre-commit:
-  piped: true
   jobs:
-    - name: sg-tag eslint
-      root: apps/sg-tag/
-      glob: '**/*.{ts,js,cjs,mjs,html}'
-      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
-      stage_fixed: true
-    - name: sg-tag stylelint
-      root: apps/sg-tag/
-      glob: '**/*.css'
-      run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
-    - name: sg-tag prettier
-      root: apps/sg-tag/
-      glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'
-      run: pnpm exec prettier --write --ignore-unknown {staged_files}
-      stage_fixed: true
-    - name: video-tool eslint
-      root: apps/video-tool/
-      glob: '**/*.{ts,js,cjs,mjs,html}'
-      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
-      stage_fixed: true
-    - name: video-tool stylelint
-      root: apps/video-tool/
-      glob: '**/*.css'
-      run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
-    - name: video-tool prettier
-      root: apps/video-tool/
-      glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'
-      run: pnpm exec prettier --write --ignore-unknown {staged_files}
-      stage_fixed: true
-    - name: video-db eslint
-      root: apps/video-db/
-      glob: '**/*.{ts,js,cjs,mjs,html}'
-      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
-      stage_fixed: true
-    - name: video-db stylelint
-      root: apps/video-db/
-      glob: '**/*.css'
-      run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
-    - name: video-db prettier
-      root: apps/video-db/
-      glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'
-      run: pnpm exec prettier --write --ignore-unknown {staged_files}
-      stage_fixed: true
-    - name: gallery eslint
-      root: apps/gallery/
-      glob: '**/*.{ts,js,cjs,mjs,html}'
-      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
-      stage_fixed: true
-    - name: gallery stylelint
-      root: apps/gallery/
-      glob: '**/*.css'
-      run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
-    - name: gallery prettier
-      root: apps/gallery/
-      glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'
-      run: pnpm exec prettier --write --ignore-unknown {staged_files}
-      stage_fixed: true
-    - name: ui eslint
-      root: packages/ui/
-      glob: '**/*.{ts,js,cjs,mjs,html}'
-      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
-      stage_fixed: true
-    - name: ui stylelint
-      root: packages/ui/
-      glob: '**/*.css'
-      run: pnpm exec stylelint --max-warnings 0 --allow-empty-input {staged_files}
-    - name: electron-kit eslint
-      root: packages/electron-kit/
-      glob: '**/*.{ts,js,cjs,mjs}'
-      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
-      stage_fixed: true
-    # The root scripts, hooks and tests, with the root ESLint settings.
-    - name: root eslint
-      glob: '**/*.{ts,js,cjs,mjs}'
-      exclude:
-        - 'apps/**'
-        - 'packages/**'
-      run: pnpm exec eslint --max-warnings 0 --fix {staged_files}
-      stage_fixed: true
-    # The root files and packages/, with the root settings.
-    - name: prettier
-      glob: '**/*.{ts,js,cjs,mjs,html,css,json,md,yml,yaml}'
-      exclude:
-        - 'apps/**'
-      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+    - name: workspace checks
+      run: node scripts/tooling/run-pre-commit.js {staged_files}
       stage_fixed: true
 
 commit-msg:
@@ -104,78 +22,5 @@ commit-msg:
 # Electron-side suites may run at the same time.
 pre-push:
   jobs:
-    - name: root lint
-      exclude:
-        - 'apps/**'
-        - 'packages/**'
-      run: pnpm lint
-    - name: root typecheck
-      exclude:
-        - 'apps/**'
-        - 'packages/**'
-      run: pnpm typecheck
-    - name: root test
-      run: pnpm test
-    - name: sg-tag typecheck
-      exclude:
-        - 'apps/video-tool/**'
-        - 'apps/video-db/**'
-        - 'apps/gallery/**'
-      run: pnpm --dir apps/sg-tag typecheck
-    - name: sg-tag test
-      exclude:
-        - 'apps/video-tool/**'
-        - 'apps/video-db/**'
-        - 'apps/gallery/**'
-      run: pnpm --dir apps/sg-tag test
-    - name: video-tool typecheck
-      exclude:
-        - 'apps/sg-tag/**'
-        - 'apps/video-db/**'
-        - 'apps/gallery/**'
-      run: pnpm --dir apps/video-tool typecheck
-    - name: video-tool test
-      exclude:
-        - 'apps/sg-tag/**'
-        - 'apps/video-db/**'
-        - 'apps/gallery/**'
-      run: pnpm --dir apps/video-tool test
-    - name: video-db typecheck
-      exclude:
-        - 'apps/sg-tag/**'
-        - 'apps/video-tool/**'
-        - 'apps/gallery/**'
-      run: pnpm --dir apps/video-db typecheck
-    - name: video-db test
-      exclude:
-        - 'apps/sg-tag/**'
-        - 'apps/video-tool/**'
-        - 'apps/gallery/**'
-      run: pnpm --dir apps/video-db test
-    - name: ui typecheck
-      exclude:
-        - 'apps/**'
-        - 'packages/electron-kit/**'
-      run: pnpm --dir packages/ui typecheck
-    - name: electron-kit typecheck
-      exclude:
-        - 'apps/**'
-        - 'packages/ui/**'
-      run: pnpm --dir packages/electron-kit typecheck
-    - name: electron-kit test
-      exclude:
-        - 'apps/**'
-        - 'packages/ui/**'
-      run: pnpm --dir packages/electron-kit test
-    - name: gallery typecheck
-      exclude:
-        - 'apps/sg-tag/**'
-        - 'apps/video-tool/**'
-        - 'apps/video-db/**'
-      run: pnpm --dir apps/gallery typecheck
-    - name: gallery test
-      exclude:
-        - 'apps/sg-tag/**'
-        - 'apps/video-tool/**'
-        - 'apps/video-db/**'
-      run: pnpm --dir apps/gallery test
+    - name: workspace checks
+      run: node scripts/tooling/run-pre-push.js {push_files}

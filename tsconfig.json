@@ -27,6 +27,7 @@
   },
   "include": [
     "scripts/**/*.ts",
+    "scripts/**/*.js",
     "tests/**/*.js",
     ".claude/hooks/**/*.js",
     ".github/scripts/**/*.{js,cjs}",

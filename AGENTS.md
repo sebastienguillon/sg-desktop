@@ -6,16 +6,16 @@ what is specific to it.
 
 ## Layout
 
-| Folder                  | Holds                                                                                           |
-| ----------------------- | ----------------------------------------------------------------------------------------------- |
-| `apps/sg-tag`           | SG Tag: tags and retrieves local images and videos (Angular, Electron, a worker with SQLite)    |
-| `apps/video-tool`       | Video Tool: quick ffmpeg treatments for a batch of videos (Angular, Electron)                   |
-| `apps/video-db`         | VideoDB: catalogs films and series from local folders (Angular, Electron, a worker with SQLite) |
-| `apps/gallery`          | Shows every kit piece in both schemes and runs the kit's specs (Angular only, never released)   |
-| `packages/ui`           | `@sg/ui`, the UI kit the apps share: renderer source with no build step                         |
-| `packages/electron-kit` | `@sg/electron-kit`, the Electron shell, preload and shared utilities the apps share             |
-| `scripts/`              | Scripts of the repository itself: `design-tokens.ts` writes `DESIGN.md`'s colors and radii      |
-| `tests/`                | Checks of the repository itself                                                                 |
+| Folder                  | Holds                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `apps/sg-tag`           | SG Tag: tags and retrieves local images and videos (Angular, Electron, a worker with SQLite)                         |
+| `apps/video-tool`       | Video Tool: quick ffmpeg treatments for a batch of videos (Angular, Electron)                                        |
+| `apps/video-db`         | VideoDB: catalogs films and series from local folders (Angular, Electron, a worker with SQLite)                      |
+| `apps/gallery`          | Shows every kit piece in both schemes and runs the kit's specs (Angular only, never released)                        |
+| `packages/ui`           | `@sg/ui`, the UI kit the apps share: renderer source with no build step                                              |
+| `packages/electron-kit` | `@sg/electron-kit`, the Electron shell, preload and shared utilities the apps share                                  |
+| `scripts/`              | Repository scripts: `design-tokens.ts` writes `DESIGN.md`; `tooling/` shares lint configs, CI scope and hook runners |
+| `tests/`                | Checks of the repository itself                                                                                      |
 
 Each app began as its own repository: its `package.json`, scripts, configuration, `README.md`,
 `PRODUCT.md` and `docs/` are in its folder.
@@ -167,7 +167,7 @@ the gallery's `pnpm test`).
   contents) never goes into code, tests, docs or commit messages; examples are invented, with the
   same shape.
 - The owner approves every change to the checks. A pull request that changes a lint, format, type
-  or test configuration, a check or lifecycle script, the hooks, the workflows,
+  or test configuration, a check or lifecycle script, the hooks, the workflows, `scripts/tooling/`,
   `pnpm-workspace.yaml`, `tests/`, `.impeccable/config.json`, `.claude/settings*.json` and
   `.claude/hooks/`, or that adds a comment or call turning a check off (`eslint-disable`,
   `@ts-expect-error`, `prettier-ignore`, `it.skip`…) or removes `// @ts-check`, fails the Owner

@@ -4,6 +4,7 @@ import eslint from '@eslint/js';
 import prettier from 'eslint-config-prettier/flat';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
+import { BASE_TS_RULES } from './scripts/tooling/eslint.js';
 
 const nodeGlobals = {
   URL: 'readonly',
@@ -40,59 +41,7 @@ export default defineConfig(
       reportUnusedDisableDirectives: 'error',
       reportUnusedInlineConfigs: 'error',
     },
-    rules: {
-      curly: ['error', 'all'],
-      eqeqeq: ['error', 'always'],
-      'no-console': 'error',
-      'no-else-return': ['error', { allowElseIf: false }],
-      'no-implicit-coercion': 'error',
-      'no-lonely-if': 'error',
-      'no-nested-ternary': 'error',
-      'no-param-reassign': 'error',
-      'no-return-assign': ['error', 'always'],
-      'no-self-compare': 'error',
-      'no-template-curly-in-string': 'error',
-      'no-unneeded-ternary': 'error',
-      'no-useless-concat': 'error',
-      'no-useless-rename': 'error',
-      'object-shorthand': ['error', 'always'],
-      'prefer-arrow-callback': 'error',
-      'prefer-object-spread': 'error',
-      'prefer-template': 'error',
-      radix: 'error',
-
-      '@typescript-eslint/consistent-type-exports': 'error',
-      '@typescript-eslint/consistent-type-imports': [
-        'error',
-        { fixStyle: 'separate-type-imports' },
-      ],
-      '@typescript-eslint/default-param-last': 'error',
-      '@typescript-eslint/explicit-module-boundary-types': 'error',
-      '@typescript-eslint/no-import-type-side-effects': 'error',
-      '@typescript-eslint/no-loop-func': 'error',
-      '@typescript-eslint/no-shadow': 'error',
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        {
-          argsIgnorePattern: '^_',
-          varsIgnorePattern: '^_',
-          caughtErrors: 'all',
-          caughtErrorsIgnorePattern: '^_',
-        },
-      ],
-      '@typescript-eslint/no-useless-empty-export': 'error',
-      '@typescript-eslint/prefer-readonly': 'error',
-      '@typescript-eslint/require-array-sort-compare': 'error',
-      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
-      '@typescript-eslint/strict-boolean-expressions': [
-        'error',
-        { allowString: false, allowNumber: false, allowNullableObject: true },
-      ],
-      '@typescript-eslint/switch-exhaustiveness-check': [
-        'error',
-        { considerDefaultExhaustiveForUnions: true, requireDefaultForNonUnion: true },
-      ],
-    },
+    rules: /** @type {import('eslint').Linter.RulesRecord} */ (BASE_TS_RULES),
   },
   {
     name: 'repo/javascript',

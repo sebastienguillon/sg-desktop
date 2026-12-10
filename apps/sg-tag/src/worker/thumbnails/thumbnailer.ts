@@ -48,6 +48,7 @@ export class Thumbnailer {
   /** Aborted by `stop()`: stops ffmpeg and ffprobe where they run. */
   private readonly stopping = new AbortController();
   private orphanCleanup: Promise<number> | null = null;
+  private readonly removals = new Set<Promise<void>>();
 
   constructor(options: ThumbnailerOptions) {
     this.options = options;
@@ -112,9 +113,21 @@ export class Thumbnailer {
     return target;
   }
 
-  /** Deletes cached thumbnails of files removed from the index. */
+  /**
+   * Deletes cached thumbnails of files removed from the index, skipping any id already reused or
+   * being rendered, and stopping promptly if `stop()` is called.
+   */
   async remove(ids: readonly number[]): Promise<void> {
-    await mapLimit(ids, 16, (id) => rm(this.pathFor(id), { force: true }));
+    if (ids.length === 0 || this.isStopping()) {
+      return;
+    }
+    const task = this.deleteRemoved(ids);
+    this.removals.add(task);
+    try {
+      await task;
+    } finally {
+      this.removals.delete(task);
+    }
   }
 
   /**
@@ -161,7 +174,29 @@ export class Thumbnailer {
     await Promise.all([
       ...pools.map((pool) => pool.whenIdle()),
       this.orphanCleanup ?? Promise.resolve(),
+      ...this.removals,
     ]);
+  }
+
+  private async deleteRemoved(ids: readonly number[]): Promise<void> {
+    const batchSize = 256;
+    for (let offset = 0; offset < ids.length; offset += batchSize) {
+      if (this.isStopping()) {
+        return;
+      }
+      const batch = ids.slice(offset, offset + batchSize);
+      const existing = this.options.files.existingIds(batch);
+      const removable = batch.filter((id) => !existing.has(id) && !this.inflight.has(id));
+      if (removable.length === 0) {
+        continue;
+      }
+      await mapLimit(removable, 16, async (id) => {
+        if (this.isStopping() || this.inflight.has(id)) {
+          return;
+        }
+        await rm(this.pathFor(id), { force: true, maxRetries: 5, retryDelay: 50 });
+      });
+    }
   }
 
   private isStopping(): boolean {

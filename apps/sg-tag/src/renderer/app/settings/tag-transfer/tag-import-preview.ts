@@ -216,8 +216,11 @@ export class TagImportPreview {
   /** Kept by the store, so that the preview is back as it was after the open dialog is canceled. */
   protected readonly includeChanged = this.store.includeChanged;
   protected readonly adding = this.store.adding;
-  protected readonly addError = linkedSignal<Preview, AddError | null>({
-    source: this.preview,
+  protected readonly addError = linkedSignal<
+    { readonly preview: Preview; readonly roots: number },
+    AddError | null
+  >({
+    source: () => ({ preview: this.preview(), roots: this.store.rootsRevision() }),
     computation: () => null,
   });
 

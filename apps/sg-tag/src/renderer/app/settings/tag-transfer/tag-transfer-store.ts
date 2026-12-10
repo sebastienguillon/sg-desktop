@@ -131,6 +131,7 @@ export class TagTransferStore {
   private readonly importing = signal<ImportState>(IDLE);
   private readonly addingFolder = signal<string | null>(null);
   private readonly removals = signal(0);
+  private readonly rootsVersion = signal(0);
   private readonly unseen = signal<TagTransferNotice | null>(null);
   /** Tags sections of Settings shown: each says how the export and the import ended. */
   private views = 0;
@@ -139,6 +140,8 @@ export class TagTransferStore {
   readonly importState = this.importing.asReadonly();
   /** Library folder being added from the preview, which is then checked again. */
   readonly adding = this.addingFolder.asReadonly();
+  /** Bumped whenever library folders are added or removed. */
+  readonly rootsRevision = this.rootsVersion.asReadonly();
   /**
    * An export or an import being applied failed, or left something out, while Settings was not
    * shown: it says what once shown again.
@@ -218,6 +221,10 @@ export class TagTransferStore {
         });
       }
       elsewhere = now;
+    });
+    // Lives as long as the app: the subscription stays.
+    this.worker.on('rootsChanged', () => {
+      this.rootsVersion.update((value) => value + 1);
     });
   }
 

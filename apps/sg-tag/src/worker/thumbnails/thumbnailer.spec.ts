@@ -114,4 +114,19 @@ describe('Thumbnailer', () => {
     expect(existsSync(orphanPath)).toBe(false);
     expect(existsSync(notePath)).toBe(true);
   });
+
+  it('removes cached thumbnails for deleted ids while keeping any id that is still indexed', async () => {
+    const kept = library.addFile('kept.jpg');
+    const keptPath = thumbnailer.pathFor(kept);
+    const deletedPath = thumbnailer.pathFor(99_999);
+    await mkdir(path.dirname(keptPath), { recursive: true });
+    await mkdir(path.dirname(deletedPath), { recursive: true });
+    await writeFile(keptPath, 'webp');
+    await writeFile(deletedPath, 'deleted');
+
+    await thumbnailer.remove([kept, 99_999]);
+
+    expect(existsSync(keptPath)).toBe(true);
+    expect(existsSync(deletedPath)).toBe(false);
+  });
 });

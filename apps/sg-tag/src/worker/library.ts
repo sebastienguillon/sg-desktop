@@ -193,7 +193,9 @@ export class Library {
       this.broadcast('rootsChanged', null);
       this.broadcast('tagsChanged', null);
       this.markChanged(null);
-      await this.thumbnails.remove(removed);
+      this.thumbnails.remove(removed).catch((error: unknown) => {
+        log.warn('Cannot delete cached thumbnails:', errorMessage(error));
+      });
     },
     getSettings: () => this.settings.get(),
     updateSettings: (patch) => this.settings.update(patch),

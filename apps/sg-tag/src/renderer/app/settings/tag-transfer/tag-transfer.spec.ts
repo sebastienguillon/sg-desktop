@@ -1031,7 +1031,7 @@ describe('TagTransfer', () => {
     expect(worker.callsTo('planTagImport')).toEqual([['token-1'], ['token-1']]);
   });
 
-  it('shows why a library folder could not be added', async () => {
+  it('shows why a library folder could not be added, until library folders change', async () => {
     worker.respond('addRoot', () => Promise.reject(new Error('This folder is already indexed.')));
     await openPreview();
     button('Add as library folder')?.click();
@@ -1040,6 +1040,10 @@ describe('TagTransfer', () => {
       'This folder is already indexed.',
     );
     expect(worker.callsTo('planTagImport')).toHaveLength(1);
+
+    worker.emit('rootsChanged', null);
+    await render();
+    expect(host.querySelector('.folder [role="alert"]')).toBeNull();
   });
 
   it('lets an import under way finish, whatever the keys pressed', async () => {

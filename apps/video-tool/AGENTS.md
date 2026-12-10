@@ -39,10 +39,6 @@ features, scripts and architecture, and `PRODUCT.md` describes the product.
   releases of yt-dlp (GitHub) and FFmpeg (ffmpeg.org), through Electron's `net.fetch`.
 - Write `ffmpeg` in lower case for the program and FFmpeg for the project.
 
-## Not yet up to the root rules
-
-- Some component sheets do not start with `:host { display: … }`.
-
 ## Testing
 
 - Renderer specs replace the bridge with `src/renderer/app/testing/fake-desktop.ts`.

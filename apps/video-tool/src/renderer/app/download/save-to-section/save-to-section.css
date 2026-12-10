@@ -1,3 +1,7 @@
+:host {
+  display: block;
+}
+
 .path {
   margin: 0;
   overflow: hidden;

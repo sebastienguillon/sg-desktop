@@ -1,5 +1,6 @@
 /* The box itself (size, corners, background) comes from the details panel's `.preview`. */
 :host {
+  display: grid;
   position: relative;
 }
 

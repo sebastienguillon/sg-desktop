@@ -75,7 +75,7 @@ the gallery's `pnpm test`).
 
 - Colors only through tokens (`var(--…)`): the kit's, in `packages/ui/src/tokens.css`, then an app's
   own in its app sheet. No `::ng-deep`, no `!important`. Component CSS starts with
-  `:host { display: … }` (some Video Tool sheets do not yet).
+  `:host { display: … }`.
 - Controls, toolbars and status text take the kit's classes, from `packages/ui/src/base.css`
   (`.button`, `.input`, `.hint`, `.error-text`…), never a copy in a component; a component places
   them but does not restyle them. An error under a field is `class="hint error-text"`.

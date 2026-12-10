@@ -1,3 +1,7 @@
+:host {
+  display: block;
+}
+
 /* Radio buttons drawn as one control: the inputs stay real, and focusable. */
 .segmented {
   display: grid;

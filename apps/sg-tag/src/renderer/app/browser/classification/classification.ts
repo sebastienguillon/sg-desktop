@@ -35,6 +35,7 @@ export class Classification {
 
   /** Bumped when tags, the file or the catalog change, to read the entry again. */
   private readonly revision = signal(0);
+  protected readonly suggestionsHeadingId = `suggested-tags-${nextId}`;
   protected readonly headingId = `classification-${nextId++}`;
 
   private readonly loaded = resource({

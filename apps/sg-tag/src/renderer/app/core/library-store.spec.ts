@@ -48,6 +48,7 @@ describe('LibraryStore', () => {
     );
 
     TestBed.tick();
+    await settle();
     expect(pending.map((call) => call.request.query)).toEqual(['']);
 
     store.query.set('b');
@@ -56,6 +57,7 @@ describe('LibraryStore', () => {
     TestBed.tick();
     store.query.set('bea');
     TestBed.tick();
+    await settle();
     expect(pending).toHaveLength(1);
 
     pending[0]?.resolve(result(1, 2, 3));
@@ -161,6 +163,7 @@ describe('LibraryStore', () => {
     expect(store.invalidated()).toBe(before);
 
     store.ensureLoaded([1]);
+    await settle();
     // Invalidated while the initial getFiles call is still pending.
     worker.emit('mediaChanged', { ids: [1] });
     expect(store.invalidated()).toBe(before);

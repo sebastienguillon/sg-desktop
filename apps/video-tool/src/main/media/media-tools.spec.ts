@@ -1,4 +1,4 @@
-import { link, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -71,7 +71,11 @@ describe.skipIf(ffmpegMissing)('loadMediaTools', () => {
 
   afterEach(async () => {
     vi.unstubAllEnvs();
-    await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+    await Promise.all(
+      dirs
+        .splice(0)
+        .map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })),
+    );
   });
 
   it('finds ffmpeg and ffprobe, and what they can encode', async () => {
@@ -163,6 +167,48 @@ describe.skipIf(ffmpegMissing)('loadMediaTools', () => {
     expect(withFfprobe?.ffprobe).toBe(path.join(onlyFfprobe, path.basename(found.ffprobe)));
     expect(withFfprobe?.ffmpeg).toBe(found.ffmpeg);
     expect(withFfprobe?.bundled).toBe(false);
+  });
+
+  it('caches probed tool metadata by binary stats and invalidates on corrupt or mismatched cache', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'video-tool-cache-'));
+    dirs.push(dir);
+    const cacheFile = path.join(dir, 'media-tools-cache.json');
+    const fresh = await loadMediaTools(null, { cacheFile });
+    expect(fresh).not.toBeNull();
+
+    // Tamper only the cached version while keeping the binary stamp intact: a hit returns it without re-probing.
+    const saved = JSON.parse(await readFile(cacheFile, 'utf8')) as Record<string, unknown>;
+    await writeFile(
+      cacheFile,
+      JSON.stringify({ ...saved, version: 'cached-test-version' }),
+      'utf8',
+    );
+    const cached = await loadMediaTools(null, { cacheFile });
+    expect(cached?.version).toBe('cached-test-version');
+    expect(cached?.encoders.has('aac')).toBe(true);
+
+    // Changing the recorded binary size invalidates the cache and re-probes.
+    const stamp = saved['stamp'] as Record<string, unknown>;
+    await writeFile(
+      cacheFile,
+      JSON.stringify({
+        ...saved,
+        version: 'stale-version',
+        stamp: { ...stamp, ffmpegSize: -1 },
+      }),
+      'utf8',
+    );
+    const refreshed = await loadMediaTools(null, { cacheFile });
+    expect(refreshed?.version).toBe(fresh?.version);
+
+    // Corrupt JSON falls back cleanly to probing.
+    await writeFile(cacheFile, '{not valid json', 'utf8');
+    expect((await loadMediaTools(null, { cacheFile }))?.version).toBe(fresh?.version);
+
+    // Pre-aborted signal returns null immediately without probing.
+    const aborted = new AbortController();
+    aborted.abort();
+    expect(await loadMediaTools(null, { cacheFile, signal: aborted.signal })).toBeNull();
   });
 
   it.skipIf(process.platform !== 'win32')('resolves to null when they are nowhere', async () => {

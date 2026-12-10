@@ -28,7 +28,7 @@ export interface DownloadQueueOptions {
   /** The yt-dlp to run, asked when a download starts (it may have been installed since); `null` when none. */
   readonly ytDlp: () => string | null;
   /** Folder of the ffmpeg to give yt-dlp; `null` lets yt-dlp look for its own. */
-  readonly ffmpegDir: string | null;
+  readonly ffmpegDir: string | null | (() => string | null);
   /**
    * Called after changes with the whole list. What the user does (adding, canceling, retrying,
    * removing…) is emitted at once. What happens on its own (progress, downloads starting and
@@ -263,11 +263,11 @@ export class DownloadQueue {
   private async process(run: Run, ytDlp: string): Promise<void> {
     const { entry, controller } = run;
     const { url, folder } = entry.item;
-    const args = [
-      ...machineArgs(this.options.ffmpegDir),
-      ...downloadArgs(entry.options, folder, path.sep),
-      url,
-    ];
+    const ffmpegDir =
+      typeof this.options.ffmpegDir === 'function'
+        ? this.options.ffmpegDir()
+        : this.options.ffmpegDir;
+    const args = [...machineArgs(ffmpegDir), ...downloadArgs(entry.options, folder, path.sep), url];
     let state: DownloadState;
     try {
       const { files } = await this.runYtDlp(ytDlp, args, {

@@ -20,7 +20,12 @@ const PROBE_TIMEOUT_MS = 60_000;
 const POSIX_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/snap/bin'];
 
 /** Runs a program to completion, resolving to its standard output. */
-type Exec = (file: string, args: readonly string[], timeoutMs: number) => Promise<string>;
+type Exec = (
+  file: string,
+  args: readonly string[],
+  timeoutMs: number,
+  signal?: AbortSignal,
+) => Promise<string>;
 
 /** Where yt-dlp runs, and with what over the app's environment (see `ytDlpEnvironment`). */
 export interface YtDlpWorkspace {
@@ -55,6 +60,7 @@ export class YtDlpLocator {
   private readonly jsRuntimeDirs: readonly string[];
   private readonly platform: NodeJS.Platform;
   private readonly exec: Exec;
+  private readonly controller = new AbortController();
   /** The latest search, running or finished; `null` until the first one starts. */
   private search: Promise<YtDlpStatus> | null = null;
   private found: YtDlpInfo | null = null;
@@ -70,13 +76,19 @@ export class YtDlpLocator {
       pathDirs({ ...process.env, ...workspace?.env }, this.platform === 'win32');
     this.exec =
       options.exec ??
-      (async (file, args, timeoutMs) =>
+      (async (file, args, timeoutMs, signal) =>
         (
           await execTool(file, args, {
             timeoutMs,
+            ...(signal ? { signal } : {}),
             ...(workspace === undefined ? {} : { cwd: workspace.cwd, env: workspace.env }),
           })
         ).stdout.toString('utf8'));
+  }
+
+  /** Aborts any in-flight yt-dlp or Deno discovery probes on shutdown. */
+  dispose(): void {
+    this.controller.abort();
   }
 
   /** The last search's result; the first call starts the search if none ran yet, and waits for it. */
@@ -103,9 +115,22 @@ export class YtDlpLocator {
     return path.join(this.managedDir, ytDlpExecutableName(this.platform));
   }
 
+  private isDisposed(): boolean {
+    return this.controller.signal.aborted;
+  }
+
   private async locate(): Promise<YtDlpStatus> {
+    if (this.isDisposed()) {
+      return {
+        found: this.found,
+        installable: releaseAssetName(process.platform, process.arch) !== null,
+        jsRuntime: null,
+      };
+    }
     const [found, jsRuntime] = await Promise.all([this.firstThatRuns(), this.findJsRuntime()]);
-    this.found = found;
+    if (!this.isDisposed()) {
+      this.found = found;
+    }
     return {
       found,
       installable: releaseAssetName(process.platform, process.arch) !== null,
@@ -117,14 +142,25 @@ export class YtDlpLocator {
   private async findJsRuntime(): Promise<JsRuntime | null> {
     const name = this.platform === 'win32' ? 'deno.exe' : 'deno';
     for (const file of await executables(this.jsRuntimeDirs, name, this.platform)) {
+      if (this.isDisposed()) {
+        return null;
+      }
       try {
-        const output = await this.exec(file, ['--version'], PROBE_TIMEOUT_MS);
+        const output = await this.exec(
+          file,
+          ['--version'],
+          PROBE_TIMEOUT_MS,
+          this.controller.signal,
+        );
         // `deno 2.6.5 (stable, release, x86_64-pc-windows-msvc)`, then V8's and TypeScript's.
         const version = /^deno\s+(\S+)/i.exec(firstLine(output) ?? '')?.[1];
         if (version !== undefined) {
           return { path: file, version };
         }
       } catch (error) {
+        if (this.isDisposed()) {
+          return null;
+        }
         log.warn(`Cannot run ${file}:`, errorMessage(error));
       }
     }
@@ -136,13 +172,18 @@ export class YtDlpLocator {
     const dirs = [this.managedDir, ...this.searchDirs];
     const candidates = await executables(dirs, ytDlpExecutableName(this.platform), this.platform);
     for (const candidate of candidates) {
+      if (this.isDisposed()) {
+        return null;
+      }
       const info = await this.probe(candidate, sameFile(candidate, managed, this.platform));
       if (info !== null) {
         log.info(`Found yt-dlp ${info.version} at ${info.path}`);
         return info;
       }
     }
-    log.warn(`yt-dlp not found. Searched ${dirs.join(', ')}`);
+    if (!this.isDisposed()) {
+      log.warn(`yt-dlp not found. Searched ${dirs.join(', ')}`);
+    }
     return null;
   }
 
@@ -150,9 +191,14 @@ export class YtDlpLocator {
   private async probe(file: string, managed: boolean): Promise<YtDlpInfo | null> {
     try {
       const [version, targets] = await Promise.all([
-        this.exec(file, ['--version'], PROBE_TIMEOUT_MS),
+        this.exec(file, ['--version'], PROBE_TIMEOUT_MS, this.controller.signal),
         // yt-dlp older than 2024.03.10 does not know the option: it cannot impersonate at all.
-        this.exec(file, ['--list-impersonate-targets'], PROBE_TIMEOUT_MS).catch(() => ''),
+        this.exec(
+          file,
+          ['--list-impersonate-targets'],
+          PROBE_TIMEOUT_MS,
+          this.controller.signal,
+        ).catch(() => ''),
       ]);
       return {
         path: file,
@@ -161,7 +207,9 @@ export class YtDlpLocator {
         impersonateTargets: parseImpersonateTargets(targets),
       };
     } catch (error) {
-      log.warn(`Cannot run ${file}:`, errorMessage(error));
+      if (!this.isDisposed()) {
+        log.warn(`Cannot run ${file}:`, errorMessage(error));
+      }
       return null;
     }
   }

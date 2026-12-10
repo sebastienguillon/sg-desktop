@@ -52,8 +52,9 @@ Folders are walked depth-first, each one's videos before its subfolders, in the 
 show them ("clip 2" before "clip 10"). Hidden files and folders are skipped (names starting with a
 dot, `$Recycle.Bin` and `System Volume Information`), and links to folders are not followed, so no
 walk can loop; a video dropped on its own is added even if hidden. One drop takes up to 5,000 videos
-from folders, all folders together, so that a drive dropped by mistake gives a long but workable
-list. Past that, the status line says that the drop stopped there, and stays until the next
+from folders, all folders together, and stops after scanning 100,000 folder entries so that a drive
+or large non-video tree dropped by mistake finishes promptly instead of walking the whole disk. Past
+either limit, the status line says that the drop stopped there, and stays until the next
 message. Dropping the same folder again would reach the same first 5,000: drop the rest separately,
 by subfolder or as files.
 
@@ -311,8 +312,10 @@ Tool.
 
   Video Tool is tested with ffmpeg 4.4, 5.1, 6.0, 6.1, 7.1 and 9.0, which covers what Ubuntu 22.04
   (4.4), Debian 12 (5.1), Ubuntu 24.04 (6.1) and Debian 13 (7.1) ship. Some options it needs were
-  renamed over these versions: it tries them once, at startup, and uses the names this ffmpeg
-  knows. An ffmpeg that knows no name for one of them (older than 3.4) is refused. The window then
+  renamed over these versions: it tries them once in the background at startup, caches the result in
+  the data folder keyed by the executables' paths, sizes and modification times, and uses the names
+  this ffmpeg knows. An ffmpeg that knows no name for one of them (older than 3.4) is refused. The
+  window then
   says "ffmpeg 4.4 or later is needed; this one is 3.2.18. Update it, then restart Video Tool",
   with the command for it on macOS (`brew upgrade ffmpeg`) and Windows
   (`winget install Gyan.FFmpeg`), and Process stays unavailable: "Update ffmpeg to process videos."

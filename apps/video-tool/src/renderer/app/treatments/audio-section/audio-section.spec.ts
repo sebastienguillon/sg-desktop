@@ -235,6 +235,23 @@ describe('AudioSection', () => {
     expect(button('Play a.mp3')).not.toBeNull();
   });
 
+  it('ignores a late play failure from a track superseded by another preview', async () => {
+    const first = Promise.withResolvers<undefined>();
+    play.mockImplementationOnce(() => first.promise).mockResolvedValueOnce(undefined);
+
+    button('Play a.mp3')?.click();
+    await render();
+    button('Play b.mp3')?.click();
+    await render();
+    expect(button('Pause b.mp3')).not.toBeNull();
+
+    // The earlier preview rejects after another track is already playing: b.mp3 keeps playing.
+    first.reject(new DOMException('No decoder', 'NotSupportedError'));
+    await render();
+    expect(button('Pause b.mp3')).not.toBeNull();
+    expect(status()).toBe('');
+  });
+
   it('lets a newer message replace the one about a preview that could not play', async () => {
     play.mockImplementation(undecodable);
     button('Play a.mp3')?.click();

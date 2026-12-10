@@ -38,15 +38,18 @@ export class ProcessBar {
   protected readonly percent = computed(() => Math.floor((this.progress()?.fraction ?? 0) * 100));
   /** Videos a run would process: the others are not ready, or cannot take the treatments. */
   protected readonly count = computed(() => {
-    const recipe = this.settings.recipe();
-    return this.items
-      .items()
-      .filter(
-        ({ info, state }) =>
-          PROCESSABLE_STATES.includes(state.kind) &&
-          info !== null &&
-          videoIssue(recipe, info) === null,
-      ).length;
+    const trims = this.settings.trimRecipe();
+    let processable = 0;
+    for (const { info, state } of this.items.items()) {
+      if (
+        info !== null &&
+        PROCESSABLE_STATES.includes(state.kind) &&
+        videoIssue(trims, info) === null
+      ) {
+        processable++;
+      }
+    }
+    return processable;
   });
   /** Why Process is unavailable; `null` when it is not. */
   protected readonly blocker = computed(() => {

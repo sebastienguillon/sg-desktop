@@ -417,6 +417,31 @@ describe('YtDlpLocator', () => {
     const none = new YtDlpLocator({ managedDir, searchDirs: [], jsRuntimeDirs: [], exec });
     expect((await none.status()).jsRuntime).toBeNull();
   });
+
+  it('aborts in-flight discovery probes on dispose', async () => {
+    const managedDir = folder('bin');
+    executable(managedDir);
+    const signals: AbortSignal[] = [];
+    const locator = new YtDlpLocator({
+      managedDir,
+      searchDirs: [],
+      jsRuntimeDirs: [],
+      exec: (_file, _args, _timeoutMs, signal) => {
+        if (signal) {
+          signals.push(signal);
+        }
+        return new Promise<string>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+        });
+      },
+    });
+    const pending = locator.status();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(signals.length).toBeGreaterThan(0);
+    locator.dispose();
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect((await pending).found).toBeNull();
+  });
 });
 
 describe('ytDlpEnvironment', () => {

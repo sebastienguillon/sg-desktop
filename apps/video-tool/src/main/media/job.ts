@@ -16,7 +16,7 @@ import {
 } from './output-files';
 import type { AudioTrackInput, FrameTimes } from './plan';
 import { framesToScan, generatesTimes, keyframeLookup, outputContainer, planJob } from './plan';
-import type { FrameScan, Keyframe, MediaProbe } from './probe';
+import type { AudioTrackProbe, FrameScan, Keyframe, MediaProbe } from './probe';
 import {
   findKeyframe,
   firstFrame,
@@ -44,6 +44,12 @@ export interface ReplacementTrack {
   readonly suffix: string;
 }
 
+/** Cached soundtrack probe keyed by path, invalidated when size or modification time changes. */
+export interface CachedAudioProbe {
+  readonly stamp: string;
+  readonly probe: AudioTrackProbe;
+}
+
 export interface JobInput {
   readonly tools: MediaTools;
   readonly source: string;
@@ -53,6 +59,10 @@ export interface JobInput {
   readonly output: OutputSettings;
   /** The replacement soundtrack, when `recipe.audio` is `replace`. */
   readonly track: ReplacementTrack | null;
+  /**
+   * Reuses one soundtrack probe across videos in a batch while the audio file is unchanged on disk.
+   */
+  readonly trackProbeCache?: Map<string, CachedAudioProbe>;
   readonly signal: AbortSignal;
   readonly onProgress: (progress: Progress) => void;
   /**
@@ -307,21 +317,24 @@ async function keyframeBefore(
 }
 
 async function replacement(input: JobInput): Promise<AudioTrackInput> {
-  const { track, signal } = input;
+  const { track, signal, trackProbeCache } = input;
   if (track === null) {
     throw new JobError('Choose the replacement audio.');
   }
   const name = path.basename(track.path);
-  if (!(await isFile(track.path))) {
+  const stamp = await readableFileStamp(track.path);
+  if (stamp === null) {
     throw new JobError(`${name} is missing: it was moved or deleted.`);
   }
+  const key = pathKey(track.path);
+  const cached = trackProbeCache?.get(key);
+  if (cached?.stamp === stamp) {
+    return { path: track.path, ...cached.probe };
+  }
   try {
-    const { durationSec, channels, layout } = await probeAudioTrack(
-      input.tools,
-      track.path,
-      signal,
-    );
-    return { path: track.path, durationSec, channels, layout };
+    const probed = await probeAudioTrack(input.tools, track.path, signal);
+    trackProbeCache?.set(key, { stamp, probe: probed });
+    return { path: track.path, ...probed };
   } catch (error) {
     rethrowIfCanceled(signal);
     const reason = error instanceof UnsupportedMediaError ? ` ${error.message}` : '';
@@ -336,11 +349,16 @@ function rethrowIfCanceled(signal: AbortSignal): void {
 }
 
 async function isFile(file: string): Promise<boolean> {
+  return (await readableFileStamp(file)) !== null;
+}
+
+async function readableFileStamp(file: string): Promise<string | null> {
   try {
     await access(file, constants.R_OK);
-    return (await stat(file)).isFile();
+    const stats = await stat(file);
+    return stats.isFile() ? `${String(stats.size)}:${String(stats.mtimeMs)}` : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

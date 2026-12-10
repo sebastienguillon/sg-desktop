@@ -2,7 +2,7 @@ import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import type { VideoInfo } from '@shared/model';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import { execTool, ToolError } from './exec';
+import { execTool, streamToolLines, ToolError } from './exec';
 import type { MediaTools } from './media-tools';
 
 const log = createLogger('probe');
@@ -15,8 +15,6 @@ const COUNT_TIMEOUT_MS = 10 * 60_000;
  * enough for a big recording, short enough that a slow drive does not keep it probing for good.
  */
 const DURATION_SCAN_TIMEOUT_MS = 2 * 60_000;
-/** Packet listings of long videos: about 20 bytes a frame. */
-const LISTING_MAX_BYTES = 256 * 1024 * 1024;
 /** How far back from a cut the keyframe lookup reads first, in seconds. */
 const KEYFRAME_WINDOW_SEC = 30;
 /**
@@ -135,7 +133,8 @@ async function scanEnd(
   signal: AbortSignal | undefined,
 ): Promise<number | null> {
   try {
-    const { stdout } = await execTool(
+    let end: number | null = null;
+    await streamToolLines(
       tools.ffprobe,
       [
         ...['-v', 'error', '-select_streams', String(streamIndex)],
@@ -143,11 +142,13 @@ async function scanEnd(
       ],
       {
         timeoutMs: DURATION_SCAN_TIMEOUT_MS,
-        maxBuffer: LISTING_MAX_BYTES,
         ...(signal ? { signal } : {}),
       },
+      (line) => {
+        end = updatePacketEnd(end, line);
+      },
     );
-    return lastPacketEnd(stdout.toString('utf8'));
+    return end;
   } catch (error) {
     if (signal?.aborted === true) {
       throw error;
@@ -161,21 +162,24 @@ async function scanEnd(
 export function lastPacketEnd(csv: string): number | null {
   let end: number | null = null;
   for (const line of csv.split(/\r?\n/)) {
-    const [ptsText, durationText] = line.trim().split(',');
-    const pts = toNumber(ptsText);
-    if (pts !== null) {
-      end = Math.max(end ?? pts, pts + (toNumber(durationText) ?? 0));
-    }
+    end = updatePacketEnd(end, line);
   }
   return end;
+}
+
+function updatePacketEnd(end: number | null, line: string): number | null {
+  const [ptsText, durationText] = line.trim().split(',');
+  const pts = toNumber(ptsText);
+  return pts === null ? end : Math.max(end ?? pts, pts + (toNumber(durationText) ?? 0));
 }
 
 /** Duration of an audio file; rejects with a user-facing Error when it has no audio stream or cannot be read. */
 export async function probeAudio(
   tools: MediaTools,
   file: string,
+  signal?: AbortSignal,
 ): Promise<{ readonly durationSec: number }> {
-  const { durationSec } = await probeAudioTrack(tools, file);
+  const { durationSec } = await probeAudioTrack(tools, file, signal);
   return { durationSec };
 }
 
@@ -236,16 +240,20 @@ export async function scanFrames(
 ): Promise<FrameScan> {
   const { signal } = options;
   const list = async (packets: number | null) => {
-    const { stdout } = await execTool(
+    const accumulator = createFrameAccumulator();
+    await streamToolLines(
       tools.ffprobe,
       [
         ...['-v', 'error', ...packetArgs(options), '-select_streams', String(streamIndex)],
         ...(packets === null ? [] : ['-read_intervals', `%+#${String(packets)}`]),
         ...['-show_entries', 'packet=pts_time,flags', '-print_format', 'csv=p=0', file],
       ],
-      { timeoutMs: COUNT_TIMEOUT_MS, maxBuffer: LISTING_MAX_BYTES, ...(signal ? { signal } : {}) },
+      { timeoutMs: COUNT_TIMEOUT_MS, ...(signal ? { signal } : {}) },
+      (line) => {
+        accumulator.push(line);
+      },
     );
-    return parseFrameListing(stdout.toString('utf8'));
+    return accumulator.finish();
   };
   if (first === null) {
     const { count, times } = await list(null);
@@ -271,28 +279,44 @@ export function parseFrameListing(csv: string): {
   readonly count: number;
   readonly times: readonly number[] | null;
 } {
+  const accumulator = createFrameAccumulator();
+  for (const line of csv.split(/\r?\n/)) {
+    accumulator.push(line);
+  }
+  return accumulator.finish();
+}
+
+function createFrameAccumulator() {
   let packets = 0;
   let count = 0;
   let timed = true;
   const times: number[] = [];
-  for (const line of csv.split(/\r?\n/)) {
-    const [ptsText, flags] = line.trim().split(',');
-    if (flags === undefined) {
-      continue;
-    }
-    packets++;
-    if (flags.includes('D')) {
-      continue;
-    }
-    count++;
-    const pts = toNumber(ptsText);
-    if (pts === null) {
-      timed = false;
-    } else {
-      times.push(pts);
-    }
-  }
-  return { packets, count, times: timed ? times.sort((a, b) => a - b) : null };
+  return {
+    push(line: string): void {
+      const [ptsText, flags] = line.trim().split(',');
+      if (flags === undefined) {
+        return;
+      }
+      packets++;
+      if (flags.includes('D')) {
+        return;
+      }
+      count++;
+      if (!timed) {
+        return;
+      }
+      const pts = toNumber(ptsText);
+      if (pts === null) {
+        timed = false;
+        times.length = 0;
+      } else {
+        times.push(pts);
+      }
+    },
+    finish() {
+      return { packets, count, times: timed ? times.sort((a, b) => a - b) : null };
+    },
+  };
 }
 
 /** The first frames of a video stream, as decoded (see `firstFrame`). */
@@ -369,7 +393,8 @@ export async function findKeyframe(
   const windowStart = atSec - KEYFRAME_WINDOW_SEC;
   const intervals = windowStart > 0 ? [`${windowStart.toFixed(6)}%${end}`, `%${end}`] : [`%${end}`];
   for (const interval of intervals) {
-    const { stdout } = await execTool(
+    const state: { found: Keyframe | null } = { found: null };
+    await streamToolLines(
       tools.ffprobe,
       [
         ...['-v', 'error', ...packetArgs(options), '-select_streams', String(streamIndex)],
@@ -377,11 +402,13 @@ export async function findKeyframe(
         // CSV keeps the listing small when it covers a long video from its start.
         ...['-show_entries', 'packet=pts_time,dts_time,flags', '-print_format', 'csv=p=0', file],
       ],
-      { timeoutMs: COUNT_TIMEOUT_MS, maxBuffer: 256 * 1024 * 1024, ...(signal ? { signal } : {}) },
+      { timeoutMs: COUNT_TIMEOUT_MS, ...(signal ? { signal } : {}) },
+      (line) => {
+        state.found = updateKeyframe(state.found, line, atSec);
+      },
     );
-    const keyframe = lastKeyframe(stdout.toString('utf8'), atSec);
-    if (keyframe !== null) {
-      return keyframe;
+    if (state.found !== null) {
+      return state.found;
     }
   }
   return null;
@@ -394,15 +421,17 @@ export async function findKeyframe(
 export function lastKeyframe(csv: string, atSec: number): Keyframe | null {
   let found: Keyframe | null = null;
   for (const line of csv.split(/\r?\n/)) {
-    const [ptsText, dtsText, flags = ''] = line.trim().split(',');
-    const dts = toNumber(dtsText);
-    const pts = toNumber(ptsText) ?? dts;
-    const later = pts !== null && pts <= atSec && (found === null || pts > found.ptsSec);
-    if (flags.startsWith('K') && later) {
-      found = { ptsSec: pts, dtsSec: dts ?? pts };
-    }
+    found = updateKeyframe(found, line, atSec);
   }
   return found;
+}
+
+function updateKeyframe(found: Keyframe | null, line: string, atSec: number): Keyframe | null {
+  const [ptsText, dtsText, flags = ''] = line.trim().split(',');
+  const dts = toNumber(dtsText);
+  const pts = toNumber(ptsText) ?? dts;
+  const later = pts !== null && pts <= atSec && (found === null || pts > found.ptsSec);
+  return flags.startsWith('K') && later ? { ptsSec: pts, dtsSec: dts ?? pts } : found;
 }
 
 async function runProbe(

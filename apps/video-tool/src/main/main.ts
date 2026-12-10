@@ -27,6 +27,7 @@ import {
   registerIpc,
   YtDlpInstalls,
 } from './ipc';
+import type { MediaTools } from './media/media-tools';
 import { loadMediaTools } from './media/media-tools';
 import { probeAudio } from './media/probe';
 import { renderThumbnail } from './media/thumbnail';
@@ -122,25 +123,40 @@ async function main(): Promise<void> {
   void removeUnfinishedInstalls(managedDir);
   const installs = new YtDlpInstalls();
 
-  const [tools, store] = await Promise.all([
-    loadMediaTools(process.resourcesPath),
-    SettingsStore.load(dataDir),
-  ]);
-  if (tools === null) {
-    log.warn('ffmpeg or ffprobe was not found: videos cannot be processed.');
-  }
+  const startupAbort = new AbortController();
+  // Looked for in the background, from the start: cached by binary fingerprint on unchanged
+  // launches, and never blocking window creation when ffmpeg is probed fresh.
+  let currentTools: MediaTools | null = null;
+  const toolsReady = loadMediaTools(process.resourcesPath, {
+    cacheFile: path.join(dataDir, 'media-tools-cache.json'),
+    signal: startupAbort.signal,
+  }).then((found) => {
+    currentTools = found;
+    if (found === null && !startupAbort.signal.aborted) {
+      log.warn('ffmpeg or ffprobe was not found: videos cannot be processed.');
+    }
+    return found;
+  });
 
+  const store = await SettingsStore.load(dataDir);
+
+  let evictThumbnails = (_ids: readonly string[]): void => {
+    // Wired once protocol handlers are registered below.
+  };
   const queue = new Queue({
-    tools,
+    tools: toolsReady,
     onChange: (items) => {
       broadcast(IpcChannel.itemsChanged, items);
+    },
+    onRemove: (ids) => {
+      evictThumbnails(ids);
     },
   });
   const downloads = new DownloadQueue({
     // What the last search found: yt-dlp may have been installed or updated since the app started.
     ytDlp: () => ytDlp.current()?.path ?? null,
     // yt-dlp merges and converts with the treatments' ffmpeg; without one, it looks for its own.
-    ffmpegDir: tools === null ? null : path.dirname(tools.ffmpeg),
+    ffmpegDir: () => (currentTools === null ? null : path.dirname(currentTools.ffmpeg)),
     workspace,
     onChange: (items) => {
       broadcast(IpcChannel.downloadsChanged, items);
@@ -151,7 +167,9 @@ async function main(): Promise<void> {
     save: (tracks) => {
       store.setTracks(tracks);
     },
-    probe: tools === null ? null : (file) => probeAudio(tools, file),
+    probe: toolsReady.then((found) =>
+      found === null ? null : (file, signal) => probeAudio(found, file, signal),
+    ),
     onChange: (tracks) => {
       broadcast(IpcChannel.tracksChanged, tracks);
     },
@@ -159,22 +177,24 @@ async function main(): Promise<void> {
   void library.refresh();
 
   const trustedOrigin = trustedOriginOf(rendererUrl);
-  handleProtocols({
+  const protocols = handleProtocols({
     rendererRoot: path.join(app.getAppPath(), 'dist', 'renderer', 'browser'),
     queue,
     library,
-    renderThumbnail:
-      tools === null
+    renderThumbnail: toolsReady.then((found) =>
+      found === null
         ? null
-        : (file, durationSec, signal) => renderThumbnail(tools, file, durationSec, signal),
+        : (file, durationSec, signal) => renderThumbnail(found, file, durationSec, signal),
+    ),
   });
+  evictThumbnails = protocols.evictThumbnails;
   const openings = new FileOpenings(pendingFiles.length > 0);
   registerIpc({
     queue,
     downloads,
     library,
     store,
-    tools,
+    tools: toolsReady,
     ytDlp,
     workspace,
     installs,
@@ -242,6 +262,10 @@ async function main(): Promise<void> {
       }
     }
     stopping = true;
+    startupAbort.abort();
+    protocols.dispose();
+    library.dispose();
+    ytDlp.dispose();
     const done = Promise.allSettled([
       queue.dispose(),
       downloads.dispose(),
@@ -290,6 +314,10 @@ async function main(): Promise<void> {
           // None of the quit flow runs: ffmpeg and yt-dlp are stopped and their partial files
           // deleted right here. An install has no time to remove its temporary file.
           log.warn('Windows is ending the session: processing and downloads stop.');
+          startupAbort.abort();
+          protocols.dispose();
+          library.dispose();
+          ytDlp.dispose();
           queue.abortNow();
           downloads.abortNow();
           void installs.abort();

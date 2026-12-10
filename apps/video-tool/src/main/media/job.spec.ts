@@ -1,3 +1,4 @@
+import { createLimiter } from '@sg/electron-kit/shared';
 import type { OutputSettings, Recipe } from '@shared/model';
 import { DEFAULT_RECIPE } from '@shared/model';
 import { createHash } from 'node:crypto';
@@ -5,6 +6,7 @@ import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/p
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { CachedAudioProbe } from './job';
 import { destinationOf, JobError, processVideo } from './job';
 import { firstFrame, probeVideo } from './probe';
 import type { Progress } from './runner';
@@ -68,101 +70,122 @@ describe.skipIf(ffmpegMissing)('processVideo', () => {
   beforeAll(async () => {
     dir = await mkdtemp(path.join(os.tmpdir(), 'video-tool-job-'));
     const h264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-c:a', 'aac'];
-    await Promise.all([
-      ramp('ramp.mp4', h264),
+    // Cap concurrent encodes so 2-core CI runners do not thrash 22 ffmpeg processes at once.
+    const limit = createLimiter(Math.min(4, Math.max(2, os.availableParallelism())));
+    const tasks: (() => Promise<unknown>)[] = [
+      () => ramp('ramp.mp4', h264),
       // Without an edit list, B-frames delay the video: it starts at 0.067 s, the audio at 0.
-      ramp('delayed.mp4', [...h264, '-use_editlist', '0']),
+      () => ramp('delayed.mp4', [...h264, '-use_editlist', '0']),
       // Encoded straight to Matroska, the AAC codec delay starts the file at -0.021 s.
-      ramp('early.mkv', h264),
-      ramp('ntsc.mp4', h264, 30000 / 1001),
+      () => ramp('early.mkv', h264),
+      () => ramp('ntsc.mp4', h264, 30000 / 1001),
       // MPEG streams: no index, and timestamps starting at 1.4 s.
-      ramp('transport.ts', h264),
-      ramp('program.mpg', ['-c:v', 'mpeg2video', '-q:v', '2', '-c:a', 'mp2']),
+      () => ramp('transport.ts', h264),
+      () => ramp('program.mpg', ['-c:v', 'mpeg2video', '-q:v', '2', '-c:a', 'mp2']),
       // AVI stores no presentation times: with B-frames, the first frame shows 2 frames late.
-      ramp('bframes.avi', ['-c:v', 'libx264', '-preset', 'veryfast', '-c:a', 'libmp3lame']),
-      ramp('ramp.flv', h264),
-      ramp('ramp.webm', [
-        ...['-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '8', '-b:v', '1M'],
-        ...['-c:a', 'libopus'],
-      ]),
-      ffmpeg(['-loglevel', 'error', '-f', 'lavfi', '-i', toneSource(1, 1000), file('tone1.m4a')]),
-      ffmpeg(['-loglevel', 'error', '-f', 'lavfi', '-i', toneSource(5, 1000), file('tone5.mp3')]),
+      () => ramp('bframes.avi', ['-c:v', 'libx264', '-preset', 'veryfast', '-c:a', 'libmp3lame']),
+      () => ramp('ramp.flv', h264),
+      () =>
+        ramp('ramp.webm', [
+          ...['-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '8', '-b:v', '1M'],
+          ...['-c:a', 'libopus'],
+        ]),
+      () =>
+        ffmpeg(['-loglevel', 'error', '-f', 'lavfi', '-i', toneSource(1, 1000), file('tone1.m4a')]),
+      () =>
+        ffmpeg(['-loglevel', 'error', '-f', 'lavfi', '-i', toneSource(5, 1000), file('tone5.mp3')]),
       // AAC stores 5.1(side) with its own channel map, which ffmpeg reads back in no known order.
-      ffmpeg([
-        ...[
-          '-loglevel',
-          'error',
-          '-f',
-          'lavfi',
-          '-i',
-          `${toneSource(2)},aformat=channel_layouts=5.1(side)`,
-        ],
-        file('surround.m4a'),
-      ]),
-      ffmpeg([
-        ...['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=20'],
-        ...['-c:v', 'libx264', '-preset', 'ultrafast', file('slow.mp4')],
-      ]),
+      () =>
+        ffmpeg([
+          ...[
+            '-loglevel',
+            'error',
+            '-f',
+            'lavfi',
+            '-i',
+            `${toneSource(2)},aformat=channel_layouts=5.1(side)`,
+          ],
+          file('surround.m4a'),
+        ]),
+      () =>
+        ffmpeg([
+          ...['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=20'],
+          ...['-c:v', 'libx264', '-preset', 'ultrafast', file('slow.mp4')],
+        ]),
       // DivX style: MPEG-4 Part 2 with B-frames.
-      ramp('divx.avi', ['-c:v', 'mpeg4', '-bf', '2', '-q:v', '3', '-c:a', 'libmp3lame']),
+      () => ramp('divx.avi', ['-c:v', 'mpeg4', '-bf', '2', '-q:v', '3', '-c:a', 'libmp3lame']),
       // MPEG-2 with B-frames so small that several share a packet, and its timestamp.
-      ramp('dvd.mpg', [
-        ...['-c:v', 'mpeg2video', '-bf', '2', '-q:v', '2', '-sc_threshold', '1000000000'],
-        ...['-c:a', 'mp2'],
-      ]),
+      () =>
+        ramp('dvd.mpg', [
+          ...['-c:v', 'mpeg2video', '-bf', '2', '-q:v', '2', '-sc_threshold', '1000000000'],
+          ...['-c:a', 'mp2'],
+        ]),
       // Variable frame rate, as phones and screen recorders make: 30 fps for 2 s, then 2 fps.
       // 64 frames, frame k with luma 16 + 2k.
-      ffmpeg([
-        ...['-loglevel', 'error', '-f', 'lavfi', '-i'],
-        `color=c=black:s=320x240:r=30:d=4,select='lt(t\\,2)+not(mod(n\\,15))',format=yuv420p,geq=lum='16+2*N':cb=128:cr=128`,
-        ...['-f', 'lavfi', '-i', toneSource(4), ...fpsMode('vfr'), '-c:v', 'libx264'],
-        ...['-preset', 'veryfast', '-bf', '0', '-g', '15', '-c:a', 'aac', file('vfr.mp4')],
-      ]),
-      // Camera MJPEG, full range 4:2:2; QuickTime Animation, RGB.
-      ffmpeg([
-        ...['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=30:d=1'],
-        ...['-pix_fmt', 'yuvj422p', '-c:v', 'mjpeg', '-q:v', '3', file('camera.avi')],
-      ]),
-      ffmpeg([
-        ...['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=30:d=1'],
-        ...['-c:v', 'qtrle', file('animation.mov')],
-      ]),
-      // Interlaced camcorder footage (AVCHD), top field first; and bottom field first.
-      ...(['tff', 'bff'] as const).map((order) =>
+      () =>
         ffmpeg([
-          ...['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=50:d=1'],
-          '-vf',
-          `tinterlace=interleave_${order === 'tff' ? 'top' : 'bottom'},setfield=${order}`,
-          ...['-c:v', 'libx264', '-preset', 'veryfast', '-flags', '+ildct+ilme'],
-          ...['-x264-params', `${order}=1`, file(order === 'tff' ? 'camcorder.m2ts' : 'bff.mkv')],
+          ...['-loglevel', 'error', '-f', 'lavfi', '-i'],
+          `color=c=black:s=320x240:r=30:d=4,select='lt(t\\,2)+not(mod(n\\,15))',format=yuv420p,geq=lum='16+2*N':cb=128:cr=128`,
+          ...['-f', 'lavfi', '-i', toneSource(4), ...fpsMode('vfr'), '-c:v', 'libx264'],
+          ...['-preset', 'veryfast', '-bf', '0', '-g', '15', '-c:a', 'aac', file('vfr.mp4')],
         ]),
+      // Camera MJPEG, full range 4:2:2; QuickTime Animation, RGB.
+      () =>
+        ffmpeg([
+          ...['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=30:d=1'],
+          ...['-pix_fmt', 'yuvj422p', '-c:v', 'mjpeg', '-q:v', '3', file('camera.avi')],
+        ]),
+      () =>
+        ffmpeg([
+          ...['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=30:d=1'],
+          ...['-c:v', 'qtrle', file('animation.mov')],
+        ]),
+      // Interlaced camcorder footage (AVCHD), top field first; and bottom field first.
+      ...(['tff', 'bff'] as const).map(
+        (order) => () =>
+          ffmpeg([
+            ...['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=50:d=1'],
+            '-vf',
+            `tinterlace=interleave_${order === 'tff' ? 'top' : 'bottom'},setfield=${order}`,
+            ...['-c:v', 'libx264', '-preset', 'veryfast', '-flags', '+ildct+ilme'],
+            ...['-x264-params', `${order}=1`, file(order === 'tff' ? 'camcorder.m2ts' : 'bff.mkv')],
+          ]),
       ),
       // A browser's MediaRecorder writes WebM without a duration.
-      ffmpeg([
-        ...['-loglevel', 'error', '-f', 'lavfi', '-i', rampSource(3), '-f', 'lavfi'],
-        ...['-i', toneSource(3), '-c:v', 'libvpx', '-deadline', 'realtime', '-b:v', '1M'],
-        ...['-c:a', 'libopus', '-f', 'webm', '-live', '1', file('recorded.webm')],
-      ]),
-      // Two AAC tracks, the second to be made undecodable.
-      ...['spatial.mov', 'spatial.mp4'].map((name) =>
+      () =>
         ffmpeg([
           ...['-loglevel', 'error', '-f', 'lavfi', '-i', rampSource(3), '-f', 'lavfi'],
-          ...['-i', toneSource(3), '-f', 'lavfi', '-i', toneSource(3, 880)],
-          ...['-map', '0', '-map', '1', '-map', '2', '-g', '15', '-c:v', 'libx264'],
-          ...['-preset', 'veryfast', '-c:a', 'aac', file(name)],
+          ...['-i', toneSource(3), '-c:v', 'libvpx', '-deadline', 'realtime', '-b:v', '1M'],
+          ...['-c:a', 'libopus', '-f', 'webm', '-live', '1', file('recorded.webm')],
         ]),
+      // Two AAC tracks, the second to be made undecodable.
+      ...['spatial.mov', 'spatial.mp4'].map(
+        (name) => () =>
+          ffmpeg([
+            ...['-loglevel', 'error', '-f', 'lavfi', '-i', rampSource(3), '-f', 'lavfi'],
+            ...['-i', toneSource(3), '-f', 'lavfi', '-i', toneSource(3, 880)],
+            ...['-map', '0', '-map', '1', '-map', '2', '-g', '15', '-c:v', 'libx264'],
+            ...['-preset', 'veryfast', '-c:a', 'aac', file(name)],
+          ]),
       ),
-    ]);
+    ];
+    await Promise.all(tasks.map((task) => limit(task)));
     await Promise.all([
       // Remuxed to Matroska: the video now starts at 0.021 s, and no frame count is recorded.
-      ffmpeg(['-loglevel', 'error', '-i', file('ramp.mp4'), '-c', 'copy', file('remuxed.mkv')]),
-      ffmpeg(['-loglevel', 'error', '-i', file('vfr.mp4'), '-c', 'copy', file('vfr.mkv')]),
+      limit(() =>
+        ffmpeg(['-loglevel', 'error', '-i', file('ramp.mp4'), '-c', 'copy', file('remuxed.mkv')]),
+      ),
+      limit(() =>
+        ffmpeg(['-loglevel', 'error', '-i', file('vfr.mp4'), '-c', 'copy', file('vfr.mkv')]),
+      ),
       // Cut without re-encoding, 5 frames past the keyframe at 0.5 s: an edit list hides frames 15
       // to 19, which MP4 still counts.
-      ffmpeg([
-        ...['-loglevel', 'error', '-ss', String(20 / 30), '-i', file('ramp.mp4')],
-        ...['-c', 'copy', file('edited.mp4')],
-      ]),
+      limit(() =>
+        ffmpeg([
+          ...['-loglevel', 'error', '-ss', String(20 / 30), '-i', file('ramp.mp4')],
+          ...['-c', 'copy', file('edited.mp4')],
+        ]),
+      ),
       // Like the spatial audio (APAC) of recent iPhones.
       disguiseAudioTrack(file('spatial.mov'), 2),
       disguiseAudioTrack(file('spatial.mp4'), 2),
@@ -178,7 +201,7 @@ describe.skipIf(ffmpegMissing)('processVideo', () => {
   });
 
   afterAll(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   interface RunOptions {
@@ -676,6 +699,43 @@ describe.skipIf(ffmpegMissing)('processVideo', () => {
     );
     await expect(job).rejects.toThrow(CanceledError);
     expect(await readdir(dir)).toEqual(before);
+  });
+
+  it('reuses a cached replacement soundtrack probe across videos while the audio file is unchanged', async () => {
+    const tools = requireTools();
+    const probe = await probeVideo(tools, file('ramp.mp4'));
+    const cache = new Map<string, CachedAudioProbe>();
+    const outDir = file('cached-track-out');
+    await mkdir(outDir);
+    const recipe: Recipe = { ...DEFAULT_RECIPE, audio: 'replace', trackId: 'tone' };
+    const track = { path: file('tone1.m4a'), suffix: 'tone' };
+    const first = await processVideo({
+      tools,
+      source: file('ramp.mp4'),
+      probe,
+      recipe,
+      output: { location: 'folder', folder: outDir },
+      track,
+      trackProbeCache: cache,
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+    });
+    expect(cache.size).toBe(1);
+    expect(path.basename(first)).toBe('ramp (tone).mp4');
+
+    // Second video reuses the cached audio probe without calling ffprobe at all.
+    const second = await processVideo({
+      tools: { ...tools, ffprobe: file('missing-ffprobe') },
+      source: file('ramp.mp4'),
+      probe,
+      recipe,
+      output: { location: 'folder', folder: outDir },
+      track,
+      trackProbeCache: cache,
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+    });
+    expect(path.basename(second)).toBe('ramp (tone) 2.mp4');
   });
 
   it('leaves every source untouched', async () => {

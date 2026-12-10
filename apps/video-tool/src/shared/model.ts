@@ -304,6 +304,12 @@ export const PROCESSABLE_STATES: readonly ItemStateKind[] = ['ready', 'failed', 
  */
 export const FOLDER_FILE_LIMIT = 5_000;
 
+/**
+ * Most folder entries inspected by one drop or dialog, all folders together: keeps a giant
+ * non-video tree (a drive root or build folder) from walking the disk indefinitely.
+ */
+export const FOLDER_ENTRY_LIMIT = 100_000;
+
 /** Outcome of adding files to the video list or the audio list. */
 export interface AddResult {
   readonly added: number;
@@ -311,7 +317,10 @@ export interface AddResult {
   readonly duplicates: number;
   /** Not of an accepted type (by extension), or not found. */
   readonly ignored: number;
-  /** Folders held more files than one drop takes (`FOLDER_FILE_LIMIT`): the rest were left out. */
+  /**
+   * Folders reached a walk limit (`FOLDER_FILE_LIMIT` files or `FOLDER_ENTRY_LIMIT` entries): the
+   * rest were left out.
+   */
   readonly truncated: boolean;
 }
 

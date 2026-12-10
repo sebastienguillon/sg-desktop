@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { DESKTOP } from '../../core/desktop';
 import type { QueueItem } from '@shared/model';
 import { FakeDesktop, queueItem, settle } from '../../testing/fake-desktop';
-import { VideoList } from './video-list';
+import { VideoList, VIRTUALIZE_THRESHOLD } from './video-list';
 
 describe('VideoList', () => {
   let desktop: FakeDesktop;
@@ -121,5 +121,32 @@ describe('VideoList', () => {
     expect(document.activeElement).toBe(rows()[1]);
     press(rows()[1], 'Home');
     expect(document.activeElement).toBe(rows()[0]);
+  });
+
+  it('windows long lists and moves focus across off-screen rows with End and Home', async () => {
+    const count = VIRTUALIZE_THRESHOLD + 60;
+    const many = Array.from({ length: count }, (_, index) => queueItem(`clip-${String(index)}`));
+    await emit(many);
+
+    const rendered = rows();
+    expect(rendered.length).toBeLessThan(count);
+    expect(rendered[0]?.getAttribute('aria-label')).toBe('clip-0.mp4');
+    expect(rendered[0]?.getAttribute('aria-setsize')).toBe(String(count));
+    expect(rendered[0]?.getAttribute('aria-posinset')).toBe('1');
+    const ul = host.querySelector('ul') as HTMLElement;
+    expect(Number.parseInt(ul.style.paddingBottom, 10)).toBeGreaterThan(0);
+
+    // Pressing End scrolls to the bottom window and focuses the last row once rendered.
+    press(rendered[0], 'End');
+    await fixture.whenStable();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      `clip-${String(count - 1)}.mp4`,
+    );
+    expect(Number.parseInt(ul.style.paddingTop, 10)).toBeGreaterThan(0);
+
+    // Pressing Home scrolls back to the first row and focuses it.
+    press(document.activeElement as HTMLElement, 'Home');
+    await fixture.whenStable();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('clip-0.mp4');
   });
 });

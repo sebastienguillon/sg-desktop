@@ -84,12 +84,12 @@ explains, few options, the command shown rather than hidden, and nothing left ha
 ## Capabilities and Constraints
 
 - Video list: videos are added by extension (MP4, MOV, MKV, WebM, AVI and 11 more); folders add the
-  videos below them, hidden ones aside, up to 5,000 per drop (the status line says when a drop in
-  the window stopped there); videos already listed are skipped, and other files ignored, with
-  counts. Each video shows a still, what ffprobe found (duration, frame rate, codecs…), and where it
-  stands: probing, ready, unsupported, queued, running (progress, speed), done, failed (with the
-  reason) or canceled. Its source opens in its default app or shows in the file manager, in every
-  state; once done, so does its output.
+  videos below them, hidden ones aside, up to 5,000 videos or 100,000 folder entries per drop (the
+  status line says when a drop in the window stopped there); videos already listed are skipped, and
+  other files ignored, with counts. Each video shows a still, what ffprobe found (duration, frame
+  rate, codecs…), and where it stands: probing, ready, unsupported, queued, running (progress,
+  speed), done, failed (with the reason) or canceled. Its source opens in its default app or shows
+  in the file manager, in every state; once done, so does its output.
 - Audio: keep it, remove it, or replace it with a soundtrack from the audio list. A shorter
   soundtrack starts over (Loop, on by default) or silence fills the rest; a longer one is cut where
   the video ends.

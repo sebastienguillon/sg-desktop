@@ -39,14 +39,26 @@ export class DownloadsStore {
   /** A change arrived: the initial listing, if still on its way, is older. */
   private changed = false;
 
+  private readonly summary = computed(() => {
+    let busy = false;
+    let finishedCount = 0;
+    for (const item of this.list()) {
+      const { kind } = item.state;
+      if (isActive(kind)) {
+        busy = true;
+      } else if (isFinished(kind)) {
+        finishedCount++;
+      }
+    }
+    return { busy, finishedCount };
+  });
+
   readonly items = this.list.asReadonly();
   /** What the last action on the list did, for the status line. */
   readonly notice = this.board.notice;
   /** Some downloads are queued or running. */
-  readonly busy = computed(() => this.list().some((item) => isActive(item.state.kind)));
-  readonly finishedCount = computed(
-    () => this.list().filter((item) => isFinished(item.state.kind)).length,
-  );
+  readonly busy = computed(() => this.summary().busy);
+  readonly finishedCount = computed(() => this.summary().finishedCount);
   /** The text of the link field, as typed: it is still there after a visit to another view. */
   readonly draft = signal('');
 
@@ -142,10 +154,14 @@ function reconcile(
   previous: readonly DownloadItem[],
   incoming: readonly DownloadItem[],
 ): readonly DownloadItem[] {
-  const known = new Map(previous.map((item) => [item.id, item]));
+  let known: Map<string, DownloadItem> | null = null;
   let unchanged = previous.length === incoming.length;
   const next = incoming.map((item, index) => {
-    const old = known.get(item.id);
+    let old = previous[index];
+    if (old?.id !== item.id) {
+      known ??= new Map(previous.map((entry) => [entry.id, entry]));
+      old = known.get(item.id);
+    }
     const kept = old !== undefined && sameItem(old, item) ? old : item;
     unchanged &&= kept === previous[index];
     return kept;

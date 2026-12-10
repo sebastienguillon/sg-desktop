@@ -158,4 +158,30 @@ describe('expandPaths', () => {
     const { files } = await expandPaths([looping], VIDEOS);
     expect(files).toEqual([at('Looping', 'clip.mp4')]);
   });
+
+  it('stops when folder entry scan budget runs out on a non-video tree without counting it ignored', async () => {
+    const junk = at('Junk');
+    for (let index = 0; index < 12; index++) {
+      write('Junk', `file-${String(index)}.txt`);
+    }
+    const { files, ignored, truncated } = await expandPaths([junk], {
+      ...VIDEOS,
+      maxEntries: 5,
+    });
+    expect(files).toEqual([]);
+    expect(ignored).toBe(0);
+    expect(truncated).toBe(true);
+  });
+
+  it('stops walking when its abort signal is triggered', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { files, ignored, truncated } = await expandPaths([library], {
+      ...VIDEOS,
+      signal: controller.signal,
+    });
+    expect(files).toEqual([]);
+    expect(ignored).toBe(0);
+    expect(truncated).toBe(false);
+  });
 });

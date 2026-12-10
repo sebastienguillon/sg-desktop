@@ -1,7 +1,7 @@
 import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { errorCode, removeFile, removeFileSync } from '../media/output-files';
@@ -355,26 +355,29 @@ class PartialFiles {
     this.kept.add(resolved);
     this.savedStems.add(stem);
     this.processed.delete(stem);
+    this.parts.delete(`${resolved}${PART}`);
   }
 
   /** A file saved with a video, its subtitles: it stays. */
   keep(file: string): void {
-    this.kept.add(path.resolve(file));
+    const resolved = path.resolve(file);
+    this.kept.add(resolved);
+    this.parts.delete(`${resolved}${PART}`);
   }
 
   /** Deletes them; failures are logged. */
   async remove(): Promise<void> {
-    const folders = new Map<string, Promise<readonly string[]>>();
-    const list = (dir: string): Promise<readonly string[]> => {
-      let names = folders.get(dir);
-      if (names === undefined) {
-        names = readdir(dir).catch((error: unknown) => {
+    const folders = new Map<string, Promise<DirListing>>();
+    const list = (dir: string): Promise<DirListing> => {
+      let listing = folders.get(dir);
+      if (listing === undefined) {
+        listing = readdir(dir).then(toListing, (error: unknown) => {
           logListingError(dir, error);
-          return [];
+          return EMPTY_LISTING;
         });
-        folders.set(dir, names);
+        folders.set(dir, listing);
       }
-      return names;
+      return listing;
     };
     const files = await Promise.all([
       ...[...this.parts].map(async (part) => this.partialsOf(part, await list(path.dirname(part)))),
@@ -393,10 +396,19 @@ class PartialFiles {
 
   /** `remove`, blocking: for when the app is about to exit. */
   removeSync(): void {
+    const folders = new Map<string, DirListing>();
+    const list = (dir: string): DirListing => {
+      let listing = folders.get(dir);
+      if (listing === undefined) {
+        listing = toListing(listSync(dir));
+        folders.set(dir, listing);
+      }
+      return listing;
+    };
     const files = [
-      ...[...this.parts].map((part) => this.partialsOf(part, listSync(path.dirname(part)))),
+      ...[...this.parts].map((part) => this.partialsOf(part, list(path.dirname(part)))),
       ...[...this.processed].map(([stem, record]) =>
-        this.writtenSince(stem, record, listSync(path.dirname(stem))),
+        this.writtenSince(stem, record, list(path.dirname(stem))),
       ),
     ];
     for (const file of new Set(files.flat())) {
@@ -410,14 +422,14 @@ class PartialFiles {
 
   /**
    * A `.part` file, the file it became unless it belongs to a saved video, its `.ytdl` file, and its
-   * fragments among `names`, the files of its folder.
+   * fragments among `listing`, the files of its folder.
    */
-  private partialsOf(part: string, names: readonly string[]): string[] {
-    return partialFilesOf(part, names, this.isKept(part.slice(0, -PART.length)));
+  private partialsOf(part: string, listing: DirListing): string[] {
+    return partialFilesOf(part, listing, this.isKept(part.slice(0, -PART.length)));
   }
 
   /**
-   * The files of the video `stem` that are in its folder now (`names`) and were not `before`, but
+   * The files of the video `stem` that are in its folder now (`listing`) and were not `before`, but
    * none of a saved video: another video's name may start like this one's (`Lesson 1.1` for
    * `Lesson 1`), which names alone cannot tell apart. When the processing replaced a file that was
    * there before the run, only its temporary files: its result is the only copy left.
@@ -425,11 +437,11 @@ class PartialFiles {
   private writtenSince(
     stem: string,
     { before, earlier }: { readonly before: ReadonlySet<string>; readonly earlier: string | null },
-    names: readonly string[],
+    listing: DirListing,
   ): string[] {
     const dir = path.dirname(stem);
-    const replaced = earlier !== null && !existsSync(earlier);
-    return namesOf(stem, names)
+    const replaced = earlier !== null && !listing.keys.has(nameKey(path.basename(earlier)));
+    return namesOf(stem, listing.names)
       .filter((name) => !before.has(name))
       .map((name) => path.join(dir, name))
       .filter((file) => !this.isKept(file) && (!replaced || stemOf(file) === `${stem}.temp`));
@@ -481,19 +493,38 @@ function listSync(dir: string): readonly string[] {
   }
 }
 
+interface DirListing {
+  readonly names: readonly string[];
+  readonly keys: ReadonlySet<string>;
+}
+
+const caseInsensitive = process.platform === 'win32' || process.platform === 'darwin';
+const EMPTY_LISTING: DirListing = { names: [], keys: new Set() };
+
+function nameKey(name: string): string {
+  const normalized = name.normalize('NFC');
+  return caseInsensitive ? normalized.toLowerCase() : normalized;
+}
+
+function toListing(names: readonly string[]): DirListing {
+  return { names, keys: new Set(names.map(nameKey)) };
+}
+
 /**
  * A `.part` file, the file it became unless `keep`, its `.ytdl` file, and its fragments among
- * `names`, the files of its folder.
+ * `listing`, the files of its folder. Only files present in `listing` are returned so cleanup of
+ * long playlists does not attempt to unlink already-finished entries.
  */
-function partialFilesOf(part: string, names: readonly string[], keep: boolean): string[] {
+function partialFilesOf(part: string, listing: DirListing, keep: boolean): string[] {
   const dir = path.dirname(part);
   const fragment = `${path.basename(part)}-Frag`;
   const completed = part.slice(0, -PART.length);
+  const direct = [part, ...(keep ? [] : [completed]), `${completed}.ytdl`].filter((candidate) =>
+    listing.keys.has(nameKey(path.basename(candidate))),
+  );
   return [
-    part,
-    ...(keep ? [] : [completed]),
-    `${completed}.ytdl`,
-    ...names
+    ...direct,
+    ...listing.names
       .filter(
         (name) => name.startsWith(fragment) && /^\d+(?:\.part)?$/.test(name.slice(fragment.length)),
       )

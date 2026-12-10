@@ -530,6 +530,96 @@ describe('Queue', () => {
     expect(kinds(queue.list())).toEqual(['canceled', 'canceled', 'canceled']);
     expect(runs).toHaveLength(1);
   });
+
+  it('looks up items by id, notifies onRemove, and skips probing items removed while queued', async () => {
+    const signals: AbortSignal[] = [];
+    const pending: (() => void)[] = [];
+    vi.mocked(probeVideo).mockImplementation((_, file, signal) => {
+      if (signal) {
+        signals.push(signal);
+      }
+      return new Promise<MediaProbe>((resolve) => {
+        pending.push(() => {
+          resolve(fakeProbe(file));
+        });
+      });
+    });
+    const removedIds: (readonly string[])[] = [];
+    const queue = new Queue({
+      tools: FAKE_TOOLS,
+      onChange: () => undefined,
+      onRemove: (ids) => {
+        removedIds.push(ids);
+      },
+    });
+    const many = Array.from({ length: 8 }, (_, index) => path.resolve('videos', `${index}.mp4`));
+    queue.add(many);
+    const addedIds = queue.list().map((item) => item.id);
+    const first = queue.list()[0]!;
+    expect(queue.get(first.id)).toBe(first);
+    expect(queue.get('unknown')).toBeUndefined();
+    // Only the first 4 acquired probe slots; clearing all aborts them and skips the waiting 4.
+    expect(probeVideo).toHaveBeenCalledTimes(4);
+    queue.clear('all');
+    expect(removedIds).toEqual([addedIds]);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    for (const finish of pending) {
+      finish();
+    }
+    await settle();
+    expect(probeVideo).toHaveBeenCalledTimes(4);
+  });
+
+  it('aborts active probes in abortNow and supports deferred tool resolution', async () => {
+    const deferred = Promise.withResolvers<MediaTools | null>();
+    const signals: AbortSignal[] = [];
+    vi.mocked(probeVideo).mockImplementation((_, _file, signal) => {
+      if (signal) {
+        signals.push(signal);
+      }
+      return new Promise<MediaProbe>(() => undefined);
+    });
+    const queue = new Queue({ tools: deferred.promise, onChange: () => undefined });
+    queue.add(files.slice(0, 1));
+    expect(kinds(queue.list())).toEqual(['probing']);
+    expect(probeVideo).not.toHaveBeenCalled();
+
+    deferred.resolve(FAKE_TOOLS);
+    await settle();
+    await settle();
+    expect(probeVideo).toHaveBeenCalledOnce();
+
+    queue.abortNow();
+    expect(signals[0]?.aborted).toBe(true);
+
+    const missing = Promise.withResolvers<MediaTools | null>();
+    const missingQueue = new Queue({ tools: missing.promise, onChange: () => undefined });
+    missingQueue.add(files.slice(0, 1));
+    missing.resolve(null);
+    await settle();
+    await settle();
+    expect(missingQueue.list()[0]?.state).toEqual({
+      kind: 'unsupported',
+      message: 'ffmpeg was not found: install it, then restart Video Tool.',
+    });
+  });
+
+  it('shares a soundtrack probe cache across a replace-audio batch and honors trackVerified', async () => {
+    const runs = controlRuns();
+    const { queue, until } = await readyQueue();
+    const replace: Recipe = { ...DEFAULT_RECIPE, audio: 'replace', trackId: 'song' };
+    // Non-existent path is accepted when the caller already verified it asynchronously.
+    const track = { path: path.resolve('verified', 'song.mp3'), suffix: 'song' };
+    expect(queue.start(replace, BESIDE, track, { trackVerified: true })).toBe(3);
+    await until(() => runs.length === 1);
+    const firstCache = runs[0]?.input.trackProbeCache;
+    expect(firstCache).toBeInstanceOf(Map);
+    runs[0]?.finish('out-0.mp4');
+    await until(() => runs.length === 2);
+    expect(runs[1]?.input.trackProbeCache).toBe(firstCache);
+    queue.cancel(null);
+    await until(() => !queue.busy());
+  });
 });
 
 describe.skipIf(ffmpegMissing)('Queue with ffmpeg', () => {
@@ -553,7 +643,7 @@ describe.skipIf(ffmpegMissing)('Queue with ffmpeg', () => {
   });
 
   afterAll(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('probes and processes real videos', async () => {

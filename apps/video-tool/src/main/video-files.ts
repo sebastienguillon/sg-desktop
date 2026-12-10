@@ -1,5 +1,5 @@
 import { createLogger } from '@sg/electron-kit/shared';
-import { FOLDER_FILE_LIMIT } from '@shared/model';
+import { FOLDER_ENTRY_LIMIT, FOLDER_FILE_LIMIT } from '@shared/model';
 import type { BigIntStats, Dirent } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -72,6 +72,10 @@ export interface ExpandOptions {
   readonly folders: boolean;
   /** Most files taken from folders; `FOLDER_FILE_LIMIT` by default. */
   readonly limit?: number;
+  /** Most folder entries inspected across all folders; `FOLDER_ENTRY_LIMIT` by default. */
+  readonly maxEntries?: number;
+  /** Stops walking further folders once aborted. */
+  readonly signal?: AbortSignal;
 }
 
 export interface Expansion {
@@ -94,7 +98,13 @@ export interface Expansion {
  */
 export async function expandPaths(
   paths: readonly string[],
-  { extensions, folders, limit = FOLDER_FILE_LIMIT }: ExpandOptions,
+  {
+    extensions,
+    folders,
+    limit = FOLDER_FILE_LIMIT,
+    maxEntries = FOLDER_ENTRY_LIMIT,
+    signal,
+  }: ExpandOptions,
 ): Promise<Expansion> {
   const accepted = new Set(extensions.map((extension) => extension.toLowerCase()));
   const files: string[] = [];
@@ -102,10 +112,14 @@ export async function expandPaths(
   // Folders walked, by device and inode: one can be given along with its parent.
   const walked = new Set<string>();
   // Updated by `walk`, read after each await.
-  const budget = { left: limit, exhausted: false };
+  const budget = { left: limit, entriesLeft: maxEntries, exhausted: false };
+  const isExhausted = (): boolean => budget.exhausted;
 
   /** Returns how many accepted files are below `dir`, already listed ones included. */
   const walk = async (dir: string, stats: BigIntStats): Promise<number> => {
+    if (isAborted(signal)) {
+      return 0;
+    }
     walked.add(folderId(dir, stats));
     let entries: Dirent[];
     try {
@@ -114,12 +128,26 @@ export async function expandPaths(
       // Unreadable (permissions, a drive gone): skipped like a hidden folder.
       return 0;
     }
+    if (isAborted(signal)) {
+      return 0;
+    }
     const visible = entries
       .filter((entry) => !isHiddenName(entry.name))
       .sort((a, b) => naturalCompare(a.name, b.name));
     let found = 0;
     const subfolders: string[] = [];
     for (const entry of visible) {
+      if (isAborted(signal)) {
+        return found;
+      }
+      if (budget.entriesLeft === 0) {
+        budget.exhausted = true;
+        log.warn(
+          `Stopped after scanning ${maxEntries.toLocaleString('en')} folder entries, in ${dir}`,
+        );
+        return found;
+      }
+      budget.entriesLeft--;
       const entryPath = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         subfolders.push(entryPath);
@@ -149,11 +177,14 @@ export async function expandPaths(
       }
     }
     for (const subfolder of subfolders) {
+      if (isExhausted() || isAborted(signal)) {
+        break;
+      }
       const subStats = await statOrNull(subfolder);
       if (subStats?.isDirectory() === true && !walked.has(folderId(subfolder, subStats))) {
         found += await walk(subfolder, subStats);
       }
-      if (budget.exhausted) {
+      if (isExhausted() || isAborted(signal)) {
         break;
       }
     }
@@ -162,6 +193,9 @@ export async function expandPaths(
 
   let ignored = 0;
   for (const input of paths) {
+    if (isAborted(signal)) {
+      break;
+    }
     const target = input !== '' && path.isAbsolute(input) ? path.resolve(input) : null;
     const stats = target === null ? null : await statOrNull(target);
     if (target === null || stats === null) {
@@ -176,16 +210,19 @@ export async function expandPaths(
       }
     } else if (!stats.isDirectory() || !folders) {
       ignored++;
-    } else if (
+    } else if (!isExhausted() && !walked.has(folderId(target, stats))) {
       // Past the limit, further folders are left out without a look: not ignored, just not added.
-      !budget.exhausted &&
-      !walked.has(folderId(target, stats)) &&
-      (await walk(target, stats)) === 0
-    ) {
-      ignored++;
+      const foundInFolder = await walk(target, stats);
+      if (foundInFolder === 0 && !isExhausted() && !isAborted(signal)) {
+        ignored++;
+      }
     }
   }
   return { files, ignored, truncated: budget.exhausted };
+}
+
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
 }
 
 function isHiddenName(name: string): boolean {

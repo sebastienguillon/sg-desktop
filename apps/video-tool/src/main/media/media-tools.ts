@@ -1,10 +1,24 @@
 import { findExecutable, mediaToolSearchDirs } from '@sg/electron-kit/node';
 import { createLogger, errorMessage } from '@sg/electron-kit/shared';
 import { ENV } from '@shared/product';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { execTool } from './exec';
 
 const log = createLogger('media-tools');
+
+/** Version of the on-disk probe cache schema; bump if `MediaTools` fields change. */
+const CACHE_VERSION = 1;
+
+export interface LoadMediaToolsOptions {
+  /**
+   * JSON file caching probed versions, encoders, decoders and feature flags keyed by executable
+   * paths, sizes and modification times. Avoids spawning ffmpeg and ffprobe on unchanged launches.
+   */
+  readonly cacheFile?: string;
+  readonly signal?: AbortSignal;
+}
 
 export interface MediaTools {
   /** Absolute path of the executable. */
@@ -70,10 +84,14 @@ const RUN_TIMEOUT_MS = 15_000;
  * the version, the codecs and encoders, so that a broken install counts as missing, and to try the options
  * that changed (see `MediaFeatures`). Resolves to `null` when either is missing or does not run.
  */
-export async function loadMediaTools(resourcesDir: string | null): Promise<MediaTools | null> {
+export async function loadMediaTools(
+  resourcesDir: string | null,
+  options: LoadMediaToolsOptions = {},
+): Promise<MediaTools | null> {
   return loadMediaToolsIn(
     mediaToolSearchDirs({ envVar: ENV.ffmpegDir, resourcesDir }),
     resourcesDir === null ? null : bundledDir(resourcesDir),
+    options,
   );
 }
 
@@ -81,35 +99,62 @@ export async function loadMediaTools(resourcesDir: string | null): Promise<Media
  * As `loadMediaTools` does, looking in `dirs` only, in order. Tools found in `bundled`, the app's
  * own folder, are `bundled`.
  */
+const isAborted = (signal: AbortSignal | undefined): boolean => signal?.aborted === true;
+
 export async function loadMediaToolsIn(
   dirs: readonly string[],
   bundled: string | null = null,
+  options: LoadMediaToolsOptions = {},
 ): Promise<MediaTools | null> {
+  const { cacheFile, signal } = options;
+  if (isAborted(signal)) {
+    return null;
+  }
   const ffmpeg = findExecutable('ffmpeg', dirs);
   const ffprobe = findExecutable('ffprobe', dirs);
   if (ffmpeg === null || ffprobe === null) {
     log.warn(`Not found: ${ffmpeg === null ? 'ffmpeg' : 'ffprobe'}. Searched ${dirs.join(', ')}`);
     return null;
   }
+  // Only when both are the app's: VIDEO_TOOL_FFMPEG_DIR comes first, and one missing from the
+  // app's folder is taken from the PATH. Those are updated the way they were installed.
+  const isBundled =
+    bundled !== null &&
+    path.dirname(ffmpeg) === path.resolve(bundled) &&
+    path.dirname(ffprobe) === path.resolve(bundled);
+
+  const stamp = cacheFile === undefined ? null : await binaryStamp(ffmpeg, ffprobe, isBundled);
+  if (cacheFile !== undefined && stamp !== null) {
+    const cached = await readCache(cacheFile, stamp);
+    if (cached !== null) {
+      if (!isSupported(cached)) {
+        log.warn(
+          `ffmpeg ${cached.version} is too old: it lacks options exact cuts need.`,
+          cached.features,
+        );
+      }
+      return cached;
+    }
+  }
+  if (isAborted(signal)) {
+    return null;
+  }
+
   try {
+    const runOptions = { timeoutMs: RUN_TIMEOUT_MS, ...(signal ? { signal } : {}) };
     const [version, encoders, codecs, probeVersion, features] = await Promise.all([
-      execTool(ffmpeg, ['-hide_banner', '-version'], { timeoutMs: RUN_TIMEOUT_MS }),
-      execTool(ffmpeg, ['-hide_banner', '-encoders'], { timeoutMs: RUN_TIMEOUT_MS }),
-      execTool(ffmpeg, ['-hide_banner', '-codecs'], { timeoutMs: RUN_TIMEOUT_MS }),
-      execTool(ffprobe, ['-hide_banner', '-version'], { timeoutMs: RUN_TIMEOUT_MS }),
-      probeFeatures(ffmpeg),
+      execTool(ffmpeg, ['-hide_banner', '-version'], runOptions),
+      execTool(ffmpeg, ['-hide_banner', '-encoders'], runOptions),
+      execTool(ffmpeg, ['-hide_banner', '-codecs'], runOptions),
+      execTool(ffprobe, ['-hide_banner', '-version'], runOptions),
+      probeFeatures(ffmpeg, signal),
     ]);
     const tools: MediaTools = {
       ffmpeg,
       ffprobe,
       version: parseVersion(version.stdout.toString('utf8')),
       ffprobeVersion: parseVersion(probeVersion.stdout.toString('utf8')),
-      // Only when both are the app's: VIDEO_TOOL_FFMPEG_DIR comes first, and one missing from the
-      // app's folder is taken from the PATH. Those are updated the way they were installed.
-      bundled:
-        bundled !== null &&
-        path.dirname(ffmpeg) === path.resolve(bundled) &&
-        path.dirname(ffprobe) === path.resolve(bundled),
+      bundled: isBundled,
       encoders: parseEncoders(encoders.stdout.toString('utf8')),
       decodable: parseDecodable(codecs.stdout.toString('utf8')),
       features,
@@ -117,10 +162,149 @@ export async function loadMediaToolsIn(
     if (!isSupported(tools)) {
       log.warn(`ffmpeg ${tools.version} is too old: it lacks options exact cuts need.`, features);
     }
+    if (cacheFile !== undefined && stamp !== null && !isAborted(signal)) {
+      await writeCache(cacheFile, stamp, tools);
+    }
     return tools;
   } catch (error) {
-    log.warn(`Cannot run ${ffmpeg} or ${ffprobe}:`, errorMessage(error));
+    if (!isAborted(signal)) {
+      log.warn(`Cannot run ${ffmpeg} or ${ffprobe}:`, errorMessage(error));
+    }
     return null;
+  }
+}
+
+interface BinaryStamp {
+  readonly ffmpeg: string;
+  readonly ffmpegSize: number;
+  readonly ffmpegMtimeMs: number;
+  readonly ffprobe: string;
+  readonly ffprobeSize: number;
+  readonly ffprobeMtimeMs: number;
+  readonly bundled: boolean;
+}
+
+interface CachedTools {
+  readonly v: number;
+  readonly stamp: BinaryStamp;
+  readonly version: string;
+  readonly ffprobeVersion: string;
+  readonly encoders: readonly string[];
+  readonly decodable: readonly string[];
+  readonly features: MediaFeatures;
+}
+
+async function binaryStamp(
+  ffmpeg: string,
+  ffprobe: string,
+  bundled: boolean,
+): Promise<BinaryStamp | null> {
+  try {
+    const [ffmpegStats, ffprobeStats] = await Promise.all([stat(ffmpeg), stat(ffprobe)]);
+    if (!ffmpegStats.isFile() || !ffprobeStats.isFile()) {
+      return null;
+    }
+    return {
+      ffmpeg,
+      ffmpegSize: ffmpegStats.size,
+      ffmpegMtimeMs: ffmpegStats.mtimeMs,
+      ffprobe,
+      ffprobeSize: ffprobeStats.size,
+      ffprobeMtimeMs: ffprobeStats.mtimeMs,
+      bundled,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function readCache(cacheFile: string, expected: BinaryStamp): Promise<MediaTools | null> {
+  try {
+    const raw = JSON.parse(await readFile(cacheFile, 'utf8')) as unknown;
+    return parseCachedTools(raw, expected);
+  } catch {
+    return null;
+  }
+}
+
+function parseCachedTools(raw: unknown, expected: BinaryStamp): MediaTools | null {
+  if (typeof raw !== 'object' || raw === null) {
+    return null;
+  }
+  const data = raw as Partial<CachedTools>;
+  if (data.v !== CACHE_VERSION || !sameStamp(data.stamp, expected)) {
+    return null;
+  }
+  if (
+    typeof data.version !== 'string' ||
+    typeof data.ffprobeVersion !== 'string' ||
+    !isStringArray(data.encoders) ||
+    !isStringArray(data.decodable) ||
+    !isMediaFeatures(data.features)
+  ) {
+    return null;
+  }
+  return {
+    ffmpeg: expected.ffmpeg,
+    ffprobe: expected.ffprobe,
+    version: data.version,
+    ffprobeVersion: data.ffprobeVersion,
+    bundled: expected.bundled,
+    encoders: new Set(data.encoders),
+    decodable: new Set(data.decodable),
+    features: data.features,
+  };
+}
+
+function sameStamp(candidate: unknown, expected: BinaryStamp): boolean {
+  if (typeof candidate !== 'object' || candidate === null) {
+    return false;
+  }
+  const stamp = candidate as Partial<BinaryStamp>;
+  return (
+    stamp.ffmpeg === expected.ffmpeg &&
+    stamp.ffmpegSize === expected.ffmpegSize &&
+    stamp.ffmpegMtimeMs === expected.ffmpegMtimeMs &&
+    stamp.ffprobe === expected.ffprobe &&
+    stamp.ffprobeSize === expected.ffprobeSize &&
+    stamp.ffprobeMtimeMs === expected.ffprobeMtimeMs &&
+    stamp.bundled === expected.bundled
+  );
+}
+
+function isStringArray(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+function isMediaFeatures(value: unknown): value is MediaFeatures {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const { demuxTimeBase, fpsMode } = value as Partial<MediaFeatures>;
+  return (
+    (demuxTimeBase === 'demux' || demuxTimeBase === '-1' || demuxTimeBase === null) &&
+    (fpsMode === '-fps_mode:v' || fpsMode === '-vsync' || fpsMode === null)
+  );
+}
+
+async function writeCache(cacheFile: string, stamp: BinaryStamp, tools: MediaTools): Promise<void> {
+  const payload: CachedTools = {
+    v: CACHE_VERSION,
+    stamp,
+    version: tools.version,
+    ffprobeVersion: tools.ffprobeVersion,
+    encoders: [...tools.encoders],
+    decodable: [...tools.decodable],
+    features: tools.features,
+  };
+  const tempFile = `${cacheFile}.${randomUUID()}.tmp`;
+  try {
+    await mkdir(path.dirname(cacheFile), { recursive: true });
+    await writeFile(tempFile, JSON.stringify(payload), 'utf8');
+    await rename(tempFile, cacheFile);
+  } catch (error) {
+    await rm(tempFile, { force: true }).catch(() => undefined);
+    log.warn(`Cannot cache media tool info at ${cacheFile}:`, errorMessage(error));
   }
 }
 
@@ -131,7 +315,7 @@ const TRIAL_INPUT = ['-f', 'lavfi', '-i', 'color=s=16x16:r=10:d=0.1'];
  * Tries the options of `MediaFeatures`, the current names first. A build that cannot run the trial
  * at all (without the lavfi device) cannot tell: it is taken for a current one.
  */
-async function probeFeatures(ffmpeg: string): Promise<MediaFeatures> {
+async function probeFeatures(ffmpeg: string, signal?: AbortSignal): Promise<MediaFeatures> {
   const accepts = (args: readonly string[]): Promise<boolean> =>
     execTool(
       ffmpeg,
@@ -141,7 +325,7 @@ async function probeFeatures(ffmpeg: string): Promise<MediaFeatures> {
         ...args,
         ...['-f', 'null', '-'],
       ],
-      { timeoutMs: RUN_TIMEOUT_MS },
+      { timeoutMs: RUN_TIMEOUT_MS, ...(signal ? { signal } : {}) },
     ).then(
       () => true,
       () => false,
@@ -151,6 +335,9 @@ async function probeFeatures(ffmpeg: string): Promise<MediaFeatures> {
     trials: readonly (readonly [T, readonly string[]])[],
   ): Promise<T | null> => {
     for (const [spelling, args] of trials) {
+      if (isAborted(signal)) {
+        return null;
+      }
       if (await accepts(args)) {
         return spelling;
       }
@@ -169,7 +356,9 @@ async function probeFeatures(ffmpeg: string): Promise<MediaFeatures> {
     ] as const),
   ]);
   if (!runs) {
-    log.warn(`Cannot try the options of ${ffmpeg}: taking it for a current version.`);
+    if (!isAborted(signal)) {
+      log.warn(`Cannot try the options of ${ffmpeg}: taking it for a current version.`);
+    }
     return CURRENT_FEATURES;
   }
   return { demuxTimeBase, fpsMode };

@@ -53,7 +53,10 @@ export function trimSeconds(trim: Trim, info: VideoInfo): number | null {
 }
 
 /** Length of the result, in seconds; `null` when a frame trim cannot be converted. */
-export function outputDuration(recipe: Recipe, info: VideoInfo): number | null {
+export function outputDuration(
+  recipe: Pick<Recipe, 'trimStart' | 'trimEnd'>,
+  info: VideoInfo,
+): number | null {
   const start = trimSeconds(recipe.trimStart, info);
   const end = trimSeconds(recipe.trimEnd, info);
   return start === null || end === null ? null : info.durationSec - start - end;
@@ -97,10 +100,14 @@ export function recipeIssue(recipe: Recipe, track: AudioTrack | null): string | 
 }
 
 /** Why the recipe cannot apply to this video; `null` when it can. */
-export function videoIssue(recipe: Recipe, info: VideoInfo): string | null {
+export function videoIssue(
+  recipe: Pick<Recipe, 'trimStart' | 'trimEnd'>,
+  info: VideoInfo,
+): string | null {
   if (
     info.frameRate === null &&
-    [recipe.trimStart, recipe.trimEnd].some((trim) => trim.unit === 'frames' && isTrimSet(trim))
+    ((recipe.trimStart.unit === 'frames' && isTrimSet(recipe.trimStart)) ||
+      (recipe.trimEnd.unit === 'frames' && isTrimSet(recipe.trimEnd)))
   ) {
     return 'Its frame rate is unknown: trim it in seconds.';
   }

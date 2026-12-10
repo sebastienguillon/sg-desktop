@@ -50,7 +50,7 @@ export class VideoRow {
   protected readonly issue = computed(() => {
     const { info, state } = this.item();
     return info !== null && PROCESSABLE_STATES.includes(state.kind)
-      ? videoIssue(this.settings.recipe(), info)
+      ? videoIssue(this.settings.trimRecipe(), info)
       : null;
   });
   /** Of a video being processed: whole percents, `null` until ffmpeg reports. */

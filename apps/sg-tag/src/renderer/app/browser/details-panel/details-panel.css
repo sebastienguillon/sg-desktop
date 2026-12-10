@@ -92,6 +92,10 @@ kbd {
   overflow-wrap: anywhere;
 }
 
+.file-name {
+  user-select: text;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -278,6 +282,7 @@ dd {
 
 .copy-name {
   overflow-wrap: anywhere;
+  user-select: text;
 }
 
 .copy-path {

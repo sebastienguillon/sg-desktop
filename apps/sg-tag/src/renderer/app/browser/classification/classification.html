@@ -1,4 +1,44 @@
 @if (entry(); as entry) {
+  <section [attr.aria-labelledby]="suggestionsHeadingId">
+    <h3 [id]="suggestionsHeadingId">Suggested tags</h3>
+    <ul class="suggestions">
+      @for (suggestion of entry.suggestions; track suggestion.name) {
+        <li>
+          <button
+            type="button"
+            class="suggestion"
+            [class.added]="suggestion.added"
+            [attr.aria-disabled]="suggestion.added ? 'true' : null"
+            [title]="suggestion.added ? 'Already added' : `Add tag ${suggestion.name}`"
+            (click)="add(suggestion.added ? [] : [suggestion.name])"
+          >
+            <kit-icon [name]="suggestion.added ? 'check' : 'plus'" />
+            {{ suggestion.name }}
+            @if (suggestion.added) {
+              <span class="visually-hidden">(added)</span>
+            }
+          </button>
+          @if (suggestion.kind === 'subject') {
+            <span class="parent">in {{ entry.category }}</span>
+          }
+        </li>
+      }
+    </ul>
+    <div class="actions">
+      <button
+        type="button"
+        class="button"
+        [attr.aria-disabled]="missing().length === 0 ? 'true' : null"
+        (click)="add(missing())"
+      >
+        <kit-icon name="tag" /> Add all
+      </button>
+    </div>
+    @if (error(); as message) {
+      <p class="hint error-text" role="alert">{{ message }}</p>
+    }
+  </section>
+
   <section [attr.aria-labelledby]="headingId">
     <h3 [id]="headingId">Classification</h3>
     <p class="subject">
@@ -53,43 +93,5 @@
         <dd>{{ entry.reviewNotes }}</dd>
       }
     </dl>
-
-    <h4>Suggested tags</h4>
-    <ul class="suggestions">
-      @for (suggestion of entry.suggestions; track suggestion.name) {
-        <li>
-          <button
-            type="button"
-            class="suggestion"
-            [class.added]="suggestion.added"
-            [attr.aria-disabled]="suggestion.added ? 'true' : null"
-            [title]="suggestion.added ? 'Already added' : `Add tag ${suggestion.name}`"
-            (click)="add(suggestion.added ? [] : [suggestion.name])"
-          >
-            <kit-icon [name]="suggestion.added ? 'check' : 'plus'" />
-            {{ suggestion.name }}
-            @if (suggestion.added) {
-              <span class="visually-hidden">(added)</span>
-            }
-          </button>
-          @if (suggestion.kind === 'subject') {
-            <span class="parent">in {{ entry.category }}</span>
-          }
-        </li>
-      }
-    </ul>
-    <div class="actions">
-      <button
-        type="button"
-        class="button"
-        [attr.aria-disabled]="missing().length === 0 ? 'true' : null"
-        (click)="add(missing())"
-      >
-        <kit-icon name="tag" /> Add all
-      </button>
-    </div>
-    @if (error(); as message) {
-      <p class="hint error-text" role="alert">{{ message }}</p>
-    }
   </section>
 }

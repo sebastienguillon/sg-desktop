@@ -61,10 +61,12 @@ describe('Classification', () => {
     expect(host.querySelector('section')).toBeNull();
   });
 
-  it('shows what the catalog says of the file, and the tags it suggests', async () => {
+  it('shows suggested tags before what the catalog says of the file', async () => {
     await mount(entry);
 
-    expect(text('h3')).toBe('Classification');
+    expect(
+      [...host.querySelectorAll('section > h3')].map((heading) => heading.textContent),
+    ).toEqual(['Suggested tags', 'Classification']);
     expect(text('.subject')).toBe('Animals › Wildlife pets and animal interactions');
     expect(
       [...host.querySelectorAll('.meta dt, .meta dd')].map((item) => item.textContent.trim()),

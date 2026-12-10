@@ -1001,4 +1001,20 @@ describe('DetailsPanel', () => {
       expect(failures()).toEqual([]);
     });
   });
+
+  it('lets the media file name and copy names be selected, not the multi-selection heading', async () => {
+    const fileName = host.querySelector<HTMLElement>('.title');
+    const copyName = host.querySelector<HTMLElement>('.copy-name');
+    expect(fileName?.textContent).toBe('beach.jpg');
+    expect(fileName ? getComputedStyle(fileName).userSelect : null).toBe('text');
+    expect(copyName?.textContent).toBe('beach copy.jpg');
+    expect(copyName ? getComputedStyle(copyName).userSelect : null).toBe('text');
+
+    worker.respond('getSelectionTags', () => []);
+    TestBed.inject(LibraryStore).selection.set(new Set([photo.id, 4]));
+    await render();
+    const multiTitle = host.querySelector<HTMLElement>('.title');
+    expect(multiTitle?.textContent).toBe('2 files selected');
+    expect(multiTitle ? getComputedStyle(multiTitle).userSelect : null).not.toBe('text');
+  });
 });

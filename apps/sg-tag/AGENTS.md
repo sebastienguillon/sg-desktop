@@ -36,7 +36,10 @@ and `PRODUCT.md` describes the product.
 - `media://file/<id>?v=<mtime>` serves an indexed video by its id; `thumb://` serves thumbnails.
 - The worker's native addons (`better-sqlite3`, `sharp`, `@parcel/watcher`) ship N-API prebuilt
   binaries (no rebuild on `pnpm install`), and Electron-side tests run on Electron's own Node
-  (`scripts/electron-node.ts`), so the addons are tested under the same runtime as they ship.
+  (`scripts/electron-node.ts`), so the addons are tested under the same runtime as they ship. On
+  Linux, `sharp` uses the official `@img/sharp-wasm32` WebAssembly build (configured via
+  `pnpm-workspace.yaml`) to avoid Electron's system-GLib symbol collision with prebuilt Linux
+  `libvips`; macOS and Windows keep native `sharp`.
 
 ## Only in SG Tag
 

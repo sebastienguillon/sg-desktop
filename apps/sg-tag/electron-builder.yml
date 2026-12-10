@@ -40,7 +40,8 @@ files:
   - '!**/node_modules/sharp/{src,install}/**/*'
   - '!**/node_modules/node-addon-api/**/*'
 
-# libvips ships as shared libraries next to sharp's addon; they cannot be loaded from the asar.
+# libvips ships as shared libraries on macOS and Windows, and @img/sharp-wasm32 loads its .wasm
+# binary and worker script on Linux: keep sharp and @img unpacked outside the asar.
 asarUnpack:
   - '**/node_modules/sharp/**/*'
   - '**/node_modules/@img/**/*'
@@ -59,6 +60,8 @@ mac:
     - '!dist/**/*.map'
     - package.json
     - '!**/node_modules/better-sqlite3/prebuilds/!(darwin-${arch}).node'
+    - '!**/node_modules/@img/sharp-wasm32/**/*'
+    - '!**/node_modules/@emnapi/**/*'
 win:
   target: [nsis]
   files:
@@ -66,6 +69,8 @@ win:
     - '!dist/**/*.map'
     - package.json
     - '!**/node_modules/better-sqlite3/prebuilds/!(win32-${arch}).node'
+    - '!**/node_modules/@img/sharp-wasm32/**/*'
+    - '!**/node_modules/@emnapi/**/*'
 nsis:
   artifactName: ${name}-${version}-${os}-${arch}-setup.${ext}
 linux:

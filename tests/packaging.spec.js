@@ -146,3 +146,43 @@ test('verifyTrimmedLocales accepts English-only packages and rejects extra local
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('sharp uses @img/sharp-wasm32 on Linux and keeps native builds on macOS and Windows', () => {
+  const workspace = readFileSync(new URL('../pnpm-workspace.yaml', import.meta.url), 'utf8');
+  const lockfile = readFileSync(new URL('../pnpm-lock.yaml', import.meta.url), 'utf8');
+  const sgTagBuilder = readFileSync(
+    new URL('../apps/sg-tag/electron-builder.yml', import.meta.url),
+    'utf8',
+  );
+
+  const sharpCatalog = /^ {2}sharp:\s+'([^']+)'$/m.exec(workspace)?.[1];
+  const wasmCatalog = /^ {2}'@img\/sharp-wasm32':\s+'([^']+)'$/m.exec(workspace)?.[1];
+  assert.ok(sharpCatalog, 'pnpm-workspace.yaml catalog must pin sharp');
+  assert.equal(wasmCatalog, sharpCatalog, '@img/sharp-wasm32 catalog range must match sharp');
+
+  for (const pkg of [
+    '@img/sharp-linux-x64',
+    '@img/sharp-linux-arm64',
+    '@img/sharp-libvips-linux-x64',
+    '@img/sharp-libvips-linux-arm64',
+  ]) {
+    assert.match(
+      workspace,
+      new RegExp(`^ {2}'sharp>${pkg}':\\s+'-'$`, 'm'),
+      `pnpm-workspace.yaml must drop ${pkg} via overrides`,
+    );
+    assert.doesNotMatch(
+      lockfile,
+      new RegExp(`^ {2}'${pkg}@`, 'm'),
+      `pnpm-lock.yaml must not resolve ${pkg}`,
+    );
+  }
+
+  const sharpLocked = /^ {2}sharp@([^:(]+):$/m.exec(lockfile)?.[1];
+  const wasmLocked = /^ {2}'@img\/sharp-wasm32@([^']+)':$/m.exec(lockfile)?.[1];
+  assert.ok(sharpLocked, 'pnpm-lock.yaml must lock sharp');
+  assert.equal(wasmLocked, sharpLocked, '@img/sharp-wasm32 must lock to the same version as sharp');
+
+  assert.match(sgTagBuilder, /^ {2}- '\*\*\/node_modules\/@img\/\*\*\/\*'$/m);
+  assert.match(sgTagBuilder, /^ {4}- '!\*\*\/node_modules\/@img\/sharp-wasm32\/\*\*\/\*'$/m);
+});

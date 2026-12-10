@@ -18,6 +18,7 @@ catalog:
   '@angular/platform-browser': '^22.3.0'
   '@angular/router': '^22.3.0'
   '@eslint/js': '^10.0.1'
+  '@img/sharp-wasm32': '^0.35.6'
   '@types/better-sqlite3': '^9.6.0'
   '@types/node': '^24.19.4'
   angular-eslint: '^22.8.0'
@@ -67,3 +68,35 @@ peerDependencyRules:
 
 minimumReleaseAgeExclude:
   - '@types/node@24.19.2'
+
+# Electron on Linux dynamically links the system GLib, which collides with the GLib embedded in
+# sharp's prebuilt Linux libvips (electron/electron#46323, closed wontfix). Drop sharp's native
+# Linux optional packages so sharp loads the official @img/sharp-wasm32 WebAssembly build on Linux,
+# while macOS and Windows keep their native binaries.
+overrides:
+  'sharp>@img/sharp-linux-arm': '-'
+  'sharp>@img/sharp-linux-arm64': '-'
+  'sharp>@img/sharp-linux-ppc64': '-'
+  'sharp>@img/sharp-linux-riscv64': '-'
+  'sharp>@img/sharp-linux-s390x': '-'
+  'sharp>@img/sharp-linux-x64': '-'
+  'sharp>@img/sharp-linuxmusl-arm64': '-'
+  'sharp>@img/sharp-linuxmusl-x64': '-'
+  'sharp>@img/sharp-libvips-linux-arm': '-'
+  'sharp>@img/sharp-libvips-linux-arm64': '-'
+  'sharp>@img/sharp-libvips-linux-ppc64': '-'
+  'sharp>@img/sharp-libvips-linux-riscv64': '-'
+  'sharp>@img/sharp-libvips-linux-s390x': '-'
+  'sharp>@img/sharp-libvips-linux-x64': '-'
+  'sharp>@img/sharp-libvips-linuxmusl-arm64': '-'
+  'sharp>@img/sharp-libvips-linuxmusl-x64': '-'
+
+# sharp requires @img/sharp-wasm32/sharp.node as a fallback without declaring it in package.json;
+# expose it as an optional peer so strict pnpm isolation resolves it when sg-tag depends on it.
+packageExtensions:
+  sharp:
+    peerDependencies:
+      '@img/sharp-wasm32': '*'
+    peerDependenciesMeta:
+      '@img/sharp-wasm32':
+        optional: true

@@ -1017,4 +1017,16 @@ describe('DetailsPanel', () => {
     expect(multiTitle?.textContent).toBe('2 files selected');
     expect(multiTitle ? getComputedStyle(multiTitle).userSelect : null).not.toBe('text');
   });
+
+  it('bounds the preview grid cell so tall images fit inside without cropping', () => {
+    const preview = host.querySelector<HTMLElement>('.preview')!;
+    const image = preview.querySelector('img')!;
+    const previewStyle = getComputedStyle(preview);
+    const imageStyle = getComputedStyle(image);
+    expect(previewStyle.gridTemplateColumns).toBe('minmax(0px, 1fr)');
+    expect(previewStyle.gridTemplateRows).toBe('minmax(0px, 1fr)');
+    expect(imageStyle.minWidth).toBe('0px');
+    expect(imageStyle.minHeight).toBe('0px');
+    expect(imageStyle.objectFit).toBe('contain');
+  });
 });

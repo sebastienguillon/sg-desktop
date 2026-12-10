@@ -11,7 +11,8 @@ features, scripts and architecture, and `PRODUCT.md` describes the product.
 - Environment variables start with `VIDEO_TOOL_`: `VIDEO_TOOL_USER_DATA` (another data folder),
   `VIDEO_TOOL_DEV_PORT` (the `pnpm dev` port, 4318 by default), `VIDEO_TOOL_FFMPEG_DIR` (the ffmpeg
   and ffprobe to use first), `VIDEO_TOOL_DEV_SERVER_URL` (set by `scripts/dev.ts`), and for tests
-  only `VIDEO_TOOL_REQUIRE_FFMPEG` and `VIDEO_TOOL_FIXTURE_FFMPEG_DIR` (see `README.md`).
+  only `VIDEO_TOOL_REQUIRE_FFMPEG`, `VIDEO_TOOL_FIXTURE_FFMPEG_DIR` (see `README.md`), and
+  `VIDEO_TOOL_SMOKE_TEST` (requires `VIDEO_TOOL_USER_DATA`).
 - The data folder holds `settings.json` (settings and the audio list), `window-state.json`, Video
   Tool's own copy of yt-dlp in `bin/`, and `yt-dlp-work/`. `pnpm start` uses the real settings: set
   `VIDEO_TOOL_USER_DATA` to a new, empty folder first.

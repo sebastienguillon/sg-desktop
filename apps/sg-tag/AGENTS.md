@@ -10,7 +10,8 @@ and `PRODUCT.md` describes the product.
   `window.sgTag` (defined in `src/shared/product.ts`).
 - Environment variables start with `SG_TAG_`: `SG_TAG_USER_DATA` (another data folder),
   `SG_TAG_DEV_PORT` (the `pnpm dev` port, 4317 by default), `SG_TAG_FFMPEG_DIR` (the ffmpeg and
-  ffprobe to use first) and `SG_TAG_DEV_SERVER_URL` (set by `scripts/dev.ts`).
+  ffprobe to use first), `SG_TAG_DEV_SERVER_URL` (set by `scripts/dev.ts`), and for packaged smoke
+  tests only `SG_TAG_SMOKE_TEST` (requires `SG_TAG_USER_DATA`).
 - The data folder holds `library.db`, `backups/`, `window-state.json` and the `thumbnails/` cache.
   Tags exist only in `library.db`, which is copied once a day and before schema migrations into
   `backups/`. `pnpm start` opens the real library: set `SG_TAG_USER_DATA` to a new, empty folder

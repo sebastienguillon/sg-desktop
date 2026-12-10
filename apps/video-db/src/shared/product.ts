@@ -21,6 +21,8 @@ export const ENV = {
   userData: 'VIDEO_DB_USER_DATA',
   /** Folder whose ffmpeg and ffprobe are tried before bundled or PATH binaries. */
   ffmpegDir: 'VIDEO_DB_FFMPEG_DIR',
+  /** Packaged boot smoke-test mode (requires `userData` to be set too). */
+  smokeTest: 'VIDEO_DB_SMOKE_TEST',
 } as const;
 
 /** Name of the utility process that owns the catalog, as the OS lists it. */

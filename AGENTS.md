@@ -143,6 +143,12 @@ the gallery's `pnpm test`).
   `@sg/electron-kit/shared`). Layers (main, preload, renderer, worker) meet only in `src/shared`.
 - Kits are devDependencies, never `dependencies`: every `dependencies` entry stays out of the bundles
   and is packed into the app.
+- Packaged builds lock down the Electron binary with `electronFuses` (`runAsNode: false`,
+  `enableNodeOptionsEnvironmentVariable: false`, `enableNodeCliInspectArguments: false`,
+  `enableEmbeddedAsarIntegrityValidation: true`, `onlyLoadAppFromAsar: true`,
+  `grantFileProtocolExtraPrivileges: false`, `resetAdHocDarwinSignature: true`), ship only `en-US`
+  Chromium/Electron locales (`electronLanguages`), and are verified by `.github/scripts/smoke-test.js`
+  through `@sg/electron-kit/main`'s `runBootSmokeTest`.
 
 ## Testing
 

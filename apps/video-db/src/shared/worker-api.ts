@@ -169,6 +169,11 @@ export interface LibraryEvents {
   readonly titlesChanged: { readonly ids: readonly number[] | null };
 }
 
+/** Native addon self-check reported during packaged boot smoke tests. */
+export interface WorkerSmokeReport {
+  readonly sqliteVersion: string;
+}
+
 /** Served by the worker to the main process, over the utility process' parent port. */
 export interface WorkerHostApi {
   /** Path of a file that is on disk, to open or reveal it; `null` otherwise. */
@@ -185,6 +190,7 @@ export interface WorkerHostApi {
    * main process stores it.
    */
   readonly setLookupKey: (key: string | null) => void;
+  readonly smokeCheck: () => WorkerSmokeReport;
   readonly shutdown: () => void;
 }
 

@@ -7,12 +7,20 @@ export interface MainWindowOptions {
   readonly url: string;
   readonly preload: string;
   readonly stateFile?: string;
+  readonly show?: boolean;
+  readonly recovery?: boolean;
 }
 
 /** The web pages the interface links to (`target="_blank"`): they open in the default browser. */
 const EXTERNAL_PAGES: ReadonlySet<string> = new Set([FFMPEG_DOWNLOAD_PAGE]);
 
-export function createMainWindow({ url, preload, stateFile }: MainWindowOptions): BrowserWindow {
+export function createMainWindow({
+  url,
+  preload,
+  stateFile,
+  show,
+  recovery,
+}: MainWindowOptions): BrowserWindow {
   return openHardenedWindow({
     url,
     preload,
@@ -20,5 +28,7 @@ export function createMainWindow({ url, preload, stateFile }: MainWindowOptions)
     size: { width: 1440, height: 900, minWidth: 720, minHeight: 480 },
     isExternalPage: (target) => EXTERNAL_PAGES.has(target),
     ...(stateFile === undefined ? {} : { stateFile }),
+    ...(show === undefined ? {} : { show }),
+    ...(recovery === undefined ? {} : { recovery }),
   });
 }

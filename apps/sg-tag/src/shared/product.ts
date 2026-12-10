@@ -21,6 +21,8 @@ export const ENV = {
   userData: 'SG_TAG_USER_DATA',
   /** Folder whose ffmpeg and ffprobe are tried before bundled or PATH binaries. */
   ffmpegDir: 'SG_TAG_FFMPEG_DIR',
+  /** Packaged boot smoke-test mode (requires `userData` to be set too). */
+  smokeTest: 'SG_TAG_SMOKE_TEST',
 } as const;
 
 /** Name of the utility process that owns the index, as the OS lists it. */

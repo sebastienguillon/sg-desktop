@@ -9,6 +9,8 @@ export interface MainWindowOptions {
   readonly url: string;
   readonly preload: string;
   readonly stateFile?: string;
+  readonly show?: boolean;
+  readonly recovery?: boolean;
 }
 
 /**
@@ -34,7 +36,13 @@ export function isExternalPage(url: string): boolean {
 const windowIcon = (): string =>
   path.join(import.meta.dirname, process.platform === 'win32' ? windowsIcon : linuxIcon);
 
-export function createMainWindow({ url, preload, stateFile }: MainWindowOptions): BrowserWindow {
+export function createMainWindow({
+  url,
+  preload,
+  stateFile,
+  show,
+  recovery,
+}: MainWindowOptions): BrowserWindow {
   return openHardenedWindow({
     url,
     preload,
@@ -43,5 +51,7 @@ export function createMainWindow({ url, preload, stateFile }: MainWindowOptions)
     isExternalPage,
     icon: windowIcon(),
     ...(stateFile === undefined ? {} : { stateFile }),
+    ...(show === undefined ? {} : { show }),
+    ...(recovery === undefined ? {} : { recovery }),
   });
 }

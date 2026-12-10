@@ -10,6 +10,21 @@ directories:
 # No spaces in file names: GitHub rewrites them in release assets.
 artifactName: ${name}-${version}-${os}-${arch}.${ext}
 
+# Keep only English Chromium and Electron UI locales; the app is English-only.
+electronLanguages:
+  - en-US
+
+# Lock down the packaged Electron binary before signing (ad-hoc on unsigned macOS builds).
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  resetAdHocDarwinSignature: true
+
 files:
   - dist/**/*
   - '!dist/**/*.map'

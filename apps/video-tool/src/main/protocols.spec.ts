@@ -212,6 +212,62 @@ describe('ThumbnailCache', () => {
     expect(await third).toEqual(jpeg(12));
     expect(render).toHaveBeenCalledTimes(2);
   });
+
+  it('evicts cached entries and aborts in-flight renders for removed ids', async () => {
+    let inFlightSignal: AbortSignal | undefined;
+    const render = vi.fn((file: string, _duration: number | null, signal?: AbortSignal) => {
+      if (file === 'pending.mp4') {
+        inFlightSignal = signal;
+        return new Promise<Uint8Array>((_resolve, reject) => {
+          signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        });
+      }
+      return Promise.resolve(jpeg(10));
+    });
+    const cache = new ThumbnailCache(render);
+    await cache.get('done', 'done.mp4', 5);
+    const pending = cache.get('pending', 'pending.mp4', 5);
+    await tick();
+
+    cache.evict(['done', 'pending']);
+    expect(inFlightSignal?.aborted).toBe(true);
+    expect(await pending).toBeNull();
+
+    // Evicted cached item renders fresh on a later request.
+    await cache.get('done', 'done.mp4', 5);
+    expect(render).toHaveBeenCalledTimes(3);
+  });
+
+  it('cancels in-flight renders and ignores further requests once disposed', async () => {
+    let inFlightSignal: AbortSignal | undefined;
+    const render = vi.fn((_file: string, _duration: number | null, signal?: AbortSignal) => {
+      inFlightSignal = signal;
+      return new Promise<Uint8Array>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+      });
+    });
+    const cache = new ThumbnailCache(render);
+    const pending = cache.get('1', 'clip.mp4', 5);
+    await tick();
+    cache.dispose();
+    expect(inFlightSignal?.aborted).toBe(true);
+    expect(await pending).toBeNull();
+    expect(await cache.get('2', 'other.mp4', 5)).toBeNull();
+    expect(render).toHaveBeenCalledOnce();
+  });
+
+  it('waits for a deferred thumbnail renderer and returns null silently when tools are missing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const deferred = Promise.withResolvers<RenderThumbnail | null>();
+    const cache = new ThumbnailCache(deferred.promise);
+    const first = cache.get('1', 'clip.mp4', 5);
+    deferred.resolve(null);
+    expect(await first).toBeNull();
+    expect(await cache.get('2', 'other.mp4', 5)).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
 });
 
 describe('handleProtocols', () => {
@@ -226,13 +282,13 @@ describe('handleProtocols', () => {
   });
 
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('serves app:// bundle assets with CSP on HTML and rejects foreign hosts', async () => {
     handleProtocols({
       rendererRoot: dir,
-      queue: { list: () => [] },
+      queue: { get: () => undefined },
       library: { resolve: () => null },
       renderThumbnail: null,
     });
@@ -252,19 +308,15 @@ describe('handleProtocols', () => {
     const trackFile = path.join(dir, 'song.mp3');
     writeFileSync(trackFile, 'abcdefghij');
     const renderThumbnail = vi.fn(() => Promise.resolve(new Uint8Array([1, 2, 3])));
-    handleProtocols({
+    const item = {
+      id: 'v1',
+      path: path.join(dir, 'clip.mp4'),
+      state: { kind: 'ready' },
+      info: { durationSec: 10 },
+    } as unknown as ReturnType<Parameters<typeof handleProtocols>[0]['queue']['get']>;
+    const handle = handleProtocols({
       rendererRoot: dir,
-      queue: {
-        list: () =>
-          [
-            {
-              id: 'v1',
-              path: path.join(dir, 'clip.mp4'),
-              state: { kind: 'ready' },
-              info: { durationSec: 10 },
-            },
-          ] as unknown as ReturnType<Parameters<typeof handleProtocols>[0]['queue']['list']>,
-      },
+      queue: { get: (id) => (id === 'v1' ? item : undefined) },
       library: { resolve: (id) => (id === 't1' ? trackFile : null) },
       renderThumbnail,
     });
@@ -276,11 +328,18 @@ describe('handleProtocols', () => {
     expect(thumb.headers.get('Content-Type')).toBe('image/jpeg');
     expect(thumb.headers.get('Cache-Control')).toBe('private, max-age=31536000, immutable');
 
+    handle.evictThumbnails(['v1']);
+    expect((await serveThumb(new Request(thumbnailUrl('v1')))).status).toBe(200);
+    expect(renderThumbnail).toHaveBeenCalledTimes(2);
+
     const abortedThumb = new AbortController();
     abortedThumb.abort();
     expect(
       (await serveThumb(new Request(thumbnailUrl('v1'), { signal: abortedThumb.signal }))).status,
     ).toBe(499);
+
+    handle.dispose();
+    expect((await serveThumb(new Request(thumbnailUrl('v1')))).status).toBe(404);
 
     const serveTrack = electron.handlers.get(TRACK_SCHEME)!;
     expect((await serveTrack(new Request(trackUrl('missing')))).status).toBe(404);

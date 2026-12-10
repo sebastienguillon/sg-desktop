@@ -53,6 +53,8 @@ export class TrackList {
   /** The track being previewed: one at a time, in the one `<audio>` element. */
   protected readonly playing = signal<string | null>(null);
   protected readonly playable = playable;
+  /** Monotonic play generation: ignores stale `.play()` rejections superseded by pause or another track. */
+  private playAttempt = 0;
 
   constructor() {
     // A track that leaves the list, or turns out missing, stops playing.
@@ -139,10 +141,14 @@ export class TrackList {
       this.stop();
       return;
     }
+    const attempt = ++this.playAttempt;
     audio.src = trackUrl(track.id);
     this.playing.set(track.id);
     audio.play().catch((error: unknown) => {
-      // Interrupted by a pause, or by another preview: nothing went wrong.
+      // Interrupted by a pause, or superseded by another preview: nothing went wrong.
+      if (attempt !== this.playAttempt) {
+        return;
+      }
       if (error instanceof DOMException && error.name === 'AbortError') {
         return;
       }
@@ -182,6 +188,7 @@ export class TrackList {
   }
 
   private stop(): void {
+    this.playAttempt++;
     this.player()?.nativeElement.pause();
     this.playing.set(null);
   }

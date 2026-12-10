@@ -2,7 +2,14 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { ipcErrorMessage } from '@sg/ui';
 import type { ClearScope, ItemFile } from '@shared/desktop-api';
 import { createLogger } from '@sg/electron-kit/shared';
-import type { AddResult, ItemStateKind, QueueItem, Recipe } from '@shared/model';
+import type {
+  AddResult,
+  ItemState,
+  ItemStateKind,
+  QueueItem,
+  Recipe,
+  VideoInfo,
+} from '@shared/model';
 import { DESKTOP } from './desktop';
 import { describeAdd, NoticeBoard } from './notice';
 
@@ -42,14 +49,26 @@ export class ItemsStore {
   /** A change arrived: the initial listing, if still on its way, is older. */
   private changed = false;
 
+  private readonly summary = computed(() => {
+    let busy = false;
+    let finishedCount = 0;
+    for (const item of this.list()) {
+      const { kind } = item.state;
+      if (isActive(kind)) {
+        busy = true;
+      } else if (isFinished(kind)) {
+        finishedCount++;
+      }
+    }
+    return { busy, finishedCount };
+  });
+
   readonly items = this.list.asReadonly();
   /** What the last action on the list did, for the status line. */
   readonly notice = this.board.notice;
   /** Some videos are queued or being processed. */
-  readonly busy = computed(() => this.list().some((item) => isActive(item.state.kind)));
-  readonly finishedCount = computed(
-    () => this.list().filter((item) => isFinished(item.state.kind)).length,
-  );
+  readonly busy = computed(() => this.summary().busy);
+  readonly finishedCount = computed(() => this.summary().finishedCount);
   /** `null` when nothing is being processed. */
   readonly progress = computed<RunProgress | null>(() =>
     this.busy() ? runProgress(this.list(), this.run()) : null,
@@ -163,16 +182,31 @@ export class ItemsStore {
     if (next === previous) {
       return;
     }
-    const wasBusy = previous.some((item) => isActive(item.state.kind));
-    const active = next.filter((item) => isActive(item.state.kind)).map((item) => item.id);
-    if (active.length > 0) {
-      // A run picks up what is queued when it starts, and what gets queued while it goes on.
-      const run = new Set(wasBusy ? [...this.run(), ...active] : active);
-      if (!wasBusy || run.size !== this.run().size) {
+    const wasBusy = this.busy();
+    const currentRun = this.run();
+    let hasActive = false;
+    let addedToRun = false;
+    for (const item of next) {
+      if (isActive(item.state.kind)) {
+        hasActive = true;
+        if (wasBusy && !currentRun.has(item.id)) {
+          addedToRun = true;
+        }
+      }
+    }
+    if (hasActive) {
+      if (!wasBusy || addedToRun) {
+        // A run picks up what is queued when it starts, and what gets queued while it goes on.
+        const run = new Set<string>(wasBusy ? currentRun : undefined);
+        for (const item of next) {
+          if (isActive(item.state.kind)) {
+            run.add(item.id);
+          }
+        }
         this.run.set(run);
       }
     } else if (wasBusy) {
-      const outcome = describeRun(next, this.run());
+      const outcome = describeRun(next, currentRun);
       if (outcome !== null) {
         this.board.info(outcome);
       }
@@ -236,10 +270,14 @@ function reconcile(
   previous: readonly QueueItem[],
   incoming: readonly QueueItem[],
 ): readonly QueueItem[] {
-  const known = new Map(previous.map((item) => [item.id, item]));
+  let known: Map<string, QueueItem> | null = null;
   let unchanged = previous.length === incoming.length;
   const next = incoming.map((item, index) => {
-    const old = known.get(item.id);
+    let old = previous[index];
+    if (old?.id !== item.id) {
+      known ??= new Map(previous.map((entry) => [entry.id, entry]));
+      old = known.get(item.id);
+    }
     const kept = old !== undefined && sameItem(old, item) ? old : item;
     unchanged &&= kept === previous[index];
     return kept;
@@ -252,24 +290,48 @@ function sameItem(a: QueueItem, b: QueueItem): boolean {
     a.path === b.path &&
     a.name === b.name &&
     a.folder === b.folder &&
-    sameFields(a.info, b.info) &&
-    sameFields(a.state, b.state)
+    sameVideoInfo(a.info, b.info) &&
+    sameItemState(a.state, b.state)
   );
 }
 
-/** Whether two flat records hold the same values. */
-function sameFields(a: object | null, b: object | null): boolean {
+function sameVideoInfo(a: VideoInfo | null, b: VideoInfo | null): boolean {
   if (a === b) {
     return true;
   }
   if (a === null || b === null) {
     return false;
   }
-  const left = a as Record<string, unknown>;
-  const right = b as Record<string, unknown>;
-  const keys = Object.keys(left);
   return (
-    keys.length === Object.keys(right).length &&
-    keys.every((key) => Object.is(left[key], right[key]))
+    a.durationSec === b.durationSec &&
+    a.width === b.width &&
+    a.height === b.height &&
+    a.frameRate === b.frameRate &&
+    a.frameCount === b.frameCount &&
+    a.videoCodec === b.videoCodec &&
+    a.audioCodec === b.audioCodec &&
+    a.container === b.container &&
+    a.sizeBytes === b.sizeBytes
   );
+}
+
+function sameItemState(a: ItemState, b: ItemState): boolean {
+  if (a === b) {
+    return true;
+  }
+  switch (a.kind) {
+    case 'probing':
+    case 'ready':
+    case 'queued':
+    case 'canceled':
+      return b.kind === a.kind;
+    case 'running':
+      return b.kind === 'running' && a.progress === b.progress && a.speed === b.speed;
+    case 'done':
+      return b.kind === 'done' && a.outputPath === b.outputPath;
+    case 'failed':
+      return b.kind === 'failed' && a.message === b.message;
+    case 'unsupported':
+      return b.kind === 'unsupported' && a.message === b.message;
+  }
 }

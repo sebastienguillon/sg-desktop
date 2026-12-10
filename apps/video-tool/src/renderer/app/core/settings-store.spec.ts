@@ -281,4 +281,14 @@ describe('SettingsStore', () => {
     await store.flush();
     expect(savedRecipes()).toHaveLength(1);
   });
+
+  it('keeps trimRecipe reference identity when only audio or precision changes', () => {
+    const initial = store.trimRecipe();
+    store.updateRecipe({ audio: 'remove', loop: true, precision: 'fast' });
+    expect(store.trimRecipe()).toBe(initial);
+
+    store.updateRecipe({ trimStart: { amount: 2, unit: 'seconds' } });
+    expect(store.trimRecipe()).not.toBe(initial);
+    expect(store.trimRecipe().trimStart).toEqual({ amount: 2, unit: 'seconds' });
+  });
 });

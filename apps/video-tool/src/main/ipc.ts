@@ -86,7 +86,7 @@ export interface IpcServices {
   readonly downloads: DownloadQueue;
   readonly library: AudioLibrary;
   readonly store: SettingsStore;
-  readonly tools: MediaTools | null;
+  readonly tools: MediaTools | null | Promise<MediaTools | null>;
   readonly ytDlp: YtDlpLocator;
   /** Where yt-dlp runs, and with what (see `ytDlpEnvironment`). */
   readonly workspace: YtDlpWorkspace;
@@ -139,8 +139,8 @@ export function registerIpc({
     }
   });
 
-  handle('getEnvironment', () =>
-    environmentOf(tools, app.getVersion(), dataDir, videosDir, openedFiles.take()),
+  handle('getEnvironment', async () =>
+    environmentOf(await tools, app.getVersion(), dataDir, videosDir, openedFiles.take()),
   );
 
   handle('listItems', () => queue.list());
@@ -176,13 +176,16 @@ export function registerIpc({
 
   handle('startProcessing', async (_event, value) => {
     const recipe = parseRecipe(value);
-    // Checked now: the file may have been moved since the list last looked.
-    const track =
+    const [resolvedTools, track] = await Promise.all([
+      tools,
+      // Checked now: the file may have been moved since the list last looked.
       recipe.audio === 'replace' && recipe.trackId !== null
-        ? await library.check(recipe.trackId)
-        : null;
+        ? library.check(recipe.trackId)
+        : Promise.resolve(null),
+    ]);
     const { output } = store.settings();
-    const issue = toolsIssue(tools) ?? recipeIssue(recipe, track) ?? (await outputIssue(output));
+    const issue =
+      toolsIssue(resolvedTools) ?? recipeIssue(recipe, track) ?? (await outputIssue(output));
     if (issue !== null) {
       throw new Error(issue);
     }
@@ -190,6 +193,7 @@ export function registerIpc({
       recipe,
       output,
       track === null ? null : { path: track.path, suffix: track.suffix },
+      track === null ? undefined : { trackVerified: true },
     );
   });
 
@@ -306,8 +310,9 @@ export function registerIpc({
     if (installs.busy()) {
       throw new Error(YT_DLP_INSTALLING);
     }
-    // Waits for the search that starts with the app, should the link come before it ends.
-    if ((await ytDlp.status()).found === null) {
+    // Waits for the searches that start with the app, should the link come before they end.
+    const [ytDlpStatus] = await Promise.all([ytDlp.status(), tools]);
+    if (ytDlpStatus.found === null) {
       throw new Error(YT_DLP_MISSING);
     }
     return downloads.add(url, options, await downloadFolder(options.folder, videosDir));

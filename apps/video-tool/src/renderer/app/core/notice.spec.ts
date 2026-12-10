@@ -42,6 +42,13 @@ describe('describeAdd', () => {
     expect(describeAdd(result(0, 5_000, 0, true), 'videos')).toBe(
       '5,000 already in the list · stopped at 5,000 videos from folders: drop the rest separately',
     );
+    // Large non-video folder stopped at the entry scan limit before finding 5,000 videos.
+    expect(describeAdd(result(12, 0, 0, true), 'videos')).toBe(
+      '12 videos added · stopped after scanning 100,000 folder entries: drop a smaller folder',
+    );
+    expect(describeAdd(result(0, 0, 0, true), 'videos')).toBe(
+      'stopped after scanning 100,000 folder entries: drop a smaller folder',
+    );
   });
 
   it('speaks of audio files for the audio list', () => {

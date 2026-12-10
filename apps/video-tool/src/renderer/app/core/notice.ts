@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import type { AddResult } from '@shared/model';
-import { FOLDER_FILE_LIMIT } from '@shared/model';
+import { FOLDER_ENTRY_LIMIT, FOLDER_FILE_LIMIT } from '@shared/model';
 
 /** A message for a live region: what an action did, or why it failed. */
 export interface Notice {
@@ -80,7 +80,9 @@ export function describeAdd(result: AddResult, list: 'videos' | 'tracks', skippe
   if (result.truncated) {
     // The same folders dropped again would stop at the same files: the rest needs its own drops.
     parts.push(
-      `stopped at ${count(FOLDER_FILE_LIMIT)} ${words.many} from folders: drop the rest separately`,
+      result.added + result.duplicates >= FOLDER_FILE_LIMIT
+        ? `stopped at ${count(FOLDER_FILE_LIMIT)} ${words.many} from folders: drop the rest separately`
+        : `stopped after scanning ${count(FOLDER_ENTRY_LIMIT)} folder entries: drop a smaller folder`,
     );
   }
   return parts.length === 0 ? `No ${words.many} found.` : parts.join(' · ');

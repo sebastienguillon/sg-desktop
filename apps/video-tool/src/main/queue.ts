@@ -13,7 +13,7 @@ import { recipeIssue, videoIssue } from '@shared/recipe';
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import path from 'node:path';
-import type { ReplacementTrack } from './media/job';
+import type { CachedAudioProbe, ReplacementTrack } from './media/job';
 import { JobError, pathKey, processVideo } from './media/job';
 import type { MediaTools } from './media/media-tools';
 import type { MediaProbe } from './media/probe';
@@ -33,8 +33,11 @@ const FINISHED: readonly ItemStateKind[] = ['done', 'failed', 'canceled', 'unsup
 const RESETTABLE: readonly ItemStateKind[] = ['done', 'failed', 'canceled'];
 
 export interface QueueOptions {
-  /** `null` when ffmpeg/ffprobe were not found: added items become `unsupported`, saying so. */
-  readonly tools: MediaTools | null;
+  /**
+   * `null` when ffmpeg/ffprobe were not found: added items become `unsupported`, saying so. May be
+   * a promise that resolves after the window opens, so startup does not wait for tool probing.
+   */
+  readonly tools: MediaTools | null | Promise<MediaTools | null>;
   /**
    * Called after changes with the whole list. What the user does (adding, removing, starting,
    * canceling…) is emitted at once. What happens on its own (probe results, progress, videos
@@ -43,6 +46,8 @@ export interface QueueOptions {
    * thousands of times, faster than the window can take it.
    */
   readonly onChange: (items: readonly QueueItem[]) => void;
+  /** Called with the ids of items removed from the list (e.g. to drop cached thumbnails). */
+  readonly onRemove?: (ids: readonly string[]) => void;
 }
 
 /** How a queued item is to be processed: what `start` was given. */
@@ -50,6 +55,7 @@ interface Job {
   readonly recipe: Recipe;
   readonly output: OutputSettings;
   readonly track: ReplacementTrack | null;
+  readonly trackProbeCache?: Map<string, CachedAudioProbe>;
 }
 
 interface Entry {
@@ -77,6 +83,8 @@ interface Run {
  */
 export class Queue {
   private readonly options: QueueOptions;
+  private resolvedTools: MediaTools | null | undefined;
+  private readonly toolsReady: Promise<MediaTools | null>;
   private entries: Entry[] = [];
   private readonly byId = new Map<string, Entry>();
   /** Ids of queued items, in processing order. */
@@ -91,10 +99,25 @@ export class Queue {
 
   constructor(options: QueueOptions) {
     this.options = options;
+    if (options.tools instanceof Promise) {
+      this.resolvedTools = undefined;
+      this.toolsReady = options.tools.then((tools) => {
+        this.resolvedTools = tools;
+        return tools;
+      });
+    } else {
+      this.resolvedTools = options.tools;
+      this.toolsReady = Promise.resolve(options.tools);
+    }
   }
 
   list(): readonly QueueItem[] {
     return this.entries.map((entry) => entry.item);
+  }
+
+  /** One item by id in O(1); `undefined` when not listed. */
+  get(id: string): QueueItem | undefined {
+    return this.byId.get(id)?.item;
   }
 
   /**
@@ -103,7 +126,7 @@ export class Queue {
    */
   add(files: readonly string[]): { readonly added: number; readonly duplicates: number } {
     const known = new Set(this.entries.map((entry) => entry.key));
-    const { tools } = this.options;
+    const tools = this.resolvedTools;
     let added = 0;
     let duplicates = 0;
     for (const file of files) {
@@ -134,7 +157,7 @@ export class Queue {
       this.byId.set(entry.item.id, entry);
       added++;
       if (tools !== null) {
-        this.probe(entry, tools);
+        this.probe(entry);
       }
     }
     if (added > 0) {
@@ -150,16 +173,19 @@ export class Queue {
     if (removed.length === 0) {
       return;
     }
+    const removedIds: string[] = [];
     for (const entry of removed) {
       entry.removed = true;
       entry.probing?.abort();
       this.byId.delete(entry.item.id);
+      removedIds.push(entry.item.id);
       if (this.running?.entry === entry) {
         this.running.controller.abort();
       }
     }
     this.entries = this.entries.filter((entry) => !entry.removed);
     this.pending = this.pending.filter((id) => this.byId.has(id));
+    this.options.onRemove?.(removedIds);
     this.emit();
   }
 
@@ -193,12 +219,26 @@ export class Queue {
    * when the recipe replaces the audio. While a run is going, the new items join its end, with
    * their own recipe. Throws when the recipe cannot run at all.
    */
-  start(recipe: Recipe, output: OutputSettings, track: ReplacementTrack | null): number {
-    const issue = recipeIssue(recipe, track === null ? null : audioTrackOf(recipe, track));
+  start(
+    recipe: Recipe,
+    output: OutputSettings,
+    track: ReplacementTrack | null,
+    options?: { readonly trackVerified?: boolean },
+  ): number {
+    const issue = recipeIssue(
+      recipe,
+      track === null ? null : audioTrackOf(recipe, track, options?.trackVerified),
+    );
     if (issue !== null) {
       throw new Error(issue);
     }
-    const job: Job = { recipe, output, track: recipe.audio === 'replace' ? track : null };
+    const replacement = recipe.audio === 'replace' ? track : null;
+    const job: Job = {
+      recipe,
+      output,
+      track: replacement,
+      ...(replacement === null ? {} : { trackProbeCache: new Map<string, CachedAudioProbe>() }),
+    };
     let changed = false;
     let queued = 0;
     for (const entry of this.entries) {
@@ -288,6 +328,9 @@ export class Queue {
    */
   abortNow(): void {
     this.disposed = true;
+    for (const entry of this.entries) {
+      entry.probing?.abort();
+    }
     const run = this.running;
     if (run === null) {
       return;
@@ -297,18 +340,34 @@ export class Queue {
     run.controller.abort();
   }
 
-  private probe(entry: Entry, tools: MediaTools): void {
+  private probe(entry: Entry): void {
     const controller = new AbortController();
     entry.probing = controller;
     this.track(
-      // Removed while waiting for a slot: the aborted signal stops ffprobe from starting.
+      // Removed while waiting for a slot: skip probing before touching the disk or spawning ffprobe.
       this.limitProbes(async () => {
+        if (isAborted(controller.signal) || isRemoved(entry)) {
+          entry.probing = null;
+          return;
+        }
         try {
+          const tools =
+            this.resolvedTools === undefined ? await this.toolsReady : this.resolvedTools;
+          if (isAborted(controller.signal) || isRemoved(entry)) {
+            return;
+          }
+          if (tools === null) {
+            this.update(entry, {
+              ...entry.item,
+              state: { kind: 'unsupported', message: TOOLS_MISSING },
+            });
+            return;
+          }
           const probe = await probeVideo(tools, entry.item.path, controller.signal);
           entry.probe = probe;
           this.update(entry, { ...entry.item, info: probe.info, state: { kind: 'ready' } });
         } catch (error) {
-          if (controller.signal.aborted) {
+          if (isAborted(controller.signal)) {
             return;
           }
           if (!(error instanceof UnsupportedMediaError)) {
@@ -326,8 +385,8 @@ export class Queue {
 
   /** Starts the next queued item, unless one is running. */
   private next(): void {
-    const { tools } = this.options;
-    if (this.running !== null || this.disposed || tools === null) {
+    const tools = this.resolvedTools;
+    if (this.running !== null || this.disposed || tools === null || tools === undefined) {
       return;
     }
     let entry: Entry | undefined;
@@ -361,6 +420,7 @@ export class Queue {
         recipe: job.recipe,
         output: job.output,
         track: job.track,
+        ...(job.trackProbeCache === undefined ? {} : { trackProbeCache: job.trackProbeCache }),
         signal: controller.signal,
         onProgress: (progress) => {
           this.progress(entry, progress);
@@ -441,13 +501,29 @@ function stateAfter(error: unknown, signal: AbortSignal): ItemState {
   return { kind: 'failed', message: `Something went wrong: ${errorMessage(error)}` };
 }
 
+function isAborted(signal: AbortSignal): boolean {
+  return signal.aborted;
+}
+
+function isRemoved(entry: Entry): boolean {
+  return entry.removed;
+}
+
 /** The audio list entry `recipeIssue` checks, for the replacement soundtrack given to `start`. */
-function audioTrackOf(recipe: Recipe, track: ReplacementTrack): AudioTrack {
+function audioTrackOf(
+  recipe: Recipe,
+  track: ReplacementTrack,
+  trackVerified?: boolean,
+): AudioTrack {
   let present: boolean;
-  try {
-    present = statSync(track.path).isFile();
-  } catch {
-    present = false;
+  if (trackVerified === true) {
+    present = true;
+  } else {
+    try {
+      present = statSync(track.path).isFile();
+    } catch {
+      present = false;
+    }
   }
   return {
     id: recipe.trackId ?? '',

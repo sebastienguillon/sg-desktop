@@ -213,4 +213,28 @@ describe('AudioLibrary', () => {
     await nextTick();
     expect(changes).toEqual([[]]);
   });
+
+  it('aborts in-flight probes on dispose and supports a deferred probe factory', async () => {
+    let seenSignal: AbortSignal | undefined;
+    const deferred = Promise.withResolvers<ProbeAudio | null>();
+    const library = create({
+      saved: [{ id: 's', path: song, suffix: 'Été' }],
+      probe: deferred.promise,
+    });
+    const refreshing = library.refresh();
+    deferred.resolve(
+      (_file, signal) =>
+        new Promise((_resolve, reject) => {
+          seenSignal = signal;
+          signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+        }),
+    );
+    await nextTick();
+    await nextTick();
+    expect(seenSignal?.aborted).toBe(false);
+    library.dispose();
+    expect(seenSignal?.aborted).toBe(true);
+    await refreshing;
+    expect(library.track('s')?.status).toBe('probing');
+  });
 });

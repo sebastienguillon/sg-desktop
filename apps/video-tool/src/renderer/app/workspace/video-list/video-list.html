@@ -1,11 +1,20 @@
-<ul class="list" aria-label="Videos">
-  @for (item of items(); track item.id) {
+<ul
+  class="list"
+  aria-label="Videos"
+  [style.padding-top.px]="topPadding()"
+  [style.padding-bottom.px]="bottomPadding()"
+>
+  @for (item of visibleItems(); track item.id) {
+    @let itemIndex = range().start + $index;
     <li
       #row
       class="row"
       tabindex="0"
+      [attr.data-index]="itemIndex"
       [attr.aria-label]="item.name"
-      (keydown)="onKeydown($event, item)"
+      [attr.aria-setsize]="windowed() ? items().length : null"
+      [attr.aria-posinset]="windowed() ? itemIndex + 1 : null"
+      (keydown)="onKeydown($event, item, itemIndex)"
     >
       <app-video-row
         [item]="item"

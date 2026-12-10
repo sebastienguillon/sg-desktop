@@ -50,6 +50,14 @@ export class SettingsStore {
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly recipe = this.currentRecipe.asReadonly();
+  /** Trim lengths only, keeping reference identity while audio or precision change. */
+  readonly trimRecipe = computed<Pick<Recipe, 'trimStart' | 'trimEnd'>>(
+    () => {
+      const { trimStart, trimEnd } = this.currentRecipe();
+      return { trimStart, trimEnd };
+    },
+    { equal: (a, b) => sameTrim(a.trimStart, b.trimStart) && sameTrim(a.trimEnd, b.trimEnd) },
+  );
   readonly output = this.currentOutput.asReadonly();
   /** The tool shown last, which the window opens on. */
   readonly tool = this.currentTool.asReadonly();

@@ -266,7 +266,7 @@ describe('runYtDlp', () => {
   });
 
   afterAll(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   /** Runs the fake yt-dlp through those steps, recording its events. */

@@ -70,6 +70,9 @@ export class TreatmentsTool {
       this.settings.setTrimValidity('trimEnd', true);
     });
     afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') {
+        return;
+      }
       const observer = new ResizeObserver(([entry]) => {
         if (entry !== undefined) {
           this.room.set(Math.floor(entry.contentRect.width) - WORKSPACE_MIN_WIDTH);

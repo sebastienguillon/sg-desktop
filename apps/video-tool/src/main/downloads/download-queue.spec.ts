@@ -137,11 +137,21 @@ describe('DownloadQueue', () => {
     expect(queue.busy()).toBe(false);
   });
 
-  it('lets yt-dlp look for its own ffmpeg when Video Tool found none', () => {
+  it('lets yt-dlp look for its own ffmpeg when Video Tool found none, and reads lazy ffmpegDir', () => {
     const { queue, runs } = createQueue({ ffmpegDir: null });
     queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
     expect(runs[0]?.args).toEqual([
       ...machineArgs(null),
+      ...downloadArgs(DEFAULT_DOWNLOAD_OPTIONS, FOLDER, path.sep),
+      URLS[0],
+    ]);
+
+    let currentDir: string | null = null;
+    const lazy = createQueue({ ffmpegDir: () => currentDir });
+    currentDir = FFMPEG_DIR;
+    lazy.queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    expect(lazy.runs[0]?.args).toEqual([
+      ...machineArgs(FFMPEG_DIR),
       ...downloadArgs(DEFAULT_DOWNLOAD_OPTIONS, FOLDER, path.sep),
       URLS[0],
     ]);

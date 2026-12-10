@@ -8,11 +8,14 @@
  * `VIDEO_TOOL_REQUIRE_FFMPEG=1` (CI), where a missing ffmpeg fails them instead.
  */
 import { readFile, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { execTool } from '../exec';
 import type { MediaTools } from '../media-tools';
 import { fpsModeArgs, loadMediaTools, loadMediaToolsIn } from '../media-tools';
 
-const tools = await loadMediaTools(null);
+const TEST_TOOLS_CACHE = path.join(os.tmpdir(), 'video-tool-vitest-media-tools.json');
+const tools = await loadMediaTools(null, { cacheFile: TEST_TOOLS_CACHE });
 const fixtureDir = process.env['VIDEO_TOOL_FIXTURE_FFMPEG_DIR'] ?? '';
 const fixtureTools = fixtureDir === '' ? tools : await loadMediaToolsIn([fixtureDir]);
 

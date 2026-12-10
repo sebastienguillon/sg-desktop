@@ -55,6 +55,16 @@ describe('ItemsStore', () => {
     const list = store.items();
     desktop.emitItems([queueItem('a'), queueItem('b', { state: running(0.1) })]);
     expect(store.items()).toBe(list);
+
+    // Detects changes in nested info fields and preserves unchanged items even when reordered.
+    const updatedInfo = { ...a!.info!, durationSec: 99 };
+    desktop.emitItems([
+      queueItem('b', { state: running(0.1) }),
+      queueItem('a', { info: updatedInfo }),
+    ]);
+    expect(store.items()[0]).toBe(list[1]);
+    expect(store.items()[1]).not.toBe(a);
+    expect(store.items()[1]?.info?.durationSec).toBe(99);
   });
 
   it('follows the overall progress of a run, then says how it went', async () => {

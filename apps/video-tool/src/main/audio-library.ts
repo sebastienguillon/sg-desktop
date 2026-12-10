@@ -11,7 +11,10 @@ import { expandPaths, pathKey } from './video-files';
 const log = createLogger('audio-library');
 
 /** Duration of an audio file; rejects when it cannot be read as audio. */
-export type ProbeAudio = (file: string) => Promise<{ readonly durationSec: number }>;
+export type ProbeAudio = (
+  file: string,
+  signal?: AbortSignal,
+) => Promise<{ readonly durationSec: number }>;
 
 export interface AudioLibraryOptions {
   /** The saved list, in its order. */
@@ -20,9 +23,10 @@ export interface AudioLibraryOptions {
   readonly save: (tracks: readonly SavedTrack[]) => void;
   /**
    * `null` without ffprobe. Tracks whose file exists are then `ok`, of unknown duration: nothing can
-   * tell them unreadable, and the missing ffmpeg is what the user has to fix first.
+   * tell them unreadable, and the missing ffmpeg is what the user has to fix first. May be a
+   * promise that resolves once tool probing finishes.
    */
-  readonly probe: ProbeAudio | null;
+  readonly probe: ProbeAudio | null | Promise<ProbeAudio | null>;
   /** Receives the whole list after changes, at most once per tick. */
   readonly onChange: (tracks: readonly AudioTrack[]) => void;
 }
@@ -34,6 +38,9 @@ export interface AudioLibraryOptions {
  */
 export class AudioLibrary {
   private readonly options: AudioLibraryOptions;
+  private resolvedProbe: ProbeAudio | null | undefined;
+  private readonly probeReady: Promise<ProbeAudio | null>;
+  private readonly controller = new AbortController();
   private entries: readonly AudioTrack[];
   /** Size and modification time of each file when last probed: an unchanged one is not probed again. */
   private readonly stamps = new Map<string, string>();
@@ -45,6 +52,16 @@ export class AudioLibrary {
 
   constructor(options: AudioLibraryOptions) {
     this.options = options;
+    if (options.probe instanceof Promise) {
+      this.resolvedProbe = undefined;
+      this.probeReady = options.probe.then((probe) => {
+        this.resolvedProbe = probe;
+        return probe;
+      });
+    } else {
+      this.resolvedProbe = options.probe;
+      this.probeReady = Promise.resolve(options.probe);
+    }
     this.entries = options.saved.map(({ id, path: file, suffix }) => ({
       id,
       path: file,
@@ -53,6 +70,11 @@ export class AudioLibrary {
       durationSec: null,
       status: 'probing',
     }));
+  }
+
+  /** Aborts any in-flight track probes on shutdown. */
+  dispose(): void {
+    this.controller.abort();
   }
 
   list(): readonly AudioTrack[] {
@@ -155,17 +177,26 @@ export class AudioLibrary {
   }
 
   private async inspect(id: string): Promise<void> {
+    if (this.isDisposed()) {
+      return;
+    }
     const entry = this.track(id);
     if (entry === null) {
       return;
     }
     const stamp = await fileStamp(entry.path);
+    if (this.isDisposed()) {
+      return;
+    }
     if (stamp === null) {
       this.stamps.delete(id);
       this.set(id, { durationSec: null, status: 'missing' });
       return;
     }
-    const { probe } = this.options;
+    const probe = this.resolvedProbe === undefined ? await this.probeReady : this.resolvedProbe;
+    if (this.isDisposed()) {
+      return;
+    }
     if (probe === null) {
       this.set(id, { durationSec: null, status: 'ok' });
       return;
@@ -177,21 +208,32 @@ export class AudioLibrary {
     const durationSec = await this.runProbe(probe, entry.path).then(
       ({ durationSec: seconds }) => (Number.isFinite(seconds) && seconds > 0 ? seconds : null),
       (error: unknown) => {
-        log.warn(`Cannot read ${entry.path} as audio:`, errorMessage(error));
+        if (!this.isDisposed()) {
+          log.warn(`Cannot read ${entry.path} as audio:`, errorMessage(error));
+        }
         return null;
       },
     );
-    // Removed meanwhile: nothing to update.
-    if (this.track(id) !== null) {
+    // Removed or disposed meanwhile: nothing to update.
+    if (!this.isDisposed() && this.track(id) !== null) {
       this.stamps.set(id, stamp);
       this.set(id, { durationSec, status: durationSec === null ? 'unreadable' : 'ok' });
     }
   }
 
   private runProbe(probe: ProbeAudio, file: string): Promise<{ readonly durationSec: number }> {
-    const run = this.probes.then(() => probe(file));
+    const run = this.probes.then(() => {
+      if (this.isDisposed()) {
+        return Promise.reject(new Error('Disposed'));
+      }
+      return probe(file, this.controller.signal);
+    });
     this.probes = run.catch(() => undefined);
     return run;
+  }
+
+  private isDisposed(): boolean {
+    return this.controller.signal.aborted;
   }
 
   private set(id: string, changes: Pick<AudioTrack, 'durationSec' | 'status'>): void {

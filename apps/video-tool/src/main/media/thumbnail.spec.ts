@@ -55,7 +55,7 @@ describe.skipIf(ffmpegMissing)('renderThumbnail', () => {
   });
 
   afterAll(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('renders a JPEG from 10% in, fitting 320×180 with the display aspect ratio', async () => {

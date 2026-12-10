@@ -13,7 +13,7 @@ const log = createLogger('library');
 const SUMMARY_CACHE_SIZE = 20_000;
 const EMPTY_RESULT: SearchResult = { ids: new Int32Array(0), elapsedMs: 0 };
 
-export type SelectMode = 'replace' | 'toggle' | 'range';
+export type SelectMode = 'replace' | 'toggle' | 'range' | 'add-range' | 'focus';
 
 /**
  * Search results, tile data and selection for the browser view.
@@ -56,6 +56,9 @@ export class LibraryStore {
   /** Changes when cached summaries become stale; visible ranges should be re-ensured. */
   readonly invalidated = this.staleVersion.asReadonly();
   private anchorIndex: number | null = null;
+  /** Selection kept before an additive range (`Ctrl/⌘+Shift`), so shrinking drops only its end. */
+  private rangeBase: ReadonlySet<number> | null = null;
+  private lastAddRangeResult: ReadonlySet<number> | null = null;
   private lastRequestKey = '';
   private inFlight = false;
   private queued: SearchRequest | null = null;
@@ -179,6 +182,7 @@ export class LibraryStore {
       case 'replace':
         this.selection.set(new Set([id]));
         this.anchorIndex = index;
+        this.resetRangeBase();
         break;
       case 'toggle': {
         const next = new Set(this.selection());
@@ -187,26 +191,54 @@ export class LibraryStore {
         }
         this.selection.set(next);
         this.anchorIndex = index;
+        this.resetRangeBase();
         break;
       }
       case 'range': {
         const anchor = this.anchorIndex ?? index;
+        this.anchorIndex = anchor;
         this.selection.set(
           new Set(ids.subarray(Math.min(anchor, index), Math.max(anchor, index) + 1)),
         );
+        this.resetRangeBase();
         break;
       }
+      case 'add-range': {
+        const base =
+          this.rangeBase !== null && this.selection() === this.lastAddRangeResult
+            ? this.rangeBase
+            : this.selection();
+        const anchor = this.anchorIndex ?? index;
+        this.anchorIndex = anchor;
+        const next = new Set(base);
+        const from = Math.min(anchor, index);
+        const to = Math.max(anchor, index);
+        for (let i = from; i <= to; i++) {
+          const rangeId = ids[i];
+          if (rangeId !== undefined) {
+            next.add(rangeId);
+          }
+        }
+        this.rangeBase = base;
+        this.lastAddRangeResult = next;
+        this.selection.set(next);
+        break;
+      }
+      case 'focus':
+        break;
     }
     this.focusedIndex.set(index);
   }
 
   selectAll(): void {
     this.selection.set(new Set(this.ids()));
+    this.resetRangeBase();
   }
 
   clearSelection(): void {
     this.selection.set(new Set());
     this.anchorIndex = null;
+    this.resetRangeBase();
   }
 
   /**
@@ -269,9 +301,10 @@ export class LibraryStore {
       const result = await this.worker.call('search', request);
       // A newer query is waiting: this result is already stale.
       if (this.queued === null) {
-        this.apply(result);
         const key = JSON.stringify(request);
-        if (key !== this.lastRequestKey) {
+        const queryChanged = key !== this.lastRequestKey;
+        this.apply(result, queryChanged);
+        if (queryChanged) {
           this.lastRequestKey = key;
           this.resultsVersion.update((version) => version + 1);
         }
@@ -288,14 +321,40 @@ export class LibraryStore {
     }
   }
 
-  private apply(result: SearchResult): void {
+  private resetRangeBase(): void {
+    this.rangeBase = null;
+    this.lastAddRangeResult = null;
+  }
+
+  private apply(result: SearchResult, queryChanged: boolean): void {
     this.searched.set(true);
     const previous = this.result().ids;
-    if (!sameIds(previous, result.ids)) {
+    const same = sameIds(previous, result.ids);
+    if (queryChanged) {
+      this.resetRangeBase();
       this.anchorIndex = null;
       this.focusedIndex.set(-1);
+    } else if (!same) {
+      this.resetRangeBase();
+      if (result.ids.length === 0) {
+        this.anchorIndex = null;
+        this.focusedIndex.set(-1);
+      } else {
+        const oldFocused = this.focusedIndex();
+        if (oldFocused >= 0) {
+          const focusedId = previous[oldFocused];
+          const found = focusedId === undefined ? -1 : result.ids.indexOf(focusedId);
+          const nextFocused = found >= 0 ? found : Math.min(oldFocused, result.ids.length - 1);
+          this.focusedIndex.set(nextFocused);
+          const anchorId = this.anchorIndex === null ? undefined : previous[this.anchorIndex];
+          const anchorFound = anchorId === undefined ? -1 : result.ids.indexOf(anchorId);
+          this.anchorIndex = anchorFound >= 0 ? anchorFound : nextFocused;
+        } else {
+          this.anchorIndex = null;
+        }
+      }
     }
-    this.result.set(sameIds(previous, result.ids) ? { ...result, ids: previous } : result);
+    this.result.set(same ? { ...result, ids: previous } : result);
 
     // Keep only selected files that are still listed.
     const selection = this.selection();

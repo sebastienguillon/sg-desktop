@@ -27,7 +27,13 @@ import type {
 } from '@shared/model';
 import { FOLDER_KINDS, NO_COUNTS } from '@shared/model';
 import { DATABASE_FILE, FRAMES_DIR, POSTERS_DIR } from '@shared/product';
-import type { LibraryApi, LibraryEvents, ScanOptions, WorkerHostApi } from '@shared/worker-api';
+import type {
+  LibraryApi,
+  LibraryEvents,
+  ScanOptions,
+  WorkerHostApi,
+  WorkerSmokeReport,
+} from '@shared/worker-api';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { backupDaily } from './database/backup';
@@ -162,6 +168,14 @@ export class Library {
     setLookupKey: (key) => {
       this.lookup.setKey(key);
       this.emit('status', this.status());
+    },
+    smokeCheck: (): WorkerSmokeReport => {
+      const row = this.db.prepare('SELECT sqlite_version() AS version').get() as
+        { readonly version: string } | undefined;
+      if (row === undefined || row.version === '') {
+        throw new Error('Cannot read SQLite version.');
+      }
+      return { sqliteVersion: row.version };
     },
     shutdown: () => this.close(),
   };

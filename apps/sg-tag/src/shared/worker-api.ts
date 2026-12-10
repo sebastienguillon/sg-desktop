@@ -178,6 +178,13 @@ export type ThumbnailSource =
   | { readonly kind: 'system'; readonly sourcePath: string }
   | { readonly kind: 'none' };
 
+/** Native addon self-check reported during packaged boot smoke tests. */
+export interface WorkerSmokeReport {
+  readonly sqliteVersion: string;
+  readonly sharpBytes: number;
+  readonly watched: boolean;
+}
+
 /** Served by the worker to the main process, over the utility process' parent port. */
 export interface WorkerHostApi {
   readonly thumbnail: (id: number) => ThumbnailSource;
@@ -219,6 +226,7 @@ export interface WorkerHostApi {
    * catalog chosen before then stays.
    */
   readonly openCatalog: (filePath: string) => CatalogStatus;
+  readonly smokeCheck: () => WorkerSmokeReport;
   readonly shutdown: () => void;
 }
 

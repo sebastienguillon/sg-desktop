@@ -18,4 +18,6 @@ export const ENV = {
   userData: 'VIDEO_TOOL_USER_DATA',
   /** Folder whose ffmpeg and ffprobe are tried before bundled or PATH binaries. */
   ffmpegDir: 'VIDEO_TOOL_FFMPEG_DIR',
+  /** Packaged boot smoke-test mode (requires `userData` to be set too). */
+  smokeTest: 'VIDEO_TOOL_SMOKE_TEST',
 } as const;

@@ -39,6 +39,7 @@
     "test:electron": "node scripts/electron-node.ts node_modules/vitest/vitest.mjs run"
   },
   "dependencies": {
+    "@img/sharp-wasm32": "catalog:",
     "@parcel/watcher": "^2.6.0",
     "better-sqlite3": "catalog:",
     "sharp": "catalog:"

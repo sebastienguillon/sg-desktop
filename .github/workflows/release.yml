@@ -100,34 +100,25 @@ jobs:
         env:
           # Builds are not code-signed yet: don't look for signing identities.
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      # The packaged app must load its native modules on this OS, as built for its Electron.
-      - name: Load native modules from the package
-        if: needs.version.outputs.app == 'sg-tag' || needs.version.outputs.app == 'video-db'
+      # The packaged app must boot cleanly, enforce Electron fuses, trim locales, and load its
+      # renderer and any worker native addons on this OS.
+      - name: Smoke-test the packaged app
         shell: bash
         run: |
           case "${RUNNER_OS}" in
             Windows)
               executable="release/win-unpacked/${PRODUCT}.exe"
-              resources="release/win-unpacked/resources"
+              node ../../.github/scripts/smoke-test.js "${APP}" "${executable}"
               ;;
             macOS)
               executable="release/mac-arm64/${PRODUCT}.app/Contents/MacOS/${PRODUCT}"
-              resources="release/mac-arm64/${PRODUCT}.app/Contents/Resources"
+              node ../../.github/scripts/smoke-test.js "${APP}" "${executable}"
               ;;
             *)
               executable="release/linux-unpacked/${APP}"
-              resources="release/linux-unpacked/resources"
+              xvfb-run -a node ../../.github/scripts/smoke-test.js "${APP}" "${executable}"
               ;;
           esac
-          case "${APP}" in
-            sg-tag) modules=(better-sqlite3 sharp @parcel/watcher) ;;
-            video-db) modules=(better-sqlite3) ;;
-            *)
-              echo "::error::No native probe list for ${APP}"
-              exit 1
-              ;;
-          esac
-          ELECTRON_RUN_AS_NODE=1 "${executable}" ../../.github/scripts/native-probe.cjs "${resources}" "${modules[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installers-${{ runner.os }}

@@ -3,13 +3,15 @@ import {
   guardSessionEnd,
   hardenSession,
   installProcessGuards,
+  isSmokeTestEnabled,
+  runBootSmokeTest,
   setAppMenu,
   trustedOriginOf,
   WINDOW_STATE_FILE,
 } from '@sg/electron-kit/main';
 import { createLogger } from '@sg/electron-kit/shared';
 import { IpcChannel } from '@shared/desktop-api';
-import { COPYRIGHT, ENV, PRODUCT_NAME } from '@shared/product';
+import { BRIDGE_NAME, COPYRIGHT, ENV, PRODUCT_NAME } from '@shared/product';
 import { app, BrowserWindow, dialog } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,6 +51,7 @@ const userDataOverride = nonEmpty(process.env[ENV.userData]);
 if (userDataOverride !== null) {
   app.setPath('userData', path.resolve(userDataOverride));
 }
+const smokeTest = isSmokeTestEnabled(process.env, ENV.smokeTest, ENV.userData);
 
 /** How long quitting waits for ffmpeg and yt-dlp to stop and partial files to go, at most. */
 const STOP_TIMEOUT_MS = 15_000;
@@ -225,7 +228,9 @@ async function main(): Promise<void> {
         log.error('Cannot add the files to open:', error);
       });
   };
-  addFiles(pendingFiles.splice(0), false);
+  if (!smokeTest) {
+    addFiles(pendingFiles.splice(0), false);
+  }
   openFiles = (files) => {
     addFiles(files, true);
   };
@@ -287,6 +292,8 @@ async function main(): Promise<void> {
       url: rendererUrl,
       preload: path.join(import.meta.dirname, 'preload.cjs'),
       stateFile: path.join(dataDir, WINDOW_STATE_FILE),
+      show: !smokeTest,
+      recovery: !smokeTest,
     });
     opened.on('close', (event) => {
       // Closing the last window quits, except on macOS, where processing and downloads go on
@@ -328,7 +335,17 @@ async function main(): Promise<void> {
     window = opened;
     return opened;
   };
-  openWindow();
+  const initialWindow = openWindow();
+  if (smokeTest) {
+    runBootSmokeTest(initialWindow, {
+      appName: PRODUCT_NAME,
+      version: app.getVersion(),
+      bridgeName: BRIDGE_NAME,
+      expectedOrigin: APP_ORIGIN,
+      reportDir: dataDir,
+      check: () => Promise.resolve({ settingsLoaded: true }),
+    });
+  }
 
   showWindow = () => {
     if (stopping) {

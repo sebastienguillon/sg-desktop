@@ -23,6 +23,8 @@ export {
   trustedOriginOf,
 } from './security';
 export type { DevServerCsp, HardenSessionOptions, ProcessGuardOptions } from './security';
+export { isSmokeTestEnabled, runBootSmokeTest, SMOKE_REPORT_FILE } from './smoke';
+export type { BootSmokeTestOptions, SmokeReport } from './smoke';
 export { createMainWindow, guardSessionEnd } from './window';
 export type { MainWindowOptions, SessionEndHooks } from './window';
 export {

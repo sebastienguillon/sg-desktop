@@ -366,6 +366,20 @@ describe('createMainWindow', () => {
 
     win.emit('responsive');
   });
+
+  it('keeps the window hidden and skips recovery dialogs when show and recovery are false', () => {
+    const win = open({ show: false, recovery: false });
+    win.loadURL.mockClear();
+
+    win.emit('ready-to-show');
+    expect(win.show).not.toHaveBeenCalled();
+    expect(win.maximize).not.toHaveBeenCalled();
+
+    win.webContents.emit('did-fail-load', {}, -6, 'ERR_FILE_NOT_FOUND', 'app://bundle/', true);
+    win.webContents.emit('render-process-gone', {}, { reason: 'launch-failed', exitCode: 1 });
+    expect(electron.dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(win.loadURL).not.toHaveBeenCalled();
+  });
 });
 
 describe('guardSessionEnd', () => {

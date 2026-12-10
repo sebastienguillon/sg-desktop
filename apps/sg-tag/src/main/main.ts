@@ -3,6 +3,8 @@ import {
   guardSessionEnd,
   hardenSession,
   installProcessGuards,
+  isSmokeTestEnabled,
+  runBootSmokeTest,
   setAppMenu,
   trustedOriginOf,
   WINDOW_STATE_FILE,
@@ -10,7 +12,7 @@ import {
 } from '@sg/electron-kit/main';
 import { createLogger } from '@sg/electron-kit/shared';
 import { IpcChannel } from '@shared/desktop-api';
-import { COPYRIGHT, ENV, PRODUCT_NAME, WORKER_SERVICE_NAME } from '@shared/product';
+import { BRIDGE_NAME, COPYRIGHT, ENV, PRODUCT_NAME, WORKER_SERVICE_NAME } from '@shared/product';
 import type { WorkerHostApi } from '@shared/worker-api';
 import {
   NEWER_LIBRARY_EXIT_CODE,
@@ -34,6 +36,7 @@ const userDataOverride = nonEmpty(process.env[ENV.userData]);
 if (userDataOverride !== null) {
   app.setPath('userData', path.resolve(userDataOverride));
 }
+const smokeTest = isSmokeTestEnabled(process.env, ENV.smokeTest, ENV.userData);
 
 /** What the app says, before it quits, of a library made by a newer version of the app. */
 const NEWER_LIBRARY = {
@@ -88,10 +91,16 @@ async function main(): Promise<void> {
     onNewerSchema: () => {
       // Said once: the indexer is not started again. It has closed the library, so nothing is left
       // to end cleanly.
-      dialog.showErrorBox(NEWER_LIBRARY.title, NEWER_LIBRARY.detail);
+      if (!smokeTest) {
+        dialog.showErrorBox(NEWER_LIBRARY.title, NEWER_LIBRARY.detail);
+      }
       app.exit(1);
     },
     onRestartLimit: () => {
+      if (smokeTest) {
+        app.exit(1);
+        return;
+      }
       dialog.showErrorBox(RESTART_LIMIT.title, RESTART_LIMIT.detail);
     },
   });
@@ -111,6 +120,8 @@ async function main(): Promise<void> {
       url: rendererUrl,
       preload: path.join(import.meta.dirname, 'preload.cjs'),
       stateFile: path.join(dataDir, WINDOW_STATE_FILE),
+      show: !smokeTest,
+      recovery: !smokeTest,
     });
     if (process.platform === 'win32') {
       guardSessionEnd(opened, {
@@ -124,6 +135,16 @@ async function main(): Promise<void> {
     return opened;
   };
   let window = openWindow();
+  if (smokeTest) {
+    runBootSmokeTest(window, {
+      appName: PRODUCT_NAME,
+      version: app.getVersion(),
+      bridgeName: BRIDGE_NAME,
+      expectedOrigin: APP_ORIGIN,
+      reportDir: dataDir,
+      check: async () => ({ ...(await worker.call('smokeCheck')) }),
+    });
+  }
 
   app.on('second-instance', () => {
     // On macOS the app stays open once its last window is closed.

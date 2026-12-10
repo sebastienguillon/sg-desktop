@@ -42,6 +42,10 @@ export interface MainWindowOptions {
   readonly stateFile?: string;
   /** Called when the user picks Quit from a recovery dialog; defaults to `app.quit()`. */
   readonly onQuit?: () => void;
+  /** Whether to show and maximize the window on `ready-to-show`; defaults to `true`. */
+  readonly show?: boolean;
+  /** Whether to attach modal load-failure, crash, and unresponsive recovery dialogs; defaults to `true`. */
+  readonly recovery?: boolean;
   /** Platform override for chrome selection (defaults to `process.platform`). */
   readonly platform?: NodeJS.Platform;
 }
@@ -62,6 +66,8 @@ export function createMainWindow({
   icon,
   stateFile,
   onQuit,
+  show = true,
+  recovery = true,
   platform = process.platform,
 }: MainWindowOptions): BrowserWindow {
   const origin = trustedOriginOf(url);
@@ -95,14 +101,16 @@ export function createMainWindow({
     },
   });
 
-  window.once('ready-to-show', () => {
-    if (geometry.maximized) {
-      window.maximize();
-    }
-    if (!window.isVisible()) {
-      window.show();
-    }
-  });
+  if (show) {
+    window.once('ready-to-show', () => {
+      if (geometry.maximized) {
+        window.maximize();
+      }
+      if (!window.isVisible()) {
+        window.show();
+      }
+    });
+  }
 
   if (stateFile !== undefined) {
     trackWindowState(window, stateFile, { initial: saved });
@@ -139,15 +147,17 @@ export function createMainWindow({
     });
   };
 
-  attachWindowRecovery(window, {
-    title,
-    reload: load,
-    quit:
-      onQuit ??
-      (() => {
-        app.quit();
-      }),
-  });
+  if (recovery) {
+    attachWindowRecovery(window, {
+      title,
+      reload: load,
+      quit:
+        onQuit ??
+        (() => {
+          app.quit();
+        }),
+    });
+  }
 
   load();
   return window;

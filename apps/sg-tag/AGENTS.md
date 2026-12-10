@@ -10,7 +10,8 @@ and `PRODUCT.md` describes the product.
   `window.sgTag` (defined in `src/shared/product.ts`).
 - Environment variables start with `SG_TAG_`: `SG_TAG_USER_DATA` (another data folder),
   `SG_TAG_DEV_PORT` (the `pnpm dev` port, 4317 by default), `SG_TAG_FFMPEG_DIR` (the ffmpeg and
-  ffprobe to use first) and `SG_TAG_DEV_SERVER_URL` (set by `scripts/dev.ts`).
+  ffprobe to use first), `SG_TAG_DEV_SERVER_URL` (set by `scripts/dev.ts`), and for packaged smoke
+  tests only `SG_TAG_SMOKE_TEST` (requires `SG_TAG_USER_DATA`).
 - The data folder holds `library.db`, `backups/`, `window-state.json` and the `thumbnails/` cache.
   Tags exist only in `library.db`, which is copied once a day and before schema migrations into
   `backups/`. `pnpm start` opens the real library: set `SG_TAG_USER_DATA` to a new, empty folder
@@ -35,7 +36,10 @@ and `PRODUCT.md` describes the product.
 - `media://file/<id>?v=<mtime>` serves an indexed video by its id; `thumb://` serves thumbnails.
 - The worker's native addons (`better-sqlite3`, `sharp`, `@parcel/watcher`) ship N-API prebuilt
   binaries (no rebuild on `pnpm install`), and Electron-side tests run on Electron's own Node
-  (`scripts/electron-node.ts`), so the addons are tested under the same runtime as they ship.
+  (`scripts/electron-node.ts`), so the addons are tested under the same runtime as they ship. On
+  Linux, `sharp` uses the official `@img/sharp-wasm32` WebAssembly build (configured via
+  `pnpm-workspace.yaml`) to avoid Electron's system-GLib symbol collision with prebuilt Linux
+  `libvips`; macOS and Windows keep native `sharp`.
 
 ## Only in SG Tag
 

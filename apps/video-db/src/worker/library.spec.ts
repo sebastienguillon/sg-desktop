@@ -2586,4 +2586,9 @@ describe('Library', () => {
       expect(existsSync(path.join(dataDir, 'frames'))).toBe(false);
     });
   });
+
+  it('reports the SQLite version in hostHandlers.smokeCheck', async () => {
+    const report = await library.hostHandlers.smokeCheck();
+    expect(report.sqliteVersion).toMatch(/^\d+\.\d+/);
+  });
 });

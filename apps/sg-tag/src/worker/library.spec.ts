@@ -966,4 +966,11 @@ describe('Library', () => {
 
     expect(await readdir(backupsDir).catch(() => [])).toEqual([]);
   });
+
+  it('exercises SQLite, sharp, and the file watcher in hostHandlers.smokeCheck', async () => {
+    const report = await library.hostHandlers.smokeCheck();
+    expect(report.sqliteVersion).toMatch(/^\d+\.\d+/);
+    expect(report.sharpBytes).toBeGreaterThan(0);
+    expect(report.watched).toBe(true);
+  });
 });

@@ -11,7 +11,8 @@ scripts and architecture, and `PRODUCT.md` describes the product.
 - Environment variables start with `VIDEO_DB_`: `VIDEO_DB_USER_DATA` (another data folder),
   `VIDEO_DB_DEV_PORT` (the `pnpm dev` port, 4320 by default), `VIDEO_DB_FFMPEG_DIR` (the ffmpeg and
   ffprobe folder to try first), `VIDEO_DB_DEV_SERVER_URL` (set by `scripts/dev.ts`), and for tests
-  only `VIDEO_DB_REQUIRE_FFMPEG` (see `README.md`).
+  only `VIDEO_DB_REQUIRE_FFMPEG` (see `README.md`) and `VIDEO_DB_SMOKE_TEST` (requires
+  `VIDEO_DB_USER_DATA`).
 - The data folder holds `catalog.db`, `window-state.json`, `backups/`, `posters/`, `frames/` and
   `lookup-key` (encrypted by the OS). `pnpm start` and a packaged build open the real catalog in
   `%APPDATA%\VideoDB`: set `VIDEO_DB_USER_DATA` to a new, empty folder first.

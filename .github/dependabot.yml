@@ -34,6 +34,13 @@ updates:
       electron:
         patterns: ['electron', 'electron-builder', '@electron/*']
       native:
-        patterns: ['better-sqlite3', '@types/better-sqlite3', 'sharp', '@parcel/watcher']
+        patterns:
+          [
+            'better-sqlite3',
+            '@types/better-sqlite3',
+            'sharp',
+            '@img/sharp-wasm32',
+            '@parcel/watcher',
+          ]
       tooling:
         patterns: ['*']

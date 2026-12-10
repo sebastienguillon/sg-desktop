@@ -1,3 +1,4 @@
+import watcher from '@parcel/watcher';
 import type { Channel, RpcHandlers } from '@sg/electron-kit/shared';
 import { createLogger, errorMessage, RpcServer } from '@sg/electron-kit/shared';
 import type {
@@ -9,10 +10,16 @@ import type {
   TagEditResult,
 } from '@shared/model';
 import { DATABASE_FILE, THUMBNAILS_DIR } from '@shared/product';
-import type { LibraryApi, LibraryEvents, WorkerHostApi } from '@shared/worker-api';
-import { mkdirSync } from 'node:fs';
+import type {
+  LibraryApi,
+  LibraryEvents,
+  WorkerHostApi,
+  WorkerSmokeReport,
+} from '@shared/worker-api';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import sharp from 'sharp';
 import { CatalogService, subjectDefinitions } from './catalog/catalog-service';
 import { backupDaily } from './database/backup';
 import type { Db } from './database/database';
@@ -278,6 +285,7 @@ export class Library {
       return this.importer.openTagStudio(folder);
     },
     openCatalog: (filePath) => this.catalog.choose(filePath),
+    smokeCheck: (): Promise<WorkerSmokeReport> => this.runSmokeCheck(),
     shutdown: () => this.stop(),
   };
 
@@ -734,5 +742,29 @@ export class Library {
       offline: offline.has(copy.rootId),
       tags: tagsByCopy.get(copy.id) ?? [],
     }));
+  }
+
+  private async runSmokeCheck(): Promise<WorkerSmokeReport> {
+    const row = this.db.prepare('SELECT sqlite_version() AS version').get() as
+      { readonly version: string } | undefined;
+    if (row === undefined || row.version === '') {
+      throw new Error('Cannot read SQLite version.');
+    }
+    const webp = await sharp({
+      create: { width: 2, height: 2, channels: 3, background: '#000000' },
+    })
+      .webp()
+      .toBuffer();
+    if (webp.length === 0) {
+      throw new Error('Cannot render image with sharp.');
+    }
+    const probeDir = mkdtempSync(path.join(this.config.dataDir, 'smoke-watch-'));
+    try {
+      const subscription = await watcher.subscribe(probeDir, () => undefined);
+      await subscription.unsubscribe();
+    } finally {
+      rmSync(probeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    }
+    return { sqliteVersion: row.version, sharpBytes: webp.length, watched: true };
   }
 }

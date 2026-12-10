@@ -13,7 +13,7 @@
   (click)="onClick($event)"
   (dblclick)="onDoubleClick($event)"
 >
-  <div *cdkVirtualFor="let row of rows()" class="row" role="none">
+  <div *cdkVirtualFor="let row of rows(); trackBy: trackRow" class="row" role="none">
     @for (id of row | rowIds: ids() : layout().columns; track id) {
       <app-file-tile
         [fileId]="id"

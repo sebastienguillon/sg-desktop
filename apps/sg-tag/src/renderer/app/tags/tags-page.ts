@@ -6,9 +6,11 @@ import {
 import { DecimalPipe, formatNumber } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import {
+  afterNextRender,
   afterRenderEffect,
   Component,
   computed,
+  DestroyRef,
   inject,
   Injector,
   LOCALE_ID,
@@ -78,6 +80,7 @@ export class TagsPage {
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly viewport = viewChild.required(CdkVirtualScrollViewport);
   private readonly filterField = viewChild.required<ElementRef<HTMLInputElement>>('filterField');
@@ -162,6 +165,16 @@ export class TagsPage {
   private makingTag = false;
 
   constructor() {
+    afterNextRender(() => {
+      const element = this.viewport().elementRef.nativeElement;
+      const observer = new ResizeObserver(() => {
+        this.viewport().checkViewportSize();
+      });
+      observer.observe(element);
+      this.destroyRef.onDestroy(() => {
+        observer.disconnect();
+      });
+    });
     // The arrival is to find a tag: the filter box takes the focus.
     focusAfterRender(this.injector, () => this.filterField().nativeElement);
     // The selected row stays in view: moved to by the keyboard, renamed to another place, made by

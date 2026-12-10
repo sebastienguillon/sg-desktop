@@ -16,7 +16,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { CatalogService, subjectDefinitions } from './catalog/catalog-service';
 import { backupDaily } from './database/backup';
 import type { Db } from './database/database';
-import { openDatabase } from './database/database';
+import { openDatabase, optimizeDatabase } from './database/database';
 import { DuplicateFinder } from './duplicates/duplicate-finder';
 import { TrashGuard } from './duplicates/trash-guard';
 import { Fingerprinter } from './indexer/fingerprinter';
@@ -29,6 +29,7 @@ import { RootsRepository } from './library/roots-repository';
 import { SettingsRepository } from './library/settings-repository';
 import { TagsRepository } from './library/tags-repository';
 import { catalogRowMatches } from './search/catalog-text';
+import { parseQuery } from './search/query-parser';
 import { SearchService } from './search/search-service';
 import { TagExporter } from './tag-transfer/tag-exporter';
 import { TagImporter } from './tag-transfer/tag-importer';
@@ -51,6 +52,8 @@ export const FILES_CHANGED_DELAY_MS = 200;
 const STATUS_DELAY_MS = 250;
 /** Past this many changed ids, renderers are told to refresh everything instead. */
 const MAX_CHANGED_IDS = 5_000;
+/** Run `PRAGMA optimize` after a bulk scan touches at least this many rows. */
+const BULK_OPTIMIZE_THRESHOLD = 500;
 
 /**
  * What a change to the definition of tags answers while a tags export is being written or a tags
@@ -66,10 +69,11 @@ const NO_CATALOG = 'No classification catalog can be read: choose one in Setting
 export class Library {
   readonly handlers: RpcHandlers<LibraryApi> = {
     search: async (request) => {
-      if (request.query.trim() !== '') {
+      const clauses = parseQuery(request.query);
+      if (this.catalog.isChosen && clauses.some((clause) => clause.type === 'text')) {
         await this.catalog.current();
       }
-      return this.searchService.search(request);
+      return this.searchService.search(request, clauses);
     },
     getFiles: (ids) => this.files.summaries(ids, this.offlineRoots()),
     getDetails: (id) => {
@@ -173,6 +177,7 @@ export class Library {
       this.scheduleStatus();
       const removed = await this.indexer.removeRoot(id).finally(() => {
         this.removals--;
+        this.invalidateCounts();
         // Removed or not: the status sent shortly after also counts the files left.
         this.scheduleStatus();
       });
@@ -301,8 +306,11 @@ export class Library {
   private mediaChangedTimer: NodeJS.Timeout | undefined;
   private statusTimer: NodeJS.Timeout | undefined;
   private dailyBackupTimer: NodeJS.Timeout | undefined;
+  private orphanCleanupTimer: NodeJS.Timeout | undefined;
   private stopped = false;
   private lastOffline = '';
+  private cachedTotalFiles: number | null = null;
+  private cachedPendingThumbnails: number | null = null;
   /**
    * Library folders being removed, from any window (`IndexStatus.removingFolders`): no tags export
    * may start until their files are gone.
@@ -340,6 +348,7 @@ export class Library {
         this.markRendered(id);
       },
       onSettled: () => {
+        this.cachedPendingThumbnails = null;
         this.scheduleStatus();
         this.fingerprinter.wake();
       },
@@ -429,6 +438,7 @@ export class Library {
   async start(): Promise<void> {
     await this.indexer.start();
     this.scheduleDailyBackup();
+    this.scheduleOrphanCleanup();
     this.exporter.cleanUp().catch((error: unknown) => {
       log.warn('Cannot clean up tags exports:', errorMessage(error));
     });
@@ -444,6 +454,8 @@ export class Library {
     this.stopped = true;
     clearTimeout(this.dailyBackupTimer);
     this.dailyBackupTimer = undefined;
+    clearTimeout(this.orphanCleanupTimer);
+    this.orphanCleanupTimer = undefined;
     this.catalog.stop();
     this.importer.close();
     // Before the database closes: an export being written or saved is abandoned and its files
@@ -460,6 +472,8 @@ export class Library {
     for (const server of this.renderers) {
       server.dispose();
     }
+    this.invalidateCounts();
+    optimizeDatabase(this.db);
     this.db.close();
   }
 
@@ -497,7 +511,34 @@ export class Library {
     }, 0);
   }
 
+  /** Removes cached thumbnails left over from deleted files off the startup path. */
+  private scheduleOrphanCleanup(): void {
+    if (this.stopped || this.orphanCleanupTimer !== undefined) {
+      return;
+    }
+    this.orphanCleanupTimer = setTimeout(() => {
+      this.orphanCleanupTimer = undefined;
+      if (this.stopped || !this.db.open) {
+        return;
+      }
+      this.thumbnails
+        .cleanOrphans()
+        .then((removed) => {
+          if (removed > 0) {
+            log.info(`Removed ${String(removed)} orphaned cached thumbnails.`);
+          }
+        })
+        .catch((error: unknown) => {
+          log.warn('Cannot clean up cached thumbnails:', errorMessage(error));
+        });
+    }, 0);
+  }
+
   private onIndexChanges(changes: ChangeSet): void {
+    this.invalidateCounts();
+    if (changes.changed.length + changes.deleted.length >= BULK_OPTIMIZE_THRESHOLD) {
+      optimizeDatabase(this.db);
+    }
     this.markChanged(changes.changed);
     this.markChanged(changes.deleted);
     this.thumbnails.wake();
@@ -571,11 +612,18 @@ export class Library {
     }
   }
 
+  private invalidateCounts(): void {
+    this.cachedTotalFiles = null;
+    this.cachedPendingThumbnails = null;
+  }
+
   private status(): IndexStatus {
+    this.cachedTotalFiles ??= this.files.count();
+    this.cachedPendingThumbnails ??= this.files.countPendingThumbnails();
     return {
-      totalFiles: this.files.count(),
+      totalFiles: this.cachedTotalFiles,
       scanning: this.indexer.scanning,
-      pendingThumbnails: this.files.countPendingThumbnails(),
+      pendingThumbnails: this.cachedPendingThumbnails,
       offlineRoots: this.indexer.offlineRootIds.length,
       duplicateCheck: this.duplicates.progress,
       tagTransfer: this.exporter.progress ?? this.importer.progress,
@@ -673,13 +721,18 @@ export class Library {
   }
 
   private copiesOf(id: number): FileCopy[] {
+    const copies = this.files.copies(id);
+    if (copies.length === 0) {
+      return [];
+    }
     const offline = this.offlineRoots();
-    return this.files.copies(id).map((copy) => ({
+    const tagsByCopy = this.tags.refsForFiles(copies.map((copy) => copy.id));
+    return copies.map((copy) => ({
       id: copy.id,
       name: copy.name,
       path: copy.path,
       offline: offline.has(copy.rootId),
-      tags: this.tags.forFile(copy.id),
+      tags: tagsByCopy.get(copy.id) ?? [],
     }));
   }
 }

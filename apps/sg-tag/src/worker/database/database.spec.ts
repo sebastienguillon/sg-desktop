@@ -8,7 +8,13 @@ import { FilesRepository } from '../library/files-repository';
 import { SettingsRepository } from '../library/settings-repository';
 import { TagsRepository } from '../library/tags-repository';
 import type { Db } from './database';
-import { migrate, NewerLibraryError, openDatabase, schemaVersion } from './database';
+import {
+  migrate,
+  NewerLibraryError,
+  openDatabase,
+  optimizeDatabase,
+  schemaVersion,
+} from './database';
 import { MIGRATIONS } from './migrations';
 
 /** A library as the build that knew `version` migrations left it, with its folder `/library`. */
@@ -175,6 +181,33 @@ describe('migrate', () => {
     expect(() => db.prepare('UPDATE files SET favorite = 2').run()).toThrow(
       'CHECK constraint failed',
     );
+  });
+
+  it('recreates covering indexes on files when upgrading from version 4', () => {
+    const db = libraryAt(4);
+    db.exec(`
+      INSERT INTO files (id, root_id, path, dir, name, ext, kind, size, mtime_ms, favorite)
+      VALUES (1, 1, '/library/a.jpg', '', 'a.jpg', 'jpg', 'image', 1000, 1, 1);`);
+
+    migrate(db);
+
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    const indexes = new Map(
+      db
+        .prepare<[], { name: string; sql: string | null }>(
+          "SELECT name, sql FROM sqlite_schema WHERE type = 'index' AND name LIKE 'files_%'",
+        )
+        .all()
+        .map((row) => [row.name, row.sql ?? ''] as const),
+    );
+    expect(indexes.get('files_root')).toContain('(root_id, missing_since)');
+    expect(indexes.get('files_favorite')).toContain('(id, root_id)');
+    expect(indexes.get('files_pending')).toContain('(kind, mtime_ms, root_id)');
+    expect(indexes.get('files_unprinted')).toContain('(mtime_ms, root_id)');
+    expect(db.prepare('SELECT id, favorite FROM files').all()).toEqual([{ id: 1, favorite: 1 }]);
+    expect(() => {
+      optimizeDatabase(db);
+    }).not.toThrow();
   });
 
   it('forgets the latest tags export, which can no longer be imported, and keeps the settings', () => {

@@ -30,6 +30,8 @@ interface Root {
   readonly segments: readonly string[];
 }
 
+const PREFETCH_BATCH_SIZE = 500;
+
 /**
  * Finds the files that the rows of a classification catalog name, from the index alone: no file
  * is read. A row is the file:
@@ -48,6 +50,9 @@ interface Root {
 export class CatalogLocator {
   private readonly options: CatalogLocatorOptions;
   private readonly roots: readonly Root[];
+  private readonly rootIds: ReadonlySet<number>;
+  /** Candidates loaded across all roots, keyed by ASCII-lowercased filename (`COLLATE NOCASE`). */
+  private readonly candidatesByName = new Map<string, readonly ImportCandidate[]>();
 
   constructor(options: CatalogLocatorOptions) {
     this.options = options;
@@ -55,6 +60,37 @@ export class CatalogLocator {
       record,
       segments: this.segmentsOf(record.path),
     }));
+    this.rootIds = new Set(options.roots.map((record) => record.id));
+  }
+
+  /** Preloads indexed candidates for `places` in batched queries so `locate` avoids N+1 reads. */
+  prefetch(places: Iterable<CatalogPlace>): void {
+    const missing: string[] = [];
+    const seen = new Set<string>();
+    for (const place of places) {
+      const name = place.segments.at(-1) ?? '';
+      if (name === '' || formatOf(extensionOf(name)) === undefined) {
+        continue;
+      }
+      const key = asciiLower(name);
+      if (!this.candidatesByName.has(key) && !seen.has(key)) {
+        seen.add(key);
+        missing.push(name);
+      }
+    }
+    for (let offset = 0; offset < missing.length; offset += PREFETCH_BATCH_SIZE) {
+      const batch = missing.slice(offset, offset + PREFETCH_BATCH_SIZE);
+      const grouped = new Map<string, ImportCandidate[]>();
+      for (const name of batch) {
+        grouped.set(asciiLower(name), []);
+      }
+      for (const candidate of this.options.files.namedMany(batch)) {
+        grouped.get(asciiLower(candidate.name))?.push(candidate);
+      }
+      for (const [key, list] of grouped) {
+        this.candidatesByName.set(key, list);
+      }
+    }
   }
 
   locate(place: CatalogPlace): Outcome {
@@ -123,12 +159,14 @@ export class CatalogLocator {
     }
     const name = place.segments.at(-1) ?? '';
     const dir = folded.slice(holder.segments.length, -1).join('/');
-    const found = this.options.files
-      .named(name, holder.record.id)
-      .filter(
-        (candidate) =>
-          this.fold(candidate.name) === folded.at(-1) && this.dirKey(candidate.dir) === dir,
-      );
+    const cached = this.candidatesByName.get(asciiLower(name));
+    const inRoot = cached
+      ? cached.filter((candidate) => candidate.rootId === holder.record.id)
+      : this.options.files.named(name, holder.record.id);
+    const found = inRoot.filter(
+      (candidate) =>
+        this.fold(candidate.name) === folded.at(-1) && this.dirKey(candidate.dir) === dir,
+    );
     const rank = (candidate: ImportCandidate): number =>
       (candidate.name.normalize('NFC') === name ? 0 : 2) + (candidate.missing ? 1 : 0);
     found.sort((a, b) => {
@@ -149,17 +187,22 @@ export class CatalogLocator {
     }
     const name = place.segments.at(-1) ?? '';
     const folded = this.fold(name);
+    const key = asciiLower(name);
+    let all = this.candidatesByName.get(key);
+    if (all === undefined) {
+      all = this.options.files.namedMany([name]);
+      this.candidatesByName.set(key, all);
+    }
     const found = new Map<number, ImportCandidate>();
-    for (const root of this.roots) {
-      for (const candidate of this.options.files.named(name, root.record.id)) {
-        if (
-          !candidate.missing &&
-          this.fold(candidate.name) === folded &&
-          candidate.size === size &&
-          Math.abs(candidate.mtimeMs - mtimeMs) <= MTIME_TOLERANCE_MS
-        ) {
-          found.set(candidate.id, candidate);
-        }
+    for (const candidate of all) {
+      if (
+        this.rootIds.has(candidate.rootId) &&
+        !candidate.missing &&
+        this.fold(candidate.name) === folded &&
+        candidate.size === size &&
+        Math.abs(candidate.mtimeMs - mtimeMs) <= MTIME_TOLERANCE_MS
+      ) {
+        found.set(candidate.id, candidate);
       }
     }
     return [...found.values()];
@@ -181,6 +224,11 @@ function agrees(file: ImportCandidate, place: CatalogPlace): boolean {
     (place.size === null || file.size === place.size) &&
     (place.mtimeMs === null || Math.abs(file.mtimeMs - place.mtimeMs) <= MTIME_TOLERANCE_MS)
   );
+}
+
+/** ASCII-only lower-casing, matching SQLite's `COLLATE NOCASE`. */
+function asciiLower(value: string): string {
+  return value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
 /** `path` starts with every segment of `prefix`. */

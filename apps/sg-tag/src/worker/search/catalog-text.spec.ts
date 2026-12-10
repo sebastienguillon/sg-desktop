@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Catalog, CatalogRow } from '../catalog/catalog-file';
 import { CatalogLocator } from '../catalog/catalog-locator';
 import { createTestLibrary, type TestLibrary } from '../testing/test-library';
@@ -148,5 +148,25 @@ describe('catalog text search', () => {
     expect(search('freshly')).toEqual([b]);
     service.setCatalog(null, locator);
     expect(search('freshly')).toEqual([]);
+  });
+
+  it('batches candidate filename lookups across multiple catalog hits in one search', () => {
+    const first = library.addFile('clip1.mp4');
+    const second = library.addFile('clip2.mp4');
+    const third = library.addFile('clip3.mp4');
+    service.setCatalog(
+      catalog(
+        row('clip1.mp4', 'A lighthouse on the coast.'),
+        row('clip2.mp4', 'Another lighthouse at dusk.'),
+        row('clip3.mp4', 'A third lighthouse in fog.'),
+      ),
+      locator,
+    );
+    const named = vi.spyOn(library.files, 'named');
+    const namedMany = vi.spyOn(library.files, 'namedMany');
+
+    expect(search('lighthouse')).toEqual([first, second, third]);
+    expect(named).not.toHaveBeenCalled();
+    expect(namedMany).toHaveBeenCalledTimes(1);
   });
 });

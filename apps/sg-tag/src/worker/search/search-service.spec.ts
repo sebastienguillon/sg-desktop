@@ -57,6 +57,21 @@ describe('SearchService', () => {
     expect(search('%')).toEqual([]);
   });
 
+  it('filters by folder path for long, short, accented, wildcard and negated terms', () => {
+    const literal = library.addFile('2024/a_b/100%/pic.jpg');
+    expect(search('in:Kyōto')).toEqual([ids['sunset'], ids['beach']]);
+    expect(search('in:kyōto')).toEqual([ids['sunset'], ids['beach']]);
+    // Exact LIKE semantics: ASCII case folds, accents do not.
+    expect(search('in:Kyoto')).toEqual([]);
+    // Short (< 3 code points) terms fall back to LIKE scan.
+    expect(search('in:20')).toEqual([literal, ids['sunset'], ids['beach']]);
+    expect(search('in:Été')).toEqual([ids['sunset'], ids['beach']]);
+    expect(search('in:a_b')).toEqual([literal]);
+    expect(search('in:100%')).toEqual([literal]);
+    expect(search('-in:Kyōto')).toEqual([literal, ids['scan'], ids['clip']]);
+    expect(search('-in:20')).toEqual([ids['scan'], ids['clip']]);
+  });
+
   it('matches free text against tag names too', () => {
     expect(search('japan')).toEqual([ids['beach']]);
   });

@@ -1,8 +1,7 @@
 import { createLogger, errorMessage, mapLimit } from '@sg/electron-kit/shared';
 import type { FileKind } from '@shared/model';
 import type { ThumbnailSource } from '@shared/worker-api';
-import { existsSync } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
+import { access, mkdir, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { FilesRepository, MediaInfo, ThumbInfo } from '../library/files-repository';
@@ -48,6 +47,7 @@ export class Thumbnailer {
   private backgroundEnabled = false;
   /** Aborted by `stop()`: stops ffmpeg and ffprobe where they run. */
   private readonly stopping = new AbortController();
+  private orphanCleanup: Promise<number> | null = null;
 
   constructor(options: ThumbnailerOptions) {
     this.options = options;
@@ -89,7 +89,7 @@ export class Thumbnailer {
     if (!info) {
       return NONE;
     }
-    const cached = this.cached(info);
+    const cached = await this.cached(info);
     if (cached) {
       return cached;
     }
@@ -115,6 +115,20 @@ export class Thumbnailer {
   /** Deletes cached thumbnails of files removed from the index. */
   async remove(ids: readonly number[]): Promise<void> {
     await mapLimit(ids, 16, (id) => rm(this.pathFor(id), { force: true }));
+  }
+
+  /**
+   * Scans `cacheDir` shards and removes cached `.webp` files whose id is no longer indexed. Stops
+   * promptly if `stop()` is called, so it never reads the database after shutdown.
+   */
+  cleanOrphans(): Promise<number> {
+    if (this.stopping.signal.aborted) {
+      return Promise.resolve(0);
+    }
+    this.orphanCleanup ??= this.sweepOrphans().finally(() => {
+      this.orphanCleanup = null;
+    });
+    return this.orphanCleanup;
   }
 
   startBackground(): void {
@@ -144,15 +158,77 @@ export class Thumbnailer {
         job.resolve(NONE);
       }
     }
-    await Promise.all(pools.map((pool) => pool.whenIdle()));
+    await Promise.all([
+      ...pools.map((pool) => pool.whenIdle()),
+      this.orphanCleanup ?? Promise.resolve(),
+    ]);
   }
 
-  private cached(info: ThumbInfo): ThumbnailSource | null {
+  private isStopping(): boolean {
+    return this.stopping.signal.aborted;
+  }
+
+  private async sweepOrphans(): Promise<number> {
+    let shards: string[];
+    try {
+      shards = await readdir(this.options.cacheDir);
+    } catch {
+      return 0;
+    }
+    let removed = 0;
+    for (const shard of shards) {
+      if (this.isStopping()) {
+        return removed;
+      }
+      const shardDir = path.join(this.options.cacheDir, shard);
+      let entries: string[];
+      try {
+        entries = await readdir(shardDir);
+      } catch {
+        continue;
+      }
+      if (this.isStopping()) {
+        return removed;
+      }
+      const candidates: { readonly id: number; readonly file: string }[] = [];
+      for (const entry of entries) {
+        const match = /^(\d+)\.webp$/.exec(entry);
+        if (!match) {
+          continue;
+        }
+        const id = Number(match[1]);
+        if (Number.isSafeInteger(id) && id > 0 && !this.inflight.has(id)) {
+          candidates.push({ id, file: path.join(shardDir, entry) });
+        }
+      }
+      if (candidates.length === 0) {
+        continue;
+      }
+      const existing = this.options.files.existingIds(candidates.map((candidate) => candidate.id));
+      const orphans = candidates.filter(
+        (candidate) => !existing.has(candidate.id) && !this.inflight.has(candidate.id),
+      );
+      if (orphans.length === 0) {
+        continue;
+      }
+      const deleted = await mapLimit(orphans, 16, async ({ file }) => {
+        if (this.isStopping()) {
+          return false;
+        }
+        await rm(file, { force: true });
+        return true;
+      });
+      removed += deleted.filter(Boolean).length;
+    }
+    return removed;
+  }
+
+  private async cached(info: ThumbInfo): Promise<ThumbnailSource | null> {
     switch (info.thumbState) {
       case ThumbState.ready: {
         const file = this.pathFor(info.id);
         // A cleared cache folder just means rendering again.
-        return existsSync(file) ? { kind: 'file', path: file } : null;
+        return (await fileExists(file)) ? { kind: 'file', path: file } : null;
       }
       case ThumbState.failed:
         return NONE;
@@ -176,20 +252,17 @@ export class Thumbnailer {
     if (!this.backgroundEnabled) {
       return [];
     }
-    const ids = this.options.files.pendingThumbnails(
+    const pending = this.options.files.pendingThumbnails(
       kind,
       this.options.offlineRootIds(),
       this.inflight.keys(),
       BACKGROUND_BATCH,
     );
     const jobs: Job[] = [];
-    for (const id of ids) {
-      const info = this.options.files.thumbInfo(id);
-      if (info) {
-        const { promise, resolve } = Promise.withResolvers<ThumbnailSource>();
-        this.track(id, promise);
-        jobs.push({ info, resolve });
-      }
+    for (const info of pending) {
+      const { promise, resolve } = Promise.withResolvers<ThumbnailSource>();
+      this.track(info.id, promise);
+      jobs.push({ info, resolve });
     }
     return jobs;
   }
@@ -222,7 +295,7 @@ export class Thumbnailer {
       return NONE;
     }
     if (info.thumbState !== ThumbState.pending) {
-      return this.cached(info) ?? NONE;
+      return (await this.cached(info)) ?? NONE;
     }
     const target = this.pathFor(info.id);
     await mkdir(path.dirname(target), { recursive: true });
@@ -268,6 +341,15 @@ export class Thumbnailer {
     return info.kind === 'video'
       ? renderVideo(ffmpeg, ffprobe, info.path, target, signal)
       : renderWithFfmpeg(ffmpeg, info.path, target, signal);
+  }
+}
+
+async function fileExists(file: string): Promise<boolean> {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
   }
 }
 

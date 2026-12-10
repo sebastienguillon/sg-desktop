@@ -94,21 +94,33 @@ export class TagsStore {
     }
     return children;
   });
+  private readonly foldCache = new Map<string, { readonly key: string; readonly fold: string }>();
   /**
-   * Each name and alias of each tag as tags and searches compare it: worked out once, not per
-   * keystroke. A tag's own name comes before its aliases.
+   * Each name and alias of each tag as tags and searches compare it: worked out once per distinct
+   * text, not per keystroke or per tag-count reload. A tag's own name comes before its aliases.
    */
-  private readonly names = computed<readonly ComparedName[]>(() =>
-    this.tags().flatMap((tag) =>
-      [tag.name, ...tag.aliases].map((name, index) => ({
-        tag,
-        name,
-        alias: index > 0,
-        key: tagKey(name),
-        fold: tagFold(name),
-      })),
-    ),
-  );
+  private readonly names = computed<readonly ComparedName[]>(() => {
+    const nextCache = new Map<string, { readonly key: string; readonly fold: string }>();
+    const compared = this.tags().flatMap((tag) =>
+      [tag.name, ...tag.aliases].map((name, index) => {
+        const folded = nextCache.get(name) ??
+          this.foldCache.get(name) ?? { key: tagKey(name), fold: tagFold(name) };
+        nextCache.set(name, folded);
+        return {
+          tag,
+          name,
+          alias: index > 0,
+          key: folded.key,
+          fold: folded.fold,
+        };
+      }),
+    );
+    this.foldCache.clear();
+    for (const [name, folded] of nextCache) {
+      this.foldCache.set(name, folded);
+    }
+    return compared;
+  });
   /** The tag each name or alias is, by identity (`tagKey`): one tag at most, as in the worker. */
   private readonly byKey = computed(
     () => new Map(this.names().map((name) => [name.key, name.tag])),

@@ -29,8 +29,9 @@ export function registerSchemes(): void {
 }
 
 export function handleProtocols(worker: WorkerHost<WorkerHostApi>, rendererRoot: string): void {
+  const systemInflight = new Map<number, SystemJob>();
   handleAppProtocol(rendererRoot, contentSecurityPolicy(null));
-  protocol.handle('thumb', (request) => serveThumbnail(request, worker));
+  protocol.handle('thumb', (request) => serveThumbnail(request, worker, systemInflight));
   protocol.handle('media', (request) => serveVideo(request, worker));
 }
 
@@ -40,6 +41,11 @@ const isAborted = (signal: AbortSignal): boolean => signal.aborted;
 
 /** OS thumbnailers are heavy; a few at a time is plenty. */
 const systemThumbnails = createLimiter(4);
+
+interface SystemJob {
+  readonly promise: Promise<Uint8Array | null>;
+  readonly state: { waiters: number };
+}
 
 /**
  * The file id in `<scheme>://file/<id>` URLs; `null` for another host, or an id that is not one.
@@ -57,6 +63,7 @@ export function fileId(url: string): number | null {
 async function serveThumbnail(
   request: Request,
   worker: WorkerHost<WorkerHostApi>,
+  systemInflight: Map<number, SystemJob>,
 ): Promise<Response> {
   if (isAborted(request.signal)) {
     return ABORTED();
@@ -91,7 +98,7 @@ async function serveThumbnail(
       }
     }
     case 'system':
-      return renderWithSystem(worker, id, source.sourcePath, request.signal);
+      return renderWithSystem(worker, id, source.sourcePath, request.signal, systemInflight);
     case 'none':
       return NOT_FOUND();
   }
@@ -132,29 +139,64 @@ async function renderWithSystem(
   id: number,
   sourcePath: string,
   signal: AbortSignal,
+  systemInflight: Map<number, SystemJob>,
 ): Promise<Response> {
   if (isAborted(signal)) {
     return ABORTED();
   }
-  const png = await systemThumbnails(async () => {
-    if (isAborted(signal)) {
-      return null;
-    }
-    try {
-      const image = await nativeImage.createThumbnailFromPath(sourcePath, {
-        width: THUMBNAIL_EDGE,
-        height: THUMBNAIL_EDGE,
-      });
-      return image.isEmpty() ? null : new Uint8Array(image.toPNG());
-    } catch {
-      return null;
-    }
-  });
-  if (isAborted(signal) && png === null) {
-    return ABORTED();
+  let active = systemInflight.get(id);
+  if (active) {
+    active.state.waiters++;
+  } else {
+    const state = { waiters: 1 };
+    const promise = systemThumbnails(async () => {
+      if (state.waiters === 0) {
+        return null;
+      }
+      let png: Uint8Array | null;
+      try {
+        const image = await nativeImage.createThumbnailFromPath(sourcePath, {
+          width: THUMBNAIL_EDGE,
+          height: THUMBNAIL_EDGE,
+        });
+        png = image.isEmpty() ? null : new Uint8Array(image.toPNG());
+      } catch {
+        png = null;
+      }
+      if (png !== null) {
+        // Persist in the background so the tile renders without waiting on WebP encoding.
+        void worker.call('storeThumbnail', id, png).catch(() => null);
+      } else if (state.waiters > 0) {
+        await worker.call('storeThumbnail', id, null).catch(() => null);
+      }
+      return png;
+    }).finally(() => {
+      if (systemInflight.get(id)?.promise === promise) {
+        systemInflight.delete(id);
+      }
+    });
+    active = { state, promise };
+    systemInflight.set(id, active);
   }
-  await worker.call('storeThumbnail', id, png).catch(() => null);
-  return png
-    ? new Response(png, { headers: { 'Content-Type': 'image/png', ...IMMUTABLE_CACHE_HEADERS } })
-    : NOT_FOUND();
+  const tracked = active;
+  let counted = true;
+  const release = (): void => {
+    if (counted) {
+      counted = false;
+      tracked.state.waiters--;
+    }
+  };
+  signal.addEventListener('abort', release, { once: true });
+  try {
+    const png = await tracked.promise;
+    if (isAborted(signal)) {
+      return ABORTED();
+    }
+    return png
+      ? new Response(png, { headers: { 'Content-Type': 'image/png', ...IMMUTABLE_CACHE_HEADERS } })
+      : NOT_FOUND();
+  } finally {
+    signal.removeEventListener('abort', release);
+    release();
+  }
 }

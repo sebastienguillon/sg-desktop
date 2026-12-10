@@ -1,7 +1,7 @@
 import { copyFile, mkdir, mkdtemp, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RootRecord } from '../library/roots-repository';
 import { renameOver } from '../testing/rename-over';
 import type { TestLibrary } from '../testing/test-library';
@@ -10,7 +10,7 @@ import type { DiskFile } from './crawler';
 import { crawl, statFile, statFiles } from './crawler';
 import { fingerprint } from './fingerprint';
 import type { ChangeSet } from './reconciler';
-import { MOVE_WINDOW_MS, Reconciler } from './reconciler';
+import { MOVE_WINDOW_MS, Reconciler, WRITE_BATCH_SIZE } from './reconciler';
 
 describe('Reconciler', () => {
   let dir: string;
@@ -643,5 +643,23 @@ describe('Reconciler', () => {
     const changes = await reconciler.applyPaths(root, [], [file('trip')]);
     expect(changes.changed).toHaveLength(2);
     expect(library.files.count()).toBe(1);
+  });
+
+  it('splits large bulk writes across bounded transactions', async () => {
+    const total = WRITE_BATCH_SIZE + 50;
+    const disk: DiskFile[] = Array.from({ length: total }, (_, index) => ({
+      path: file(`bulk-${String(index).padStart(4, '0')}.jpg`),
+      size: 100 + index,
+      mtimeMs: 1_000 + index,
+      birthtimeMs: null,
+      fileId: `1:${String(index + 1)}`,
+    }));
+    const transactions = vi.spyOn(library.files, 'transaction');
+
+    const changes = await reconciler.syncRoot(root, disk);
+
+    expect(changes.changed).toHaveLength(total);
+    expect(library.files.count()).toBe(total);
+    expect(transactions.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 });

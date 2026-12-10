@@ -1,5 +1,6 @@
 import type { SortOrder } from '@shared/model';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { RootsRepository } from '../library/roots-repository';
 import { createTestLibrary } from '../testing/test-library';
 import type { CompiledQuery } from './query-compiler';
 import { compileQuery } from './query-compiler';
@@ -107,5 +108,50 @@ describe('compileQuery', () => {
         );
       }
     }
+  });
+
+  it('uses covering partial indexes for favorite queries, FTS for long folder filters, and scans for short ones', () => {
+    const { db } = createTestLibrary();
+    const plan = ({ sql, params }: CompiledQuery): string[] =>
+      db
+        .prepare<(string | number)[], { detail: string }>(`EXPLAIN QUERY PLAN ${sql}`)
+        .all(...params)
+        .map((step) => step.detail);
+
+    const favPlan = plan(compile('is:favorite'));
+    expect(favPlan).toContainEqual(expect.stringContaining('COVERING INDEX files_favorite'));
+    expect(favPlan).toContainEqual(expect.stringContaining('INTEGER PRIMARY KEY'));
+
+    const notFavPlan = plan(compile('-is:favorite'));
+    expect(notFavPlan).toContainEqual(expect.stringContaining('COVERING INDEX files_modified'));
+    expect(notFavPlan).toContainEqual(expect.stringContaining('COVERING INDEX files_favorite'));
+
+    const longFolderPlan = plan(compile('in:summer'));
+    expect(longFolderPlan).toContainEqual(expect.stringContaining('files_fts'));
+    expect(longFolderPlan).toContainEqual(expect.stringContaining('INTEGER PRIMARY KEY'));
+
+    const shortFolder = compile('in:ab');
+    expect(shortFolder.sql).toContain('ORDER BY +f.mtime_ms');
+    const shortFolderPlan = plan(shortFolder);
+    expect(shortFolderPlan).toContain('SCAN f');
+  });
+
+  it('computes folder counts with covering indexes and no temporary B-tree', () => {
+    const { db } = createTestLibrary();
+    const prepare = vi.spyOn(db, 'prepare');
+    new RootsRepository(db);
+    const statsSql = prepare.mock.calls
+      .map(([sql]) => sql)
+      .find((sql) => sql.includes('AS taggedCount'));
+    expect(statsSql).toBeDefined();
+
+    const steps = db
+      .prepare<[{ id: number }], { detail: string }>(`EXPLAIN QUERY PLAN ${statsSql ?? ''}`)
+      .all({ id: 1 })
+      .map((step) => step.detail);
+    expect(steps.filter((step) => step.includes('TEMP B-TREE'))).toEqual([]);
+    expect(steps).toContainEqual(expect.stringContaining('COVERING INDEX files_root'));
+    expect(steps).toContainEqual(expect.stringContaining('COVERING INDEX files_favorite'));
+    expect(steps).toContainEqual(expect.stringContaining('EXISTS USING PRIMARY KEY'));
   });
 });

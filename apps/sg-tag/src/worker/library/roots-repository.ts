@@ -20,9 +20,10 @@ function prepareStatements(db: Db) {
     stats: db.prepare<[{ id: number }], RootStats>(`
       SELECT
         (SELECT COUNT(*) FROM files WHERE root_id = @id AND missing_since IS NULL) AS fileCount,
-        (SELECT COUNT(DISTINCT ft.file_id) FROM file_tags ft JOIN files f ON f.id = ft.file_id
-         WHERE f.root_id = @id) AS taggedCount,
-        (SELECT COUNT(*) FROM files WHERE favorite = 1 AND root_id = @id) AS favoriteCount`),
+        (SELECT COUNT(*) FROM files f
+         WHERE f.root_id = @id AND EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = f.id))
+          AS taggedCount,
+        (SELECT COUNT(*) FROM files WHERE favorite = 1 AND +root_id = @id) AS favoriteCount`),
   };
 }
 

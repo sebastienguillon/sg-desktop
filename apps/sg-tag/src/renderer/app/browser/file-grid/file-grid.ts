@@ -80,9 +80,11 @@ export class FileGrid {
       itemCount: this.ids().length,
     }),
   );
+  private readonly rowCount = computed(() => this.layout().rowCount);
   protected readonly rows = computed(() =>
-    Array.from({ length: this.layout().rowCount }, (_, row) => row),
+    Array.from({ length: this.rowCount() }, (_, row) => row),
   );
+  protected readonly trackRow = (_index: number, row: number): number => row;
   protected readonly activeDescendant = computed(() => {
     const id = this.focusedId();
     return id === undefined ? null : `file-${id}`;

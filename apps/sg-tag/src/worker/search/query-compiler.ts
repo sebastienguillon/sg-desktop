@@ -130,9 +130,22 @@ export function compileQuery(
         add(`f.ext IN (${exts.map(() => '?').join(', ')})`, exts, clause.negated);
         break;
       }
-      case 'folder':
-        add(`f.dir LIKE ? ESCAPE '\\'`, [`%${escapeLike(clause.value)}%`], clause.negated);
+      case 'folder': {
+        const like = `%${escapeLike(clause.value)}%`;
+        // Trigram FTS narrows candidate folders before `LIKE` enforces exact substring semantics
+        // (including accents); terms with fewer than 3 base characters fall back to a scan.
+        if (!clause.value.includes('\0') && trigramLength(clause.value) >= 3) {
+          add(
+            `(f.id IN (SELECT rowid FROM files_fts WHERE dir MATCH ?) AND f.dir LIKE ? ESCAPE '\\')`,
+            [ftsPhrase(clause.value), like],
+            clause.negated,
+          );
+        } else {
+          add(`f.dir LIKE ? ESCAPE '\\'`, [like], clause.negated);
+          scan = true;
+        }
         break;
+      }
       case 'size': {
         const bounds: string[] = [];
         const values: number[] = [];
@@ -165,7 +178,9 @@ export function compileQuery(
             add(`f.missing_since IS NOT NULL AND ${KEPT}`, [], clause.negated);
             break;
           case 'favorite':
-            add('f.favorite = 1', [], clause.negated);
+            // Builds the set of favorite ids from `files_favorite` once so both `is:favorite` and
+            // `-is:favorite` avoid reading every row of `files`.
+            add('f.id IN (SELECT id FROM files WHERE favorite = 1)', [], clause.negated);
             break;
           case 'duplicate':
             add(HAS_COPY, [], clause.negated);
@@ -220,6 +235,11 @@ export function codePoints(value: string): number {
     count++;
   }
   return count;
+}
+
+/** Code points left after stripping combining diacritics, as FTS5 `remove_diacritics 1` sees. */
+function trigramLength(value: string): number {
+  return codePoints(value.normalize('NFD').replace(/\p{Mn}/gu, ''));
 }
 
 /**

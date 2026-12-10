@@ -239,6 +239,9 @@ const SUMMARY_COLUMNS = `
   f.id, f.root_id, f.name, f.kind, f.ext, f.size, f.mtime_ms, f.width, f.height, f.duration_ms,
   f.favorite`;
 
+const THUMB_INFO_COLUMNS = `
+  id, root_id, path, ext, kind, thumb_state, missing_since IS NOT NULL AS missing`;
+
 function prepareStatements(db: Db) {
   return {
     listForRoot: db.prepare<[number], IndexedRow>(
@@ -367,6 +370,9 @@ function prepareStatements(db: Db) {
     named: db.prepare<[string, number], ImportRow>(
       `SELECT ${IMPORT_COLUMNS} FROM files f WHERE f.name = ? COLLATE NOCASE AND +f.root_id = ?`,
     ),
+    namedMany: db.prepare<[string], ImportRow>(
+      `SELECT ${IMPORT_COLUMNS} FROM files f WHERE f.name COLLATE NOCASE IN (SELECT value FROM json_each(?))`,
+    ),
     // Keyset by id: a file renamed meanwhile keeps its place. Ordered and limited as a whole, the
     // compound merges the `file_tags` primary key with `files_favorite`, both walked in id order,
     // and stops at the limit. Ordering by `page.file_id` keeps the order of the page, where `f.id`
@@ -410,22 +416,25 @@ function prepareStatements(db: Db) {
              f.missing_since
       FROM files f JOIN roots r ON r.id = f.root_id
       WHERE f.id = ?`),
-    thumbInfo: db.prepare<[number], ThumbInfoRow>(`
-      SELECT id, root_id, path, ext, kind, thumb_state, missing_since IS NOT NULL AS missing
-      FROM files WHERE id = ?`),
+    thumbInfo: db.prepare<[number], ThumbInfoRow>(
+      `SELECT ${THUMB_INFO_COLUMNS} FROM files WHERE id = ?`,
+    ),
     setThumb: db.prepare<[{ id: number; state: number } & MediaParams]>(`
       UPDATE files SET thumb_state = @state,
         width = COALESCE(@width, width), height = COALESCE(@height, height),
         duration_ms = COALESCE(@durationMs, duration_ms), codec = COALESCE(@codec, codec)
       WHERE id = @id`),
     setThumbState: db.prepare<[number, number]>('UPDATE files SET thumb_state = ? WHERE id = ?'),
-    pending: db.prepare<[string, string, string, number], { id: number }>(`
-      SELECT id FROM files
+    pending: db.prepare<[string, string, string, number], ThumbInfoRow>(`
+      SELECT ${THUMB_INFO_COLUMNS} FROM files
       WHERE thumb_state = 0 AND missing_since IS NULL AND kind = ?
         AND root_id NOT IN (SELECT value FROM json_each(?))
         AND id NOT IN (SELECT value FROM json_each(?))
       ORDER BY mtime_ms DESC
       LIMIT ?`),
+    existingIds: db.prepare<[string], { id: number }>(
+      'SELECT id FROM files WHERE id IN (SELECT value FROM json_each(?))',
+    ),
     countPending: db.prepare<[], { count: number }>(
       'SELECT COUNT(*) AS count FROM files WHERE thumb_state = 0 AND missing_since IS NULL',
     ),
@@ -642,6 +651,14 @@ export class FilesRepository {
     return this.statements.named.all(name, rootId).map(toImportCandidate);
   }
 
+  /** Present and missing files in any root whose name is in `names`, ASCII letters in any case. */
+  namedMany(names: readonly string[]): ImportCandidate[] {
+    if (names.length === 0) {
+      return [];
+    }
+    return this.statements.namedMany.all(JSON.stringify(names)).map(toImportCandidate);
+  }
+
   /**
    * Up to `limit` files that a tags export writes, tagged or favorites, present or missing, with an
    * id above `afterId`, by id.
@@ -715,18 +732,7 @@ export class FilesRepository {
 
   thumbInfo(id: number): ThumbInfo | null {
     const row = this.statements.thumbInfo.get(id);
-    if (!row) {
-      return null;
-    }
-    return {
-      id: row.id,
-      rootId: row.root_id,
-      path: row.path,
-      ext: row.ext,
-      kind: row.kind,
-      thumbState: row.thumb_state as ThumbState,
-      missing: row.missing === 1,
-    };
+    return row ? toThumbInfo(row) : null;
   }
 
   setThumb(id: number, state: ThumbState, media: MediaInfo | null = null): void {
@@ -750,10 +756,18 @@ export class FilesRepository {
     offlineRoots: Iterable<number>,
     exclude: Iterable<number>,
     limit: number,
-  ): number[] {
+  ): ThumbInfo[] {
     return this.statements.pending
       .all(kind, jsonIds(offlineRoots), jsonIds(exclude), limit)
-      .map((row) => row.id);
+      .map(toThumbInfo);
+  }
+
+  /** The subset of `ids` currently indexed in `files`. */
+  existingIds(ids: readonly number[]): Set<number> {
+    if (ids.length === 0) {
+      return new Set();
+    }
+    return new Set(this.statements.existingIds.all(jsonIds(ids)).map((row) => row.id));
   }
 
   countPendingThumbnails(): number {
@@ -874,6 +888,18 @@ function toTaggedFile(row: TaggedRow): TaggedFileRow {
 
 function toSnapshot(row: SnapshotRow): FileSnapshot {
   return { ...row, missing: row.missing === 1 };
+}
+
+function toThumbInfo(row: ThumbInfoRow): ThumbInfo {
+  return {
+    id: row.id,
+    rootId: row.root_id,
+    path: row.path,
+    ext: row.ext,
+    kind: row.kind,
+    thumbState: row.thumb_state as ThumbState,
+    missing: row.missing === 1,
+  };
 }
 
 function toSummary(row: SummaryRow, offlineRoots: ReadonlySet<number>): FileSummary {

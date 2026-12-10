@@ -2019,4 +2019,20 @@ describe('TagsRepository.list', () => {
     editedTag(tags.renameTag(idOf(tags, 'Union'), 'Marseille', false));
     expect(names()).toEqual(['France', 'Marseille', 'Paris']);
   });
+
+  it('reads sorted tag refs for multiple files in one batch and omits untagged files', () => {
+    const { tags, addFile } = createCheckedLibrary();
+    const first = addFile('first.jpg');
+    const second = addFile('second.jpg');
+    const untagged = addFile('untagged.jpg');
+    tags.addToFiles([first], ['Paris', 'France']);
+    tags.addToFiles([second], ['France']);
+
+    const refs = tags.refsForFiles([first, second, untagged]);
+
+    expect(refs.get(first)?.map((ref) => ref.name)).toEqual(['France', 'Paris']);
+    expect(refs.get(second)?.map((ref) => ref.name)).toEqual(['France']);
+    expect(refs.has(untagged)).toBe(false);
+    expect(tags.refsForFiles([])).toEqual(new Map());
+  });
 });

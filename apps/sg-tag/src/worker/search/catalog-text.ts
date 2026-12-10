@@ -94,6 +94,17 @@ export class CatalogTextIndex {
         codePoints(text) < 3
           ? this.byShortText.all(text, text)
           : this.byPhrase.all(ftsPhrase(text));
+      const pending: CatalogRow[] = [];
+      for (const key of keys) {
+        const row = this.rows[key - 1];
+        if (row && !locations.has(key)) {
+          pending.push(row);
+        }
+      }
+      if (pending.length > 0) {
+        locator ??= makeLocator();
+        locator.prefetch(pending);
+      }
       for (const key of keys) {
         const row = this.rows[key - 1];
         if (!row) {

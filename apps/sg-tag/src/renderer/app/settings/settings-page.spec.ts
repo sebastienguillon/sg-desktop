@@ -65,6 +65,7 @@ describe('SettingsPage', () => {
   let roots: LibraryRoot[];
   let lastExport: TagExportRecord | null;
   let exportTags: DesktopBridge['exportTags'];
+  let pickFolder: DesktopBridge['pickFolder'];
 
   const render = async (): Promise<void> => {
     await settle();
@@ -113,11 +114,19 @@ describe('SettingsPage', () => {
     worker.respond('removeRoot', () => undefined);
     worker.respond('getCatalog', () => null);
     exportTags = () => Promise.resolve(exported);
+    pickFolder = () => Promise.resolve(null);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: WorkerClient, useValue: worker },
-        { provide: DESKTOP, useValue: { ...fakeDesktop, exportTags: () => exportTags() } },
+        {
+          provide: DESKTOP,
+          useValue: {
+            ...fakeDesktop,
+            exportTags: () => exportTags(),
+            pickFolder: () => pickFolder(),
+          },
+        },
       ],
     });
     await mount();
@@ -450,5 +459,63 @@ describe('SettingsPage', () => {
     expect(worker.callsTo('listRoots')).toHaveLength(2);
     expect(host.querySelectorAll('.root')).toHaveLength(1);
     expect(text(host.querySelector('app-tag-transfer .counts'))).toContain('1,300 tagged files');
+  });
+
+  it('clears an overlapping folder error and keeps Add folder usable after removing the existing folder', async () => {
+    const overlap =
+      '"/Users/seb" overlaps with "/Users/seb/Pictures". Library folders cannot be nested.';
+    pickFolder = () => Promise.resolve('/Users/seb');
+    worker.respond('addRoot', () => Promise.reject(new Error(overlap)));
+
+    button('Add folder…')?.click();
+    await render();
+    expect(text(host.querySelector('section:first-of-type [role="alert"]'))).toBe(overlap);
+    expect(button('Add folder…')?.disabled).toBe(false);
+    expect(button('Add folder…')?.hasAttribute('aria-disabled')).toBe(false);
+
+    const removing = Promise.withResolvers<undefined>();
+    worker.respond('removeRoot', () => removing.promise);
+    button('Remove', await askToRemove(pictures))?.click();
+    await render();
+    expect(host.querySelector('section:first-of-type [role="alert"]')).toBeNull();
+    expect(button('Add folder…')?.getAttribute('aria-disabled')).toBe('true');
+
+    roots = [videos];
+    worker.emit('rootsChanged', null);
+    removing.resolve(undefined);
+    await render();
+    expect(host.querySelector('section:first-of-type [role="alert"]')).toBeNull();
+    expect(button('Add folder…')?.disabled).toBe(false);
+    expect(button('Add folder…')?.hasAttribute('aria-disabled')).toBe(false);
+
+    const added: LibraryRoot = {
+      id: 3,
+      path: '/Users/seb',
+      online: true,
+      fileCount: 0,
+      taggedCount: 0,
+      favoriteCount: 0,
+    };
+    worker.respond('addRoot', () => added);
+    button('Add folder…')?.click();
+    await render();
+    expect(worker.callsTo('addRoot')).toEqual([['/Users/seb'], ['/Users/seb']]);
+    expect(host.querySelector('section:first-of-type [role="alert"]')).toBeNull();
+  });
+
+  it('clears a folder error when library folders change from elsewhere', async () => {
+    const overlap =
+      '"/Users/seb" overlaps with "/Users/seb/Pictures". Library folders cannot be nested.';
+    pickFolder = () => Promise.resolve('/Users/seb');
+    worker.respond('addRoot', () => Promise.reject(new Error(overlap)));
+
+    button('Add folder…')?.click();
+    await render();
+    expect(text(host.querySelector('section:first-of-type [role="alert"]'))).toBe(overlap);
+
+    roots = [videos];
+    worker.emit('rootsChanged', null);
+    await render();
+    expect(host.querySelector('section:first-of-type [role="alert"]')).toBeNull();
   });
 });

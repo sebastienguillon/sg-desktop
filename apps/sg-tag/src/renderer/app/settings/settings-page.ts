@@ -50,6 +50,7 @@ export class SettingsPage {
   private readonly revision = signal(0);
   private readonly removeConfirm = viewChild(Confirm);
   private lastConfirmedId: number | null = null;
+  private picking = false;
   protected readonly returnToRemove = (): HTMLElement | null =>
     this.lastConfirmedId === null
       ? null
@@ -81,7 +82,8 @@ export class SettingsPage {
     return new Set(roots.filter((root) => !root.online).map((root) => root.path));
   });
   protected readonly error = signal<string | null>(null);
-  protected readonly busy = signal(false);
+  private readonly pending = signal(0);
+  protected readonly busy = computed(() => this.pending() > 0);
   /** Root awaiting confirmation of its removal. */
   protected readonly confirming = signal<number | null>(null);
   /**
@@ -95,14 +97,24 @@ export class SettingsPage {
 
   constructor() {
     const unsubscribe = this.worker.on('rootsChanged', () => {
+      this.error.set(null);
       this.revision.update((value) => value + 1);
     });
     this.destroyRef.onDestroy(unsubscribe);
   }
 
   protected async addFolder(): Promise<void> {
+    if (this.busy() || this.picking) {
+      return;
+    }
     this.error.set(null);
-    const path = await this.desktop.pickFolder();
+    this.picking = true;
+    let path: string | null;
+    try {
+      path = await this.desktop.pickFolder();
+    } finally {
+      this.picking = false;
+    }
     if (path !== null) {
       await this.run(() => this.worker.call('addRoot', path));
     }
@@ -144,7 +156,7 @@ export class SettingsPage {
    * tags transfer, which starts no export until the folder is gone, also once Settings is left.
    */
   protected async remove(root: LibraryRoot): Promise<void> {
-    if (this.transfer.exportRunning()) {
+    if (this.busy() || this.transfer.exportRunning()) {
       return;
     }
     this.confirming.set(null);
@@ -156,13 +168,14 @@ export class SettingsPage {
   }
 
   private async run(action: () => Promise<unknown>): Promise<void> {
-    this.busy.set(true);
+    this.error.set(null);
+    this.pending.update((count) => count + 1);
     try {
       await action();
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : String(error));
     } finally {
-      this.busy.set(false);
+      this.pending.update((count) => count - 1);
     }
   }
 }

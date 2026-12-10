@@ -94,8 +94,7 @@
               <button
                 type="button"
                 class="button danger"
-                [disabled]="busy()"
-                [attr.aria-disabled]="transfer.exportRunning() ? 'true' : null"
+                [attr.aria-disabled]="busy() || transfer.exportRunning() ? 'true' : null"
                 (click)="remove(root)"
               >
                 Remove
@@ -119,7 +118,12 @@
       }
     </ul>
 
-    <button type="button" class="button primary" [disabled]="busy()" (click)="addFolder()">
+    <button
+      type="button"
+      class="button primary"
+      [attr.aria-disabled]="busy() ? 'true' : null"
+      (click)="addFolder()"
+    >
       <kit-icon name="plus" /> Add folder…
     </button>
     @if (error(); as message) {

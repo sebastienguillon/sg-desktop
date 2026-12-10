@@ -5,8 +5,31 @@ import type { LibraryApi, LibraryEvents } from '@shared/worker-api';
 
 type Responder = (...args: never[]) => unknown;
 
+export interface FakeWorkerClientOptions {
+  /** Rejects unscripted calls immediately instead of leaving them pending until `reconnect()`. */
+  readonly strict?: boolean;
+}
+
+function toError(error: unknown): Error {
+  if (error instanceof Error) {
+    return error;
+  }
+  if (typeof error === 'object' && error !== null) {
+    const record = error as { readonly name?: unknown; readonly message?: unknown };
+    if (typeof record.message === 'string') {
+      const wrapped = new Error(record.message);
+      if (typeof record.name === 'string') {
+        wrapped.name = record.name;
+      }
+      return wrapped;
+    }
+  }
+  return new Error(String(error));
+}
+
 /** Stands in for `WorkerClient`: scripted responses, recorded calls, emitted events. */
 export class FakeWorkerClient {
+  private readonly strict: boolean;
   private readonly connections = signal(1);
   readonly generation = this.connections.asReadonly();
   readonly calls: { readonly method: keyof LibraryApi; readonly args: readonly unknown[] }[] = [];
@@ -14,7 +37,11 @@ export class FakeWorkerClient {
   private readonly listeners = new Map<keyof LibraryEvents, Set<(payload: never) => void>>();
   private readonly pending = new Set<(error: Error) => void>();
 
-  /** Unscripted methods return a promise that never settles. */
+  constructor(options: FakeWorkerClientOptions = {}) {
+    this.strict = options.strict ?? false;
+  }
+
+  /** Unscripted methods return a promise that never settles until `reconnect()`, unless `strict` is set. */
   respond<K extends keyof LibraryApi>(
     method: K,
     responder: (
@@ -28,32 +55,49 @@ export class FakeWorkerClient {
     method: K,
     ...args: RpcArgs<LibraryApi, K>
   ): Promise<RpcResult<LibraryApi, K>> {
-    this.calls.push({ method, args });
+    let wireArgs: RpcArgs<LibraryApi, K>;
+    try {
+      wireArgs = structuredClone(args);
+    } catch (error: unknown) {
+      return Promise.reject(toError(error));
+    }
+    this.calls.push({ method, args: wireArgs });
     const responder = this.responders.get(method) as
       | ((
           ...a: RpcArgs<LibraryApi, K>
         ) => RpcResult<LibraryApi, K> | Promise<RpcResult<LibraryApi, K>>)
       | undefined;
-    if (!responder) {
-      return new Promise<RpcResult<LibraryApi, K>>((_resolve, reject) => {
-        this.pending.add(reject);
-      });
+    if (responder === undefined && this.strict) {
+      return Promise.reject(new Error(`Unscripted worker call: ${method}`));
     }
     return new Promise<RpcResult<LibraryApi, K>>((resolve, reject) => {
-      const onDisconnect = (error: Error): void => {
+      const fail = (error: Error): void => {
+        this.pending.delete(fail);
         reject(error);
       };
-      this.pending.add(onDisconnect);
-      Promise.resolve(responder(...args)).then(
-        (value) => {
-          this.pending.delete(onDisconnect);
-          resolve(value);
-        },
-        (error: unknown) => {
-          this.pending.delete(onDisconnect);
-          reject(error instanceof Error ? error : new Error(String(error)));
-        },
-      );
+      this.pending.add(fail);
+      if (responder === undefined) {
+        return;
+      }
+      Promise.resolve()
+        .then(() => responder(...structuredClone(wireArgs)))
+        .then(
+          (value) => {
+            if (!this.pending.delete(fail)) {
+              return;
+            }
+            try {
+              resolve(structuredClone(value));
+            } catch (error: unknown) {
+              reject(toError(error));
+            }
+          },
+          (error: unknown) => {
+            if (this.pending.delete(fail)) {
+              reject(toError(error));
+            }
+          },
+        );
     });
   }
 
@@ -74,21 +118,24 @@ export class FakeWorkerClient {
     return () => set.delete(listener);
   }
 
-  /** As when the indexer restarts and a new port arrives. */
+  /** As when the indexer restarts and a new port arrives: rejects in-flight calls first. */
   reconnect(): void {
     const error = new Error('The worker restarted.');
-    for (const reject of [...this.pending]) {
-      reject(error);
+    for (const fail of [...this.pending]) {
+      fail(error);
     }
-    this.pending.clear();
     this.connections.update((count) => count + 1);
   }
 
   emit<K extends keyof LibraryEvents>(name: K, payload: LibraryEvents[K]): void {
+    const wirePayload = structuredClone(payload);
     const set = this.listeners.get(name) as Set<(payload: LibraryEvents[K]) => void> | undefined;
-    set?.forEach((listener) => {
-      listener(payload);
-    });
+    if (!set) {
+      return;
+    }
+    for (const listener of [...set]) {
+      listener(structuredClone(wirePayload));
+    }
   }
 }
 

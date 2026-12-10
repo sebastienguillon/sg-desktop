@@ -1,3 +1,7 @@
+:host {
+  display: block;
+}
+
 /* Under the checkbox's label, which it depends on. */
 .target {
   display: grid;

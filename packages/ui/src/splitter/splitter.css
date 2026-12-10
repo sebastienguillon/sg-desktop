@@ -4,6 +4,7 @@
  * when hovered, grabbed or focused.
  */
 :host {
+  display: block;
   position: relative;
   z-index: 1;
   flex: none;

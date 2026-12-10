@@ -1,3 +1,7 @@
+:host {
+  display: block;
+}
+
 .field {
   display: grid;
   gap: 4px;

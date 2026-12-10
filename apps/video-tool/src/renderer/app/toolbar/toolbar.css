@@ -1,3 +1,7 @@
+:host {
+  display: block;
+}
+
 .confirm {
   display: flex;
   align-items: center;

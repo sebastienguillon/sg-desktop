@@ -135,4 +135,24 @@ describe('VideoPreview', () => {
     expect(host.querySelector('video')).toBeNull();
     expect(host.querySelector('button.play')).not.toBeNull();
   });
+
+  it('bounds the preview grid cell so tall videos and posters fit inside without cropping', async () => {
+    await show(clip);
+    const hostStyle = getComputedStyle(host);
+    expect(hostStyle.gridTemplateColumns).toBe('minmax(0px, 1fr)');
+    expect(hostStyle.gridTemplateRows).toBe('minmax(0px, 1fr)');
+    const posterStyle = getComputedStyle(host.querySelector('img')!);
+    expect(posterStyle.minWidth).toBe('0px');
+    expect(posterStyle.minHeight).toBe('0px');
+    expect(posterStyle.objectFit).toBe('contain');
+
+    host.querySelector<HTMLButtonElement>('button.play')?.click();
+    await fixture.whenStable();
+    const videoStyle = getComputedStyle(host.querySelector('video')!);
+    expect(videoStyle.width).toBe('100%');
+    expect(videoStyle.height).toBe('100%');
+    expect(videoStyle.minWidth).toBe('0px');
+    expect(videoStyle.minHeight).toBe('0px');
+    expect(videoStyle.objectFit).toBe('contain');
+  });
 });

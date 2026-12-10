@@ -39,6 +39,9 @@ kbd {
 
 .preview {
   display: grid;
+  /* Bound the single cell to the 4:3 box so tall media fits inside instead of overflowing it. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-m);
@@ -49,6 +52,8 @@ kbd {
 .preview img {
   max-width: 100%;
   max-height: 100%;
+  min-width: 0;
+  min-height: 0;
   object-fit: contain;
 }
 

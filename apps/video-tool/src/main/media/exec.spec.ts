@@ -42,7 +42,7 @@ describe('streamToolLines', () => {
   it('rejects with bounded stderr when the tool exits with an error', async () => {
     const error = await streamToolLines(
       process.execPath,
-      ['-e', "process.stderr.write('x'.repeat(100000) + 'TAIL'); process.exit(2);"],
+      ['-e', "process.stderr.write('x'.repeat(100000) + 'TAIL', () => { process.exit(2); });"],
       { timeoutMs: 10_000 },
       () => undefined,
     ).catch((caught: unknown) => caught);

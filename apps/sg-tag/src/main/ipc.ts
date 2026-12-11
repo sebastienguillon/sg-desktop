@@ -2,13 +2,15 @@ import type { WorkerHost } from '@sg/electron-kit/main';
 import { assertTrustedSender, isTrustedSender } from '@sg/electron-kit/main';
 import type { DesktopBridge } from '@shared/desktop-api';
 import { IpcChannel } from '@shared/desktop-api';
+import type { FileContextMenuAction, FileContextMenuRequest } from '@shared/model';
+import { trashLabel } from '@shared/trash';
 import type { WorkerHostApi } from '@shared/worker-api';
-import type { IpcMainInvokeEvent } from 'electron';
-import { app, BrowserWindow, dialog, ipcMain, net, shell } from 'electron';
+import type { IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, shell } from 'electron';
 import path from 'node:path';
 import { latestFfmpegRelease } from './ffmpeg-release';
 import { exportFileName, exportTags, TAGS_EXPORT_FILTER } from './tag-transfer';
-import { trashFile } from './trash';
+import { trashFile, trashFiles } from './trash';
 
 /** Bridge methods the main process answers via `ipcMain.handle`. */
 type InvokeMethod = Exclude<keyof DesktopBridge & keyof typeof IpcChannel, 'requestWorkerPort'>;
@@ -20,6 +22,115 @@ export function parseFileId(value: unknown): number {
     throw new Error('Invalid id.');
   }
   return value;
+}
+
+/** Non-empty array of positive safe integer file ids; throws for anything else. */
+export function parseFileIds(value: unknown): number[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error('Invalid ids.');
+  }
+  return value.map((item) => parseFileId(item));
+}
+
+/** Runtime validation of the context menu descriptor passed by the renderer. */
+export function parseContextMenuRequest(value: unknown): FileContextMenuRequest {
+  if (typeof value !== 'object' || value === null) {
+    throw new Error('Invalid context menu request.');
+  }
+  const candidate = value as Record<string, unknown>;
+  const count = candidate['count'];
+  const canOpen = candidate['canOpen'];
+  const canReveal = candidate['canReveal'];
+  const allFavorites = candidate['allFavorites'];
+  const canDelete = candidate['canDelete'];
+  const missingOnly = candidate['missingOnly'];
+  if (
+    typeof count !== 'number' ||
+    !Number.isSafeInteger(count) ||
+    count <= 0 ||
+    typeof canOpen !== 'boolean' ||
+    typeof canReveal !== 'boolean' ||
+    typeof allFavorites !== 'boolean' ||
+    typeof canDelete !== 'boolean' ||
+    typeof missingOnly !== 'boolean'
+  ) {
+    throw new Error('Invalid context menu request.');
+  }
+  return { count, canOpen, canReveal, allFavorites, canDelete, missingOnly };
+}
+
+function revealMenuLabel(platform: string): string {
+  switch (platform) {
+    case 'darwin':
+      return 'Show in Finder';
+    case 'win32':
+      return 'Show in Explorer';
+    default:
+      return 'Show in folder';
+  }
+}
+
+function deleteMenuLabel(request: FileContextMenuRequest, platform: string): string {
+  const trash = trashLabel(platform);
+  if (request.missingOnly) {
+    return request.count === 1
+      ? 'Remove from library…'
+      : `Remove ${request.count.toLocaleString('en-US')} files from library…`;
+  }
+  return request.count === 1
+    ? `Move to ${trash}…`
+    : `Move ${request.count.toLocaleString('en-US')} files to ${trash}…`;
+}
+
+function popupFileContextMenu(
+  owner: BrowserWindow,
+  request: FileContextMenuRequest,
+  platform: string,
+): Promise<FileContextMenuAction | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (action: FileContextMenuAction | null): void => {
+      if (!settled) {
+        settled = true;
+        resolve(action);
+      }
+    };
+    const template: MenuItemConstructorOptions[] = [];
+    if (request.count === 1) {
+      template.push(
+        { label: 'Open', enabled: request.canOpen, click: () => finish('open') },
+        {
+          label: revealMenuLabel(platform),
+          enabled: request.canReveal,
+          click: () => finish('reveal'),
+        },
+        { type: 'separator' },
+      );
+    }
+    template.push(
+      {
+        label: request.allFavorites ? 'Remove from favorites' : 'Add to favorites',
+        click: () => finish('favorite'),
+      },
+      { type: 'separator' },
+      {
+        label: deleteMenuLabel(request, platform),
+        enabled: request.canDelete,
+        click: () => finish('delete'),
+      },
+    );
+    const menu = Menu.buildFromTemplate(template);
+    // Defer the null fallback one tick: on Windows Electron, popup's callback can run just before
+    // the clicked item's handler.
+    menu.popup({
+      window: owner,
+      callback: () => {
+        setTimeout(() => {
+          finish(null);
+        }, 0);
+      },
+    });
+  });
 }
 
 /**
@@ -90,6 +201,19 @@ export function registerIpc(
 
   handle('trashFile', async (_event, id) => {
     await trashFile(worker, parseFileId(id), (filePath) => shell.trashItem(filePath));
+  });
+
+  handle('trashFiles', async (_event, ids) =>
+    trashFiles(worker, parseFileIds(ids), (filePath) => shell.trashItem(filePath)),
+  );
+
+  handle('showFileContextMenu', async (event, rawRequest) => {
+    const request = parseContextMenuRequest(rawRequest);
+    const owner = ownerOf(event);
+    if (owner === null) {
+      return null;
+    }
+    return popupFileContextMenu(owner, request, process.platform);
   });
 
   handle('exportTags', async (event) => {

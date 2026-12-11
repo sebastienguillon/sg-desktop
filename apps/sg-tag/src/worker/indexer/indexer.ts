@@ -146,6 +146,35 @@ export class Indexer {
     this.emit(await this.enqueue(() => this.reconciler.forget(id)));
   }
 
+  /**
+   * Settles a batch of arbitrary deletions: cancels expectations for `failed` immediately, drops
+   * `trashed` files that are gone from disk, and drops `forgotten` files that are still missing.
+   */
+  async forgetMany(
+    trashed: readonly number[],
+    forgotten: readonly number[],
+    failed: readonly number[],
+  ): Promise<void> {
+    for (const id of failed) {
+      this.reconciler.cancelDeletion(id);
+    }
+    if (trashed.length === 0 && forgotten.length === 0) {
+      return;
+    }
+    const changes = await this.enqueue(async (): Promise<ChangeSet> => {
+      const deleted: number[] = [];
+      for (const id of trashed) {
+        const settled = await this.reconciler.forget(id);
+        deleted.push(...settled.deleted);
+      }
+      if (forgotten.length > 0) {
+        deleted.push(...this.files.deleteMissing(forgotten));
+      }
+      return { changed: [], deleted };
+    });
+    this.emit(changes);
+  }
+
   private isStopped(): boolean {
     return this.stopped;
   }

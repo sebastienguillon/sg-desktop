@@ -1017,4 +1017,43 @@ describe('DetailsPanel', () => {
     expect(multiTitle?.textContent).toBe('2 files selected');
     expect(multiTitle ? getComputedStyle(multiTitle).userSelect : null).not.toBe('text');
   });
+
+  it('offers general deletion for non-duplicate, missing and multi-selected files', async () => {
+    const requests: HTMLElement[] = [];
+    fixture.componentInstance.deleteRequested.subscribe((opener) => {
+      requests.push(opener);
+    });
+
+    // With identical copies present, the panel keeps only duplicate-safe trashing under Copies.
+    expect(button('Move to Trash…')).toBeUndefined();
+
+    // Without copies, Move to Trash… appears in the primary actions and emits deleteRequested.
+    await reload({ ...photo, copies: [] });
+    const singleDelete = button('Move to Trash…');
+    expect(singleDelete).toBeDefined();
+    singleDelete?.click();
+    expect(requests).toEqual([singleDelete]);
+
+    // Missing file offers Remove from library….
+    await reload({ ...photo, copies: [], missing: true });
+    expect(button('Move to Trash…')).toBeUndefined();
+    const missingDelete = button('Remove from library…');
+    expect(missingDelete).toBeDefined();
+    missingDelete?.click();
+    expect(requests).toHaveLength(2);
+
+    // Offline file hides deletion.
+    await reload({ ...photo, copies: [], missing: false, offline: true });
+    expect(button('Move to Trash…')).toBeUndefined();
+    expect(button('Remove from library…')).toBeUndefined();
+
+    // Multi-selection offers Move to Trash….
+    worker.respond('getSelectionTags', () => []);
+    TestBed.inject(LibraryStore).selection.set(new Set([photo.id, 4]));
+    await render();
+    const multiDelete = button('Move to Trash…');
+    expect(multiDelete).toBeDefined();
+    multiDelete?.click();
+    expect(requests).toHaveLength(3);
+  });
 });

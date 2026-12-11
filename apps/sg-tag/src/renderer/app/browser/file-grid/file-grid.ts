@@ -60,6 +60,10 @@ export class FileGrid {
 
   /** The user pressed T: move focus to the tag editor. */
   readonly tagRequested = output();
+  /** The user pressed Delete (or ⌘+Backspace on macOS) to delete the current selection. */
+  readonly deleteRequested = output();
+  /** The user right-clicked a tile: open the native context menu for the selection. */
+  readonly contextMenuRequested = output();
 
   private readonly viewport = viewChild.required(CdkVirtualScrollViewport);
   private readonly width = signal(0);
@@ -154,6 +158,11 @@ export class FileGrid {
     }
   }
 
+  /** Returns keyboard focus to the grid viewport without altering the current selection. */
+  restoreFocus(): void {
+    this.viewport().elementRef.nativeElement.focus();
+  }
+
   protected onScrolled(row: number): void {
     this.firstRow.set(row);
     this.store.scrollAnchor = row * this.layout().columns;
@@ -183,6 +192,23 @@ export class FileGrid {
     if (id !== undefined) {
       this.store.open(id);
     }
+  }
+
+  protected onContextMenu(event: MouseEvent): void {
+    const index = tileIndex(event.target);
+    if (index === null) {
+      return;
+    }
+    const id = this.ids()[index];
+    if (id === undefined) {
+      return;
+    }
+    event.preventDefault();
+    if (!this.selection().has(id)) {
+      this.store.select(index, 'replace');
+    }
+    this.viewport().elementRef.nativeElement.focus();
+    this.contextMenuRequested.emit();
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -265,6 +291,31 @@ export class FileGrid {
           return;
         }
         void this.store.toggleFavorite([...this.selection()]);
+        break;
+      case 'Delete':
+        if (
+          event.ctrlKey ||
+          event.metaKey ||
+          event.altKey ||
+          event.shiftKey ||
+          this.selection().size === 0
+        ) {
+          return;
+        }
+        this.deleteRequested.emit();
+        break;
+      case 'Backspace':
+        if (
+          !this.isMac ||
+          !event.metaKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.shiftKey ||
+          this.selection().size === 0
+        ) {
+          return;
+        }
+        this.deleteRequested.emit();
         break;
       default:
         return;

@@ -1,10 +1,11 @@
 import { createLimiter } from '@sg/electron-kit/shared';
+import { trashLabel } from '@shared/trash';
 import type { DiskFile } from '../indexer/crawler';
 import { inodeOf, statFile } from '../indexer/crawler';
 import type { ContentCandidate, FilesRepository } from '../library/files-repository';
 import type { TagsRepository } from '../library/tags-repository';
 
-const TRASH = process.platform === 'win32' ? 'Recycle Bin' : 'Trash';
+const TRASH = trashLabel(process.platform);
 
 export interface TrashGuardOptions {
   readonly files: FilesRepository;

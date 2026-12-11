@@ -74,6 +74,23 @@ describe('preload', () => {
     await bridge.trashFile(12);
     expect(electron.ipcRenderer.invoke).toHaveBeenCalledWith(IpcChannel.trashFile, 12);
 
+    await bridge.trashFiles([12, 13]);
+    expect(electron.ipcRenderer.invoke).toHaveBeenCalledWith(IpcChannel.trashFiles, [12, 13]);
+
+    const menuRequest = {
+      count: 2,
+      canOpen: false,
+      canReveal: false,
+      allFavorites: false,
+      canDelete: true,
+      missingOnly: false,
+    };
+    await bridge.showFileContextMenu(menuRequest);
+    expect(electron.ipcRenderer.invoke).toHaveBeenCalledWith(
+      IpcChannel.showFileContextMenu,
+      menuRequest,
+    );
+
     await bridge.exportTags();
     expect(electron.ipcRenderer.invoke).toHaveBeenCalledWith(IpcChannel.exportTags);
 

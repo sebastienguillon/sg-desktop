@@ -179,4 +179,85 @@ describe('FileGrid', () => {
     const altArrow = await pressKey('ArrowLeft', { altKey: true });
     expect(altArrow.defaultPrevented).toBe(false);
   });
+
+  it('requests deletion on Delete and on Command+Backspace on macOS only, never on plain Backspace', async () => {
+    for (const platform of ['win32', 'linux', 'darwin']) {
+      await setup(platform);
+      let deletes = 0;
+      fixture.componentInstance.deleteRequested.subscribe(() => {
+        deletes++;
+      });
+
+      // Nothing selected: Delete does nothing.
+      const emptyDelete = await pressKey('Delete');
+      expect(emptyDelete.defaultPrevented).toBe(false);
+      expect(deletes, platform).toBe(0);
+
+      await clickTile(0);
+
+      // Plain Backspace never triggers deletion on any platform.
+      const plainBackspace = await pressKey('Backspace');
+      expect(plainBackspace.defaultPrevented).toBe(false);
+      expect(deletes, platform).toBe(0);
+
+      // Shift+Delete and Ctrl+Backspace never trigger deletion.
+      await pressKey('Delete', { shiftKey: true });
+      await pressKey('Backspace', { ctrlKey: true });
+      expect(deletes, platform).toBe(0);
+
+      // Delete triggers deletion on every platform.
+      const del = await pressKey('Delete');
+      expect(del.defaultPrevented).toBe(true);
+      expect(deletes, platform).toBe(1);
+
+      // Command+Backspace triggers deletion on macOS only.
+      const cmdBackspace = await pressKey('Backspace', { metaKey: true });
+      if (platform === 'darwin') {
+        expect(cmdBackspace.defaultPrevented).toBe(true);
+        expect(deletes, platform).toBe(2);
+      } else {
+        expect(cmdBackspace.defaultPrevented).toBe(false);
+        expect(deletes, platform).toBe(1);
+      }
+
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('updates or preserves selection on right-click and requests the tile context menu', async () => {
+    await setup('win32');
+    let menus = 0;
+    fixture.componentInstance.contextMenuRequested.subscribe(() => {
+      menus++;
+    });
+
+    // Right-clicking an unselected tile selects only that tile.
+    await clickTile(0);
+    await clickTile(1, { ctrlKey: true });
+    expect(selected()).toEqual([10, 11]);
+
+    const unselectedMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    tile(4).dispatchEvent(unselectedMenu);
+    await render();
+    expect(unselectedMenu.defaultPrevented).toBe(true);
+    expect(selected()).toEqual([14]);
+    expect(menus).toBe(1);
+
+    // Right-clicking an already-selected tile preserves the multi-selection.
+    await clickTile(5, { ctrlKey: true });
+    expect(selected()).toEqual([14, 15]);
+    const selectedMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    tile(4).dispatchEvent(selectedMenu);
+    await render();
+    expect(selectedMenu.defaultPrevented).toBe(true);
+    expect(selected()).toEqual([14, 15]);
+    expect(menus).toBe(2);
+
+    // Right-clicking empty grid space opens no file menu.
+    const emptyMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    viewport().dispatchEvent(emptyMenu);
+    await render();
+    expect(emptyMenu.defaultPrevented).toBe(false);
+    expect(menus).toBe(2);
+  });
 });

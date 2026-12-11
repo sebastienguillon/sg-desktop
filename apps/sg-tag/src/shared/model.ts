@@ -45,6 +45,59 @@ export interface FileCopy {
   readonly tags: readonly TagRef[];
 }
 
+/** What deleting the current selection would do, read before asking for confirmation. */
+export interface DeletePreview {
+  /** Selected ids still indexed in the library (on disk, missing or offline). */
+  readonly total: number;
+  /** Files on connected drives that will be moved to the Trash / Recycle Bin. */
+  readonly trashable: number;
+  /** Files already missing from disk whose library entry will be removed. */
+  readonly missing: number;
+  /** Files on disconnected drives that cannot be touched and will be skipped. */
+  readonly offline: number;
+  /** Actionable files that carry at least one tag or are favorites. */
+  readonly withMetadata: number;
+  /** Name of the single actionable file when `trashable + missing === 1`; `null` otherwise. */
+  readonly singleName: string | null;
+  /** Whether that single actionable file is already missing from disk. */
+  readonly singleMissing: boolean;
+  /** True when a tags export or import is running and deletion must wait. */
+  readonly busy: boolean;
+}
+
+/** One file that could not be moved to the Trash / Recycle Bin. */
+export interface TrashFailure {
+  readonly id: number;
+  readonly name: string;
+  readonly message: string;
+}
+
+/** Outcome of moving selected files to the Trash / Recycle Bin (or removing missing entries). */
+export interface TrashFilesResult {
+  /** Files moved to the Trash / Recycle Bin on disk and removed from the library. */
+  readonly trashed: readonly number[];
+  /** Missing files whose stale library entry was removed. */
+  readonly forgotten: readonly number[];
+  /** Files on disconnected drives left untouched. */
+  readonly skippedOffline: number;
+  /** Files that could not be moved to the Trash / Recycle Bin (kept on disk and in the library). */
+  readonly failed: readonly TrashFailure[];
+}
+
+/** State needed to build the native context menu for the current file selection. */
+export interface FileContextMenuRequest {
+  readonly count: number;
+  readonly canOpen: boolean;
+  readonly canReveal: boolean;
+  readonly allFavorites: boolean;
+  readonly canDelete: boolean;
+  /** True when a single selected file is already missing from disk. */
+  readonly missingOnly: boolean;
+}
+
+/** Command chosen from the native file context menu. */
+export type FileContextMenuAction = 'open' | 'reveal' | 'favorite' | 'delete';
+
 export interface TagRef {
   readonly id: number;
   /** The tag's name, as typed when it was made or renamed. Aliases are in `Tag.aliases`. */

@@ -26,8 +26,10 @@ Tag and retrieve the images and videos on your computer, fast. macOS, Windows an
 - Star your favorites: the star on a thumbnail (it shows on hover) or on the preview in the details
   panel, or `F` for the selection. The star in the toolbar, or `is:favorite`, lists them.
 - **Files are never modified.** Tags live in the app's own database (see [Tags and files](#tags-and-files)).
-  The only change made on disk is moving a duplicate to the Trash when you ask. Besides that, the
-  only file it writes is a tags export, where you choose.
+  The only change made on disk is moving files to the Trash or Recycle Bin when you ask and confirm
+  (`Delete`, `⌘+Backspace` on macOS, the tile context menu, the details panel, or duplicate cleanup).
+  If the system or volume does not support the Trash, SG Tag refuses instead of deleting permanently.
+  Besides that, the only file it writes is a tags export, where you choose.
 
 ## Requirements
 
@@ -111,6 +113,11 @@ byte-identical, which also means:
   those tags are taken back.
 - Folders on drives that are not connected are marked offline; their files and tags are kept, and
   their cached thumbnails stay browsable.
+- Deleting selected files (`Delete`, `⌘+Backspace` on macOS, right-click context menu, or the
+  details panel) asks for confirmation, moves online files to the Trash or Recycle Bin (refusing if
+  the volume does not support the Trash), removes already-missing entries from `library.db`, skips
+  offline drives, and cleans up auto-created tags that have no files left (tags created or edited
+  on purpose stay). Removing a file's tags and favorite state from `library.db` cannot be undone.
 
 ### Exporting and importing tags
 

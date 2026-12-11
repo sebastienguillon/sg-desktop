@@ -223,9 +223,12 @@ export class FileGrid {
         this.onCommandKey(event);
         return;
     }
+    if (event.altKey || (this.isMac && event.metaKey)) {
+      return;
+    }
     event.preventDefault();
     const index = current < 0 ? 0 : Math.min(count - 1, Math.max(0, target));
-    this.store.select(index, event.shiftKey ? 'range' : 'replace');
+    this.store.select(index, this.keySelectMode(event));
     this.scrollIntoView(index);
   }
 
@@ -239,7 +242,7 @@ export class FileGrid {
         break;
       case ' ':
         if (this.store.focusedIndex() >= 0) {
-          this.store.select(this.store.focusedIndex(), 'toggle');
+          this.store.select(this.store.focusedIndex(), this.spaceSelectMode(event));
         }
         break;
       case 'Escape':
@@ -294,9 +297,24 @@ export class FileGrid {
 
   private selectMode(event: MouseEvent): SelectMode {
     if (event.shiftKey) {
-      return 'range';
+      return this.hasModifier(event) ? 'add-range' : 'range';
     }
     return this.hasModifier(event) ? 'toggle' : 'replace';
+  }
+
+  private keySelectMode(event: KeyboardEvent): SelectMode {
+    const ctrl = !this.isMac && event.ctrlKey;
+    if (event.shiftKey) {
+      return ctrl ? 'add-range' : 'range';
+    }
+    return ctrl ? 'focus' : 'replace';
+  }
+
+  private spaceSelectMode(event: KeyboardEvent): SelectMode {
+    if (!event.shiftKey) {
+      return 'toggle';
+    }
+    return this.hasModifier(event) ? 'add-range' : 'range';
   }
 
   /** ⌘ on macOS, Ctrl elsewhere. */

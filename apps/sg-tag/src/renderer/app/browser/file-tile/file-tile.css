@@ -144,3 +144,9 @@
 :host(.selected)::after {
   box-shadow: inset 0 0 0 3px var(--accent);
 }
+
+:host(.focused.selected)::after {
+  box-shadow:
+    inset 0 0 0 3px var(--accent),
+    inset 0 0 0 5px var(--bg);
+}

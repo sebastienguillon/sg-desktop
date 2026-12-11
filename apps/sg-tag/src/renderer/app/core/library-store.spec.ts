@@ -250,6 +250,79 @@ describe('LibraryStore', () => {
     expect(store.selection().size).toBe(0);
   });
 
+  it('adds, shrinks and reverses additive ranges without dropping earlier selections', async () => {
+    const { store, worker } = setup();
+    worker.respond('search', () => result(10, 11, 12, 13, 14, 15, 16, 17, 18, 19));
+    TestBed.tick();
+    await settle();
+    const selected = (): number[] => [...store.selection()].sort((a, b) => a - b);
+
+    // First range: 1..2
+    store.select(1, 'replace');
+    store.select(2, 'range');
+    expect(selected()).toEqual([11, 12]);
+
+    // Ctrl+click 5 sets a new anchor and keeps 1..2; Ctrl+Shift+click 7 adds 5..7.
+    store.select(5, 'toggle');
+    store.select(7, 'add-range');
+    expect(selected()).toEqual([11, 12, 15, 16, 17]);
+
+    // Tightening the additive range drops only 7, keeping 1..2 and 5..6.
+    store.select(6, 'add-range');
+    expect(selected()).toEqual([11, 12, 15, 16]);
+
+    // Crossing back past anchor 5 selects 4..5 while still keeping 1..2.
+    store.select(4, 'add-range');
+    expect(selected()).toEqual([11, 12, 14, 15]);
+
+    // A plain Shift-click replaces with anchor..index (5..8).
+    store.select(8, 'range');
+    expect(selected()).toEqual([15, 16, 17, 18]);
+
+    // Moving focus without changing selection leaves the anchor and selection intact.
+    store.select(2, 'focus');
+    expect(store.focusedIndex()).toBe(2);
+    expect(selected()).toEqual([15, 16, 17, 18]);
+  });
+
+  it('keeps focus on the same item or clamps to the neighbor when the same search refreshes', async () => {
+    const { store, worker } = setup();
+    let ids = [10, 11, 12, 13, 14];
+    worker.respond('search', () => result(...ids));
+    TestBed.tick();
+    await settle();
+
+    // Focus 12 (index 2). Removing 10 before it keeps focus on 12 (now index 1).
+    store.select(2, 'replace');
+    ids = [11, 12, 13, 14];
+    worker.emit('filesChanged', { ids: [10] });
+    await settle();
+    expect(store.focusedIndex()).toBe(1);
+    expect(store.focusedId()).toBe(12);
+
+    // Removing 12 itself clamps focus to the next tile (13 at index 1).
+    ids = [11, 13, 14];
+    worker.emit('filesChanged', { ids: [12] });
+    await settle();
+    expect(store.focusedIndex()).toBe(1);
+    expect(store.focusedId()).toBe(13);
+    expect([...store.selection()]).toEqual([]);
+
+    // Removing the last tile (14) while focused clamps to the new last tile (13).
+    store.select(2, 'replace');
+    ids = [11, 13];
+    worker.emit('filesChanged', { ids: [14] });
+    await settle();
+    expect(store.focusedIndex()).toBe(1);
+    expect(store.focusedId()).toBe(13);
+
+    // A new query resets focus.
+    store.query.set('tag:vacation');
+    TestBed.tick();
+    await settle();
+    expect(store.focusedIndex()).toBe(-1);
+  });
+
   it('says why a file was not moved to the Trash, without the channel name', async () => {
     const { store } = setup({
       ...fakeDesktop,

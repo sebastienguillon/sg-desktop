@@ -1,4 +1,11 @@
-import type { CatalogStatus, TagExportResult, TagImportSource } from './model';
+import type {
+  CatalogStatus,
+  FileContextMenuAction,
+  FileContextMenuRequest,
+  TagExportResult,
+  TagImportSource,
+  TrashFilesResult,
+} from './model';
 import { MESSAGE_PREFIX } from './product';
 
 /** API the preload script exposes to the renderer as `window[BRIDGE_NAME]`. */
@@ -11,6 +18,12 @@ export interface DesktopBridge {
   readonly revealFile: (id: number) => Promise<void>;
   /** Moves a file that has an identical copy to the Trash, after giving its tags to the copy. */
   readonly trashFile: (id: number) => Promise<void>;
+  /** Moves arbitrary selected files to the Trash / Recycle Bin and removes missing entries. */
+  readonly trashFiles: (ids: readonly number[]) => Promise<TrashFilesResult>;
+  /** Shows the native context menu for the selected files and returns the chosen action, if any. */
+  readonly showFileContextMenu: (
+    request: FileContextMenuRequest,
+  ) => Promise<FileContextMenuAction | null>;
   /** Asks where to save, then exports the tags of every tagged file there; `null` if canceled. */
   readonly exportTags: () => Promise<TagExportResult | null>;
   /**
@@ -40,6 +53,8 @@ export const IpcChannel = {
   openFile: 'shell:open-file',
   revealFile: 'shell:reveal-file',
   trashFile: 'shell:trash-file',
+  trashFiles: 'shell:trash-files',
+  showFileContextMenu: 'menu:file-context',
   exportTags: 'tags:export',
   openTagImport: 'tags:open-import',
   openTagStudioImport: 'tags:open-tagstudio-import',

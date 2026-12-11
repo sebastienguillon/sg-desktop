@@ -967,6 +967,62 @@ describe('Library', () => {
     expect(await readdir(backupsDir).catch(() => [])).toEqual([]);
   });
 
+  it('deletes arbitrary files, removes orphan auto-created tags, keeps purpose-built tags and removes missing entries', async () => {
+    await addTaggedFolders();
+    const ids = await allFiles();
+    const [a, b, c] = ids;
+    expect(a).toBeDefined();
+    expect(b).toBeDefined();
+    expect(c).toBeDefined();
+
+    // Auto-created tag `only-a` (kept = 0) vs purpose-built tag `curated` (kept = 1).
+    await library.handlers.addTags([a!], ['only-a']);
+    await library.handlers.createTag('curated');
+    await library.handlers.addTags([a!], ['curated']);
+    const events = listen();
+
+    // Prepare, remove file on disk as shell.trashItem would, then settle.
+    const prepared = await library.hostHandlers.prepareDeleteFiles([a!]);
+    expect(prepared.toTrash.map((item) => item.id)).toEqual([a!]);
+    await rm(prepared.toTrash[0]!.path);
+    await library.hostHandlers.settleDeleteFiles({ trashed: [a!], forgotten: [], failed: [] });
+
+    expect(await found('')).toEqual(['b.jpg', 'c.jpg']);
+    const tagNames = (await library.handlers.listTags()).map((tag) => tag.name);
+    expect(tagNames).not.toContain('only-a');
+    expect(tagNames).toContain('curated');
+    expect(tagNames).toContain('t');
+    expect(events()).toEqual(expect.arrayContaining(['tagsChanged', 'rootsChanged']));
+
+    // Delete `b.jpg` externally so it becomes missing, then forget it through the delete flow.
+    await rm(file('Pictures', 'b.jpg'));
+    await vi.waitFor(async () => {
+      expect(await found('is:missing')).toEqual(['b.jpg']);
+    }, WAIT);
+    const missingPrepared = await library.hostHandlers.prepareDeleteFiles([b!]);
+    expect(missingPrepared).toEqual({ toTrash: [], toForget: [b!], skippedOffline: 0 });
+    await library.hostHandlers.settleDeleteFiles({ trashed: [], forgotten: [b!], failed: [] });
+    expect(await found('is:missing')).toEqual([]);
+    expect(await library.handlers.getDetails(b!)).toBeNull();
+  });
+
+  it('refuses to export tags while files are being deleted, and settles expectations on failure', async () => {
+    await addTaggedFolders();
+    const [a] = await allFiles();
+    const prepared = await library.hostHandlers.prepareDeleteFiles([a!]);
+    expect(prepared.toTrash).toHaveLength(1);
+
+    await expect(
+      call(() => library.hostHandlers.exportTags(file('tags.jsonl'), APP)),
+    ).rejects.toThrow('Files are being deleted: export the tags once that is done.');
+
+    // Trashing failed: file stays indexed and exports become available again.
+    await library.hostHandlers.settleDeleteFiles({ trashed: [], forgotten: [], failed: [a!] });
+    expect(await found('')).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+    const exported = await library.hostHandlers.exportTags(file('tags.jsonl'), APP);
+    expect(exported.files).toBe(3);
+  });
+
   it('exercises SQLite, sharp, and the file watcher in hostHandlers.smokeCheck', async () => {
     const report = await library.hostHandlers.smokeCheck();
     expect(report.sqliteVersion).toMatch(/^\d+\.\d+/);

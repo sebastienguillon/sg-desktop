@@ -19,17 +19,20 @@ library folders the user picks, keeps that index live, and lets them find any fi
 name, folder, tag or property, then tag one file or many at once.
 
 Success: finding a file or a set of files takes seconds, tagging is quick enough to do as a habit,
-and nothing about the files on disk changes unless the user asks to trash a duplicate.
+and files on disk are never modified and only move to the Trash when the user explicitly confirms.
 
 ## Positioning
 
 Four commitments define SG Tag, and future work must not trade any of them away:
 
 - **Files are never modified.** Tags live only in the app's own database (`library.db` in the data
-  folder): no sidecar files, no metadata written into files. The one change SG Tag makes on disk is
-  moving a duplicate to the Trash, when the user asks, after checking that an identical copy stays
-  on disk and giving it the duplicate's tags. Besides that, the only file SG Tag writes outside its
-  data folder is a tags export, to the place the user chooses in a save dialog.
+  folder): no sidecar files, no metadata written into files. The only change SG Tag makes on disk
+  is moving files to the Trash or Recycle Bin when the user explicitly asks and confirms: either
+  selected files (removing their entries and unused auto-created tags from the library), or a
+  duplicate from the details panel (after checking that an identical copy stays on disk and giving
+  it the duplicate's tags). If the system or volume does not support the Trash, SG Tag refuses
+  rather than deleting permanently. Besides that, the only file SG Tag writes outside its data
+  folder is a tags export, to the place the user chooses in a save dialog.
 - **Speed.** Search filters on every keystroke, and stays instant on large libraries.
 - **Folders as they are.** No importing of media and no managed library: SG Tag indexes existing
   folders in place, watches them, and adapts to the file system rather than reorganizing it. A file
@@ -95,7 +98,16 @@ Four commitments define SG Tag, and future work must not trade any of them away:
 - Search syntax: free text, `"exact phrase"`, `tag:`, `type:`, `ext:`, `size:`, `in:`, `is:`
   (`untagged`, `tagged`, `missing`, `offline`, `duplicate`, `favorite`), and a leading `-` to
   exclude.
-- Keyboard: ⌘/Ctrl-F or `/` to search, `T` to tag the selection, `F` to star it, ⌘/Ctrl-Shift-T
+- Deleting files: pressing `Delete` in the grid (or `⌘+Backspace` on macOS; never plain
+  `Backspace`), right-clicking a tile for the context menu, or clicking the delete button in the
+  details panel opens a confirmation dialog stating the file name or selected count and warning
+  that removing tags and favorites in SG Tag cannot be undone. Confirmed files move to the Trash
+  (Recycle Bin on Windows) and are removed from `library.db` along with unused auto-created tags
+  (tags made or edited on purpose stay); missing files (`is:missing`) are removed from `library.db`;
+  files on disconnected drives are skipped. If the OS Trash is unavailable or fails, files stay on
+  disk and in the library and the failure is reported.
+- Keyboard: ⌘/Ctrl-F or `/` to search, `T` to tag the selection, `F` to star it, `Delete` (and
+  `⌘+Backspace` on macOS) to delete the selection, ⌘/Ctrl-Shift-T
   for the tags page
   and ⌘/Ctrl-, for Settings (both from any page, matched on the character typed), and grid
   navigation and multi-selection (click, Shift-click, ⌘/Ctrl-click, ⌘/Ctrl+Shift-click, and
@@ -174,10 +186,11 @@ Four commitments define SG Tag, and future work must not trade any of them away:
 
 ## Product Principles
 
-1. **The user's files are theirs.** SG Tag reads files; it never writes or renames them, and the
-   only file it moves is a duplicate the user sends to the Trash, once an identical copy is safe on
-   disk with its tags. When an action loses tags (removing a library folder), say so plainly before
-   it happens.
+1. **The user's files are theirs.** SG Tag reads files; it never writes or renames them, and only
+   moves files to the Trash or Recycle Bin when the user explicitly confirms (never falling back to
+   permanent deletion). Duplicate trashing from the details panel also checks that an identical
+   copy stays on disk with its tags. When an action loses tags (deleting files or removing a
+   library folder), say so plainly before it happens.
 2. **Instant is the feature.** A change that makes search, scrolling or tagging feel slower is a
    regression, whatever it adds.
 3. **The file system stays in charge.** Follow what happens on disk (renames, moves, missing files,

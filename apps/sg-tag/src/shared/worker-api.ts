@@ -3,7 +3,9 @@ import type {
   CatalogFilters,
   CatalogStatus,
   CatalogTextMatch,
+  DeletePreview,
   Diagnostics,
+  FileContextMenuRequest,
   FileDetails,
   FileSummary,
   IndexStatus,
@@ -99,6 +101,10 @@ export interface LibraryApi {
   readonly findDuplicates: () => number;
   /** Gives a file and each of its identical copies the tags of all of them. */
   readonly shareTagsWithCopies: (fileId: number) => void;
+  /** Summarizes what deleting `fileIds` would do, writing nothing. */
+  readonly previewDelete: (fileIds: readonly number[]) => DeletePreview;
+  /** Computes native context menu enablement for `fileIds`; `null` when none is indexed. */
+  readonly fileContextMenu: (fileIds: readonly number[]) => FileContextMenuRequest | null;
   readonly listRoots: () => readonly LibraryRoot[];
   readonly addRoot: (path: string) => LibraryRoot;
   readonly removeRoot: (id: number) => void;
@@ -178,6 +184,28 @@ export type ThumbnailSource =
   | { readonly kind: 'system'; readonly sourcePath: string }
   | { readonly kind: 'none' };
 
+/** A present file the main process is about to move to the Trash / Recycle Bin. */
+export interface PreparedDeleteFile {
+  readonly id: number;
+  readonly name: string;
+  readonly path: string;
+}
+
+/** Batch validated by the worker before the main process calls `shell.trashItem`. */
+export interface PreparedDelete {
+  readonly toTrash: readonly PreparedDeleteFile[];
+  /** Missing files (already absent on disk) to drop from SQLite once settled. */
+  readonly toForget: readonly number[];
+  readonly skippedOffline: number;
+}
+
+/** Outcome reported by the main process back to the worker after trying to trash a batch. */
+export interface DeleteSettlement {
+  readonly trashed: readonly number[];
+  readonly forgotten: readonly number[];
+  readonly failed: readonly number[];
+}
+
 /** Native addon self-check reported during packaged boot smoke tests. */
 export interface WorkerSmokeReport {
   readonly sqliteVersion: string;
@@ -203,6 +231,16 @@ export interface WorkerHostApi {
    * gone; if it stays, takes back the tags its copies were given for it.
    */
   readonly forgetFile: (id: number, trashed: boolean) => void;
+  /**
+   * Before moving arbitrary files to the Trash: resolves paths for online present files (marking
+   * them expected to vanish), collects missing ids to drop, and counts skipped offline files.
+   */
+  readonly prepareDeleteFiles: (ids: readonly number[]) => PreparedDelete;
+  /**
+   * After attempting to trash a batch: drops trashed and missing entries from the library, cancels
+   * expectations for failed files, and cleans up orphaned auto-created tags.
+   */
+  readonly settleDeleteFiles: (settlement: DeleteSettlement) => void;
   /**
    * Writes every tagged file and its tags to `destination`, the file chosen in the save dialog:
    * the whole export is written in the data folder first, so a failure never leaves a file cut

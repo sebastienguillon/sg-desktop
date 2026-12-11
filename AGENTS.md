@@ -95,7 +95,9 @@ the gallery's `pnpm test`).
   `role="alert"`.
 - Destructive actions confirm inline with the kit's `kitConfirm` (`Confirm`, `ConfirmQuestion`,
   `ConfirmCancel`): it sets `role="alertdialog"`, labels it by the question, focuses Cancel first,
-  cancels on Escape, and returns focus to the trigger. No modal dialog for a confirmation.
+  cancels on Escape, and returns focus to the trigger. No modal dialog for a confirmation, except
+  grid-level file deletion where no inline anchor exists: that uses a native `<dialog>` with the
+  same `role="alertdialog"`, Cancel-first focus, Escape cancel, and focus-return guarantees.
 - Focus is never left on `<body>` after an action removes the focused element. The kit's helpers
   place it: `focusAfterRender` once the view shows the change, `keepFocusIn` only if the user has
   not moved it elsewhere meanwhile, and `focusLost` tells whether it fell back to the page.

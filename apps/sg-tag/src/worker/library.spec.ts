@@ -994,8 +994,15 @@ describe('Library', () => {
     expect(tagNames).toContain('t');
     expect(events()).toEqual(expect.arrayContaining(['tagsChanged', 'rootsChanged']));
 
-    // Delete `b.jpg` externally so it becomes missing, then forget it through the delete flow.
+    // Delete `b.jpg` on disk while closed so the startup scan marks it missing deterministically
+    // (macOS FSEvents resolves `/var` to `/private/var`, which does not match temp symlink paths).
+    await library.handlers.addTags([b!], ['only-b']);
+    await library.stop();
+    stopped = true;
     await rm(file('Pictures', 'b.jpg'));
+    library = new Library({ dataDir: file('data'), resourcesDir: null, appVersion: '0.0.0' });
+    stopped = false;
+    await library.start();
     await vi.waitFor(async () => {
       expect(await found('is:missing')).toEqual(['b.jpg']);
     }, WAIT);
@@ -1004,6 +1011,7 @@ describe('Library', () => {
     await library.hostHandlers.settleDeleteFiles({ trashed: [], forgotten: [b!], failed: [] });
     expect(await found('is:missing')).toEqual([]);
     expect(await library.handlers.getDetails(b!)).toBeNull();
+    expect((await library.handlers.listTags()).map((tag) => tag.name)).not.toContain('only-b');
   });
 
   it('refuses to export tags while files are being deleted, and settles expectations on failure', async () => {

@@ -5,6 +5,7 @@ export const ICON_NAMES = [
   'alert',
   'arrow-left',
   'ban',
+  'calendar',
   'check',
   'chevron-down',
   'chevron-up',
@@ -23,6 +24,7 @@ export const ICON_NAMES = [
   'link',
   'list',
   'loader',
+  'map-pin',
   'music',
   'panel',
   'pause',
@@ -45,6 +47,7 @@ export const ICON_NAMES = [
   'tags',
   'trash',
   'tv',
+  'user',
   'users',
   'x',
 ] as const;

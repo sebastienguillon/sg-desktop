@@ -1,0 +1,66 @@
+<dialog
+  #dialog
+  class="dialog"
+  role="alertdialog"
+  aria-modal="true"
+  [attr.aria-labelledby]="titleId"
+  [attr.aria-describedby]="bodyId"
+  (cancel)="onNativeCancel($event)"
+  (keydown.escape)="onEscape($event)"
+  (click)="onBackdropClick($event)"
+>
+  <div class="panel">
+    <div class="header">
+      <kit-icon class="warning-icon" [name]="hasFailures() || !canConfirm() ? 'alert' : 'trash'" />
+      <h2 class="title" [id]="titleId">{{ heading() }}</h2>
+    </div>
+
+    @if (hasFailures()) {
+      <div class="failures" role="alert" [id]="bodyId">
+        <p class="error-text">{{ failureSummary() }}</p>
+        <ul class="failure-list">
+          @for (failure of listedFailures(); track failure.id) {
+            <li>
+              <strong>{{ failure.name }}</strong>: {{ failure.message }}
+            </li>
+          }
+        </ul>
+        @if (extraFailures() > 0) {
+          <p class="hint">And {{ extraFailures() | number }} more.</p>
+        }
+      </div>
+    } @else {
+      <div class="copy" [id]="bodyId">
+        <p>{{ body() }}</p>
+        @if (offlineNote(); as note) {
+          <p class="hint">{{ note }}</p>
+        }
+      </div>
+      @if (error(); as message) {
+        <p class="hint error-text" role="alert">{{ message }}</p>
+      }
+    }
+
+    <div class="actions">
+      <button
+        #safeButton
+        type="button"
+        class="button"
+        [attr.aria-disabled]="busy() ? 'true' : null"
+        (click)="onCancelClick()"
+      >
+        {{ canConfirm() ? 'Cancel' : 'Close' }}
+      </button>
+      @if (canConfirm()) {
+        <button
+          type="button"
+          class="button danger"
+          [attr.aria-disabled]="busy() ? 'true' : null"
+          (click)="onConfirm()"
+        >
+          {{ confirmLabel() }}
+        </button>
+      }
+    </div>
+  </div>
+</dialog>

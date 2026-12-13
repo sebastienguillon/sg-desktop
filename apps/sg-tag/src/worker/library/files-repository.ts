@@ -101,6 +101,17 @@ export interface FileSnapshot {
   readonly missing: boolean;
 }
 
+/** File row inspected to preview, build context menus for, or perform arbitrary file deletion. */
+export interface DeleteTarget {
+  readonly id: number;
+  readonly rootId: number;
+  readonly name: string;
+  readonly path: string;
+  readonly missing: boolean;
+  readonly favorite: boolean;
+  readonly tagged: boolean;
+}
+
 /** Another present file with the same content hash. */
 export interface CopyRecord {
   readonly id: number;
@@ -161,6 +172,12 @@ type TaggedRow = Omit<TaggedFileRow, 'missing' | 'favorite'> & {
 };
 
 type SnapshotRow = Omit<FileSnapshot, 'missing'> & { missing: number };
+
+type DeleteTargetRow = Omit<DeleteTarget, 'missing' | 'favorite' | 'tagged'> & {
+  missing: number;
+  favorite: number;
+  tagged: number;
+};
 
 interface SummaryRow {
   id: number;
@@ -306,6 +323,17 @@ function prepareStatements(db: Db) {
       'UPDATE files SET missing_since = ? WHERE id = ? AND missing_since IS NULL',
     ),
     delete: db.prepare<[string]>('DELETE FROM files WHERE id IN (SELECT value FROM json_each(?))'),
+    deleteMissing: db.prepare<[string], { id: number }>(`
+      DELETE FROM files
+      WHERE missing_since IS NOT NULL AND id IN (SELECT value FROM json_each(?))
+      RETURNING id`),
+    deleteTargets: db.prepare<[string], DeleteTargetRow>(`
+      SELECT f.id, f.root_id AS rootId, f.name, f.path,
+             f.missing_since IS NOT NULL AS missing,
+             f.favorite,
+             EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = f.id) AS tagged
+      FROM files f
+      WHERE f.id IN (SELECT value FROM json_each(?))`),
     missingBySize: db.prepare<[number], MissingCandidate>(`
       SELECT id, path, file_id AS fileId, mtime_ms AS mtimeMs, fingerprint,
              missing_since AS missingSince
@@ -546,6 +574,22 @@ export class FilesRepository {
     if (ids.length > 0) {
       this.statements.delete.run(jsonIds(ids));
     }
+  }
+
+  /** Deletes only the rows among `ids` that are still marked missing; returns the ids deleted. */
+  deleteMissing(ids: readonly number[]): number[] {
+    if (ids.length === 0) {
+      return [];
+    }
+    return this.statements.deleteMissing.all(jsonIds(ids)).map((row) => row.id);
+  }
+
+  /** Reads deletion state (path, online root, missing, tags, favorite) for `ids`. */
+  deleteTargets(ids: readonly number[]): DeleteTarget[] {
+    if (ids.length === 0) {
+      return [];
+    }
+    return this.statements.deleteTargets.all(jsonIds(ids)).map(toDeleteTarget);
   }
 
   /**
@@ -888,6 +932,15 @@ function toTaggedFile(row: TaggedRow): TaggedFileRow {
 
 function toSnapshot(row: SnapshotRow): FileSnapshot {
   return { ...row, missing: row.missing === 1 };
+}
+
+function toDeleteTarget(row: DeleteTargetRow): DeleteTarget {
+  return {
+    ...row,
+    missing: row.missing === 1,
+    favorite: row.favorite === 1,
+    tagged: row.tagged === 1,
+  };
 }
 
 function toThumbInfo(row: ThumbInfoRow): ThumbInfo {

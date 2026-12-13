@@ -5,7 +5,14 @@
 import { forwardWorkerPort } from '@sg/electron-kit/preload';
 import type { DesktopBridge } from '@shared/desktop-api';
 import { IpcChannel, WORKER_DISCONNECTED_MESSAGE, WORKER_PORT_MESSAGE } from '@shared/desktop-api';
-import type { CatalogStatus, TagExportResult, TagImportSource } from '@shared/model';
+import type {
+  CatalogStatus,
+  FileContextMenuAction,
+  FileContextMenuRequest,
+  TagExportResult,
+  TagImportSource,
+  TrashFilesResult,
+} from '@shared/model';
 import { BRIDGE_NAME } from '@shared/product';
 import { contextBridge, ipcRenderer } from 'electron';
 
@@ -25,6 +32,12 @@ const bridge: DesktopBridge = {
   openFile: (id) => ipcRenderer.invoke(IpcChannel.openFile, id) as Promise<void>,
   revealFile: (id) => ipcRenderer.invoke(IpcChannel.revealFile, id) as Promise<void>,
   trashFile: (id) => ipcRenderer.invoke(IpcChannel.trashFile, id) as Promise<void>,
+  trashFiles: (ids) => ipcRenderer.invoke(IpcChannel.trashFiles, ids) as Promise<TrashFilesResult>,
+  showFileContextMenu: (request: FileContextMenuRequest) =>
+    ipcRenderer.invoke(
+      IpcChannel.showFileContextMenu,
+      request,
+    ) as Promise<FileContextMenuAction | null>,
   exportTags: () => ipcRenderer.invoke(IpcChannel.exportTags) as Promise<TagExportResult | null>,
   openTagImport: () =>
     ipcRenderer.invoke(IpcChannel.openTagImport) as Promise<TagImportSource | null>,

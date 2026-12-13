@@ -89,7 +89,12 @@
   <main class="content">
     @switch (emptyState()) {
       @case (null) {
-        <app-file-grid class="grid" (tagRequested)="focusTagInput()" />
+        <app-file-grid
+          class="grid"
+          (tagRequested)="focusTagInput()"
+          (deleteRequested)="requestDelete()"
+          (contextMenuRequested)="openFileContextMenu()"
+        />
       }
       @case ('loading') {
         <div class="empty"></div>
@@ -176,9 +181,21 @@
       aria-label="Details"
       [style.width.px]="sidebarWidth()"
     >
-      <app-details-panel />
+      <app-details-panel (deleteRequested)="requestDelete($event)" />
     </aside>
   }
 </div>
 
 <app-status-bar />
+
+@if (deleteState(); as dialog) {
+  <app-delete-dialog
+    [preview]="dialog.preview"
+    [busy]="dialog.busy"
+    [error]="dialog.error"
+    [failures]="dialog.failures"
+    [completedCount]="dialog.completedCount"
+    (confirmed)="confirmDelete()"
+    (canceled)="cancelDelete()"
+  />
+}

@@ -30,6 +30,7 @@ import { Fingerprinter } from './indexer/fingerprinter';
 import { Indexer } from './indexer/indexer';
 import type { ChangeSet } from './indexer/reconciler';
 import { Reconciler } from './indexer/reconciler';
+import { FileDeleter } from './library/file-deleter';
 import { FilesRepository } from './library/files-repository';
 import type { RootRecord } from './library/roots-repository';
 import { RootsRepository } from './library/roots-repository';
@@ -167,6 +168,8 @@ export class Library {
         this.broadcast('tagsChanged', null);
       }
     },
+    previewDelete: (fileIds) => this.deleter.preview(fileIds),
+    fileContextMenu: (fileIds) => this.deleter.contextMenu(fileIds),
     listRoots: () => this.roots.list().map((root) => this.describeRoot(root)),
     addRoot: async (rootPath) => {
       const root = await this.indexer.addRoot(rootPath);
@@ -269,12 +272,46 @@ export class Library {
       }
       await this.indexer.forget(id, trashed);
     },
+    prepareDeleteFiles: (ids) => {
+      const prepared = this.deleter.prepare(ids);
+      if (prepared.toTrash.length > 0 || prepared.toForget.length > 0) {
+        this.deletions++;
+      }
+      return prepared;
+    },
+    settleDeleteFiles: async ({ trashed, forgotten, failed }) => {
+      const touched = [...trashed, ...forgotten, ...failed];
+      if (touched.length === 0) {
+        return;
+      }
+      this.deleter.release(touched);
+      try {
+        await this.indexer.forgetMany(trashed, forgotten, failed);
+        const removed = [...trashed, ...forgotten];
+        if (removed.length > 0) {
+          // Always run cleanup and broadcast even if the file watcher dropped the row first.
+          this.tags.cleanup();
+          this.invalidateCounts();
+          this.scheduleStatus();
+          this.broadcast('tagsChanged', null);
+          this.broadcast('rootsChanged', null);
+          this.thumbnails.remove(removed).catch((error: unknown) => {
+            log.warn('Cannot delete cached thumbnails:', errorMessage(error));
+          });
+        }
+      } finally {
+        this.deletions = Math.max(0, this.deletions - 1);
+      }
+    },
     exportTags: (destination, appVersion) => {
       if (this.importer.busy) {
         throw new Error('Tags are being imported: export them once that is done.');
       }
       if (this.removals > 0) {
         throw new Error('A library folder is being removed: export the tags once that is done.');
+      }
+      if (this.deletions > 0) {
+        throw new Error('Files are being deleted: export the tags once that is done.');
       }
       return this.exporter.export(destination, appVersion);
     },
@@ -304,6 +341,7 @@ export class Library {
   private readonly fingerprinter: Fingerprinter;
   private readonly duplicates: DuplicateFinder;
   private readonly trash: TrashGuard;
+  private readonly deleter: FileDeleter;
   private readonly exporter: TagExporter;
   private readonly importer: TagImporter;
   private readonly catalog: CatalogService;
@@ -326,6 +364,8 @@ export class Library {
    * may start until their files are gone.
    */
   private removals = 0;
+  /** Active arbitrary-file delete batches: no tags export may start until they settle. */
+  private deletions = 0;
 
   constructor(config: WorkerConfig) {
     this.config = config;
@@ -381,6 +421,14 @@ export class Library {
       files: this.files,
       tags: this.tags,
       isOnline: (rootId) => this.indexer.isOnline(rootId),
+      expectDeletion: (id) => {
+        this.indexer.expectDeletion(id);
+      },
+    });
+    this.deleter = new FileDeleter({
+      files: this.files,
+      isOnline: (rootId) => this.indexer.isOnline(rootId),
+      isTransferringTags: () => this.transferringTags,
       expectDeletion: (id) => {
         this.indexer.expectDeletion(id);
       },

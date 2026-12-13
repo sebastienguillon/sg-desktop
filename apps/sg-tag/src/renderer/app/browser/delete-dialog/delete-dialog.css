@@ -1,0 +1,74 @@
+:host {
+  display: contents;
+}
+
+.dialog {
+  max-width: min(440px, calc(100vw - 32px));
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+}
+
+.panel {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.warning-icon {
+  flex: none;
+  margin-top: 2px;
+  font-size: 18px;
+  color: var(--danger);
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.copy,
+.failures {
+  display: grid;
+  gap: 8px;
+}
+
+.copy p,
+.failures p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.failure-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}

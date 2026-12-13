@@ -79,6 +79,19 @@ export class VideoPreview {
     this.state.set('playing');
   }
 
+  /** Stops playback and releases the underlying media stream so Windows does not lock the file. */
+  stop(): void {
+    const video = this.video()?.nativeElement;
+    if (video) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
+    if (this.state() === 'playing') {
+      this.state.set('poster');
+    }
+  }
+
   protected onMetadata(video: HTMLVideoElement): void {
     // Some files load but only their sound decodes (ProRes, Theora).
     if (video.videoWidth === 0) {

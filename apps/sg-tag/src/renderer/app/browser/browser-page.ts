@@ -4,20 +4,24 @@ import {
   Component,
   computed,
   DestroyRef,
+  DOCUMENT,
+  effect,
   inject,
+  Injector,
   resource,
   signal,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon, Splitter } from '@sg/ui';
+import { focusAfterRender, focusLost, Icon, Splitter } from '@sg/ui';
 import { createLogger } from '@sg/electron-kit/shared';
-import type { SortField } from '@shared/model';
+import type { DeletePreview, SortField, TrashFailure } from '@shared/model';
 import { DEFAULT_SETTINGS, SIDEBAR_WIDTH, TILE_SIZE } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { LibraryStore } from '../core/library-store';
 import { PreferencesStore } from '../core/preferences-store';
 import { WorkerClient } from '../core/worker-client';
+import { DeleteDialog } from './delete-dialog/delete-dialog';
 import { DetailsPanel } from './details-panel/details-panel';
 import { FileGrid } from './file-grid/file-grid';
 import { hasTerm, toggleTerm } from './query-terms';
@@ -28,6 +32,16 @@ const log = createLogger('browser');
 
 type EmptyState = 'loading' | 'no-folders' | 'indexing' | 'no-files' | 'no-match';
 
+interface DeleteDialogState {
+  readonly ids: readonly number[];
+  readonly preview: DeletePreview;
+  readonly busy: boolean;
+  readonly error: string | null;
+  readonly failures: readonly TrashFailure[];
+  readonly completedCount: number;
+  readonly returnFocusTo: HTMLElement | null;
+}
+
 const DUPLICATES_QUERY = 'is:duplicate';
 const UNTAGGED_TERM = 'is:untagged';
 const FAVORITE_TERM = 'is:favorite';
@@ -37,7 +51,7 @@ const GRID_MIN_WIDTH = 320;
 /** The main view: search, thumbnail grid, details sidebar. */
 @Component({
   selector: 'app-browser-page',
-  imports: [Icon, RouterLink, SearchBar, FileGrid, DetailsPanel, StatusBar, Splitter],
+  imports: [Icon, RouterLink, SearchBar, FileGrid, DetailsPanel, DeleteDialog, StatusBar, Splitter],
   templateUrl: './browser-page.html',
   styleUrl: './browser-page.css',
   host: { '(document:keydown)': 'onGlobalKeydown($event)' },
@@ -47,6 +61,8 @@ export class BrowserPage {
   private readonly preferences = inject(PreferencesStore);
   private readonly worker = inject(WorkerClient);
   private readonly desktop = inject(DESKTOP);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
 
   private readonly searchBar = viewChild.required(SearchBar);
   private readonly grid = viewChild(FileGrid);
@@ -74,6 +90,8 @@ export class BrowserPage {
     Math.min(this.maxSidebarWidth(), this.draggedSidebarWidth() ?? this.preferences.sidebarWidth()),
   );
   protected readonly addError = signal<string | null>(null);
+  protected readonly deleteState = signal<DeleteDialogState | null>(null);
+  private deleteRequestToken = 0;
   protected readonly duplicatesQuery = DUPLICATES_QUERY;
   protected readonly untaggedTerm = UNTAGGED_TERM;
   /** The search keeps only files without tags: the Untagged button shows as pressed. */
@@ -126,6 +144,19 @@ export class BrowserPage {
         observer.disconnect();
       });
     });
+
+    // If deleting or filtering removes the last visible tile while the grid held focus, never
+    // leave focus on <body>.
+    let hadGrid = false;
+    effect(() => {
+      const empty = this.emptyState();
+      if (empty === null) {
+        hadGrid = true;
+      } else if (hadGrid) {
+        hadGrid = false;
+        focusAfterRender(this.injector, () => (focusLost(this.document) ? this.searchBar() : null));
+      }
+    });
   }
 
   protected setTileSize(event: Event): void {
@@ -162,6 +193,116 @@ export class BrowserPage {
     this.sidebarOpen.set(true);
     // The panel may only now be created.
     queueMicrotask(() => this.details()?.focusTagInput());
+  }
+
+  protected async requestDelete(opener: HTMLElement | null = null): Promise<void> {
+    if (this.deleteState()?.busy === true) {
+      return;
+    }
+    const ids = [...this.store.selection()];
+    if (ids.length === 0) {
+      return;
+    }
+    const token = ++this.deleteRequestToken;
+    try {
+      const preview = await this.store.previewDelete(ids);
+      if (token !== this.deleteRequestToken || preview.total === 0) {
+        return;
+      }
+      this.deleteState.set({
+        ids,
+        preview,
+        busy: false,
+        error: null,
+        failures: [],
+        completedCount: 0,
+        returnFocusTo: opener,
+      });
+    } catch (error) {
+      log.error('Cannot preview deletion:', error);
+    }
+  }
+
+  protected async confirmDelete(): Promise<void> {
+    const current = this.deleteState();
+    if (current === null || current.busy) {
+      return;
+    }
+    this.deleteState.set({ ...current, busy: true, error: null });
+    // Release any active <video> stream before trashing so Windows does not hold the file locked.
+    this.details()?.stopPreview();
+    await Promise.resolve();
+    try {
+      const result = await this.store.trashFiles(current.ids);
+      if (result.failed.length > 0) {
+        this.deleteState.set({
+          ...current,
+          busy: false,
+          error: null,
+          failures: result.failed,
+          completedCount: result.trashed.length + result.forgotten.length,
+        });
+        return;
+      }
+      this.deleteState.set(null);
+      this.restoreFocusAfterDelete(null);
+    } catch (error) {
+      this.deleteState.set({
+        ...current,
+        busy: false,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  protected cancelDelete(): void {
+    const current = this.deleteState();
+    if (current === null || current.busy) {
+      return;
+    }
+    this.deleteState.set(null);
+    this.restoreFocusAfterDelete(current.returnFocusTo);
+  }
+
+  protected async openFileContextMenu(): Promise<void> {
+    const ids = [...this.store.selection()];
+    if (ids.length === 0) {
+      return;
+    }
+    const action = await this.store.showFileContextMenu(ids);
+    switch (action) {
+      case 'open':
+        if (ids.length === 1 && ids[0] !== undefined) {
+          this.store.open(ids[0]);
+        }
+        break;
+      case 'reveal':
+        if (ids.length === 1 && ids[0] !== undefined) {
+          this.store.reveal(ids[0]);
+        }
+        break;
+      case 'favorite':
+        void this.store.toggleFavorite(ids);
+        break;
+      case 'delete':
+        void this.requestDelete();
+        break;
+      case null:
+        break;
+    }
+  }
+
+  private restoreFocusAfterDelete(opener: HTMLElement | null): void {
+    focusAfterRender(this.injector, () => {
+      if (opener?.isConnected === true) {
+        return opener;
+      }
+      const grid = this.grid();
+      if (grid !== undefined) {
+        return { focus: () => grid.restoreFocus() };
+      }
+      return { focus: () => this.searchBar().focus() };
+    });
   }
 
   /** Adds `is:untagged` to the search, or takes it out; the rest of the query is kept. */
@@ -202,6 +343,9 @@ export class BrowserPage {
   }
 
   protected onGlobalKeydown(event: KeyboardEvent): void {
+    if (this.deleteState() !== null) {
+      return;
+    }
     const modifier = this.isMac ? event.metaKey : event.ctrlKey;
     // ⌘/Ctrl-comma and ⌘/Ctrl-Shift-T are the app's (`App`): they work from every page.
     if (modifier && event.key === 'f') {

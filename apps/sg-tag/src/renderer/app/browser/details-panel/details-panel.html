@@ -5,7 +5,8 @@
     <p class="hint shortcuts">
       Click to select, ⇧-click for a range, ⌘/Ctrl-click to toggle, ⌘/Ctrl+⇧-click to add a
       range.<br />
-      Press <kbd>T</kbd> to tag the selection, <kbd>F</kbd> to add it to your favorites.
+      Press <kbd>T</kbd> to tag the selection, <kbd>F</kbd> to add it to your favorites,
+      <kbd>Delete</kbd> to move it to {{ trashName }}.
     </p>
   </div>
 } @else {
@@ -51,6 +52,25 @@
           <button type="button" class="button" (click)="reveal(file.id)">
             <kit-icon name="folder-open" /> {{ revealLabel }}
           </button>
+          @if (file.missing && !file.offline) {
+            <button
+              #missingDelete
+              type="button"
+              class="button"
+              (click)="requestDelete(missingDelete)"
+            >
+              <kit-icon name="trash" /> Remove from library…
+            </button>
+          } @else if (!file.offline && copies().length === 0) {
+            <button
+              #singleDelete
+              type="button"
+              class="button"
+              (click)="requestDelete(singleDelete)"
+            >
+              <kit-icon name="trash" /> Move to {{ trashName }}…
+            </button>
+          }
         </div>
         @if (file.missing) {
           <p class="notice">
@@ -93,6 +113,11 @@
     }
   } @else {
     <h2 class="title">{{ count() }} files selected</h2>
+    <div class="actions">
+      <button #multiDelete type="button" class="button" (click)="requestDelete(multiDelete)">
+        <kit-icon name="trash" /> Move to {{ trashName }}…
+      </button>
+    </div>
   }
 
   <section class="tags" aria-label="Tags">

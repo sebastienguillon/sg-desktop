@@ -1,7 +1,14 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { IndexStatus } from '@shared/model';
+import type { DesktopBridge } from '@shared/desktop-api';
+import type {
+  DeletePreview,
+  FileDetails,
+  FileSummary,
+  IndexStatus,
+  TrashFilesResult,
+} from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { LibraryStore } from '../core/library-store';
 import { PreferencesStore } from '../core/preferences-store';
@@ -22,6 +29,12 @@ const status: IndexStatus = {
 describe('BrowserPage', () => {
   let fixture: ComponentFixture<BrowserPage>;
   let host: HTMLElement;
+  let worker: FakeWorkerClient;
+  let desktop: DesktopBridge;
+  let trashFilesSpy: ReturnType<typeof vi.fn<DesktopBridge['trashFiles']>>;
+  let contextMenuSpy: ReturnType<typeof vi.fn<DesktopBridge['showFileContextMenu']>>;
+  let openFileSpy: ReturnType<typeof vi.fn<DesktopBridge['openFile']>>;
+  let revealFileSpy: ReturnType<typeof vi.fn<DesktopBridge['revealFile']>>;
   /** jsdom lays nothing out: gives the body observed the width a window would. */
   let resizeBody: (width: number) => void;
 
@@ -37,6 +50,12 @@ describe('BrowserPage', () => {
   };
 
   beforeEach(async () => {
+    Object.defineProperty(Element.prototype, 'scrollTo', {
+      configurable: true,
+      value(this: Element, to: ScrollToOptions) {
+        this.scrollTop = to.top ?? this.scrollTop;
+      },
+    });
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -44,32 +63,51 @@ describe('BrowserPage', () => {
         constructor(callback: ResizeObserverCallback) {
           this.callback = callback;
         }
-        observe(): void {
-          resizeBody = (width) => {
-            this.callback(
-              [{ contentRect: { width } } as ResizeObserverEntry],
-              this as unknown as ResizeObserver,
-            );
-          };
-          resizeBody(1200);
+        observe(target: Element): void {
+          Object.defineProperty(target, 'clientWidth', { configurable: true, value: 800 });
+          Object.defineProperty(target, 'clientHeight', { configurable: true, value: 600 });
+          if (target.classList.contains('body')) {
+            resizeBody = (width) => {
+              this.callback(
+                [{ contentRect: { width } } as ResizeObserverEntry],
+                this as unknown as ResizeObserver,
+              );
+            };
+            resizeBody(1200);
+          } else {
+            this.callback([], this as unknown as ResizeObserver);
+          }
         }
         disconnect(): void {
           // Nothing to stop.
         }
       },
     );
-    const worker = new FakeWorkerClient();
+    worker = new FakeWorkerClient();
     // A library without folders: nothing else to wait for.
     worker.respond('search', () => ({ ids: new Int32Array(0), elapsedMs: 0 }));
     worker.respond('listRoots', () => []);
     worker.respond('listTags', () => []);
     worker.respond('getStatus', () => status);
     worker.respond('getLastTagExport', () => null);
+    trashFilesSpy = vi.fn<DesktopBridge['trashFiles']>((): Promise<TrashFilesResult> =>
+      Promise.resolve({ trashed: [], forgotten: [], skippedOffline: 0, failed: [] }),
+    );
+    contextMenuSpy = vi.fn<DesktopBridge['showFileContextMenu']>(() => Promise.resolve(null));
+    openFileSpy = vi.fn<DesktopBridge['openFile']>(() => Promise.resolve());
+    revealFileSpy = vi.fn<DesktopBridge['revealFile']>(() => Promise.resolve());
+    desktop = {
+      ...fakeDesktop,
+      openFile: (id) => openFileSpy(id),
+      revealFile: (id) => revealFileSpy(id),
+      trashFiles: (ids) => trashFilesSpy(ids),
+      showFileContextMenu: (request) => contextMenuSpy(request),
+    };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: WorkerClient, useValue: worker },
-        { provide: DESKTOP, useValue: fakeDesktop },
+        { provide: DESKTOP, useValue: desktop },
       ],
     });
     fixture = TestBed.createComponent(BrowserPage);
@@ -149,5 +187,117 @@ describe('BrowserPage', () => {
 
     const settings = await press({ key: ',', metaKey: true });
     expect(settings.defaultPrevented).toBe(false);
+  });
+
+  it('opens the delete confirmation dialog on Delete, cancels cleanly, confirms deletion, and handles context menu actions', async () => {
+    const summary = (id: number): FileSummary => ({
+      id,
+      name: `photo-${id}.jpg`,
+      kind: 'image',
+      format: 'JPG',
+      size: 1_000,
+      mtimeMs: 1,
+      width: null,
+      height: null,
+      durationMs: null,
+      offline: false,
+      favorite: false,
+    });
+    const details = (id: number): FileDetails => ({
+      ...summary(id),
+      path: `/library/photo-${id}.jpg`,
+      folder: '',
+      rootPath: '/library',
+      birthtimeMs: null,
+      codec: null,
+      missing: false,
+      tags: [],
+      copies: [],
+    });
+    let currentIds = [10, 11];
+    worker.respond('search', () => ({ ids: Int32Array.from(currentIds), elapsedMs: 1 }));
+    worker.respond('getFiles', (ids) => ids.map((id) => summary(id)));
+    worker.respond('getDetails', (id) => details(id));
+    worker.respond('getSelectionTags', () => []);
+    worker.respond('getCatalogEntry', () => null);
+    worker.respond('getCatalogMatches', () => []);
+    worker.respond('toggleFavorite', () => true);
+    worker.respond('previewDelete', (ids): DeletePreview => ({
+      total: ids.length,
+      trashable: ids.length,
+      missing: 0,
+      offline: 0,
+      withMetadata: 0,
+      singleName: ids.length === 1 ? `photo-${ids[0]!}.jpg` : null,
+      singleMissing: false,
+      busy: false,
+    }));
+    worker.respond('fileContextMenu', (ids) => ({
+      count: ids.length,
+      canOpen: ids.length === 1,
+      canReveal: ids.length === 1,
+      allFavorites: false,
+      canDelete: true,
+      missingOnly: false,
+    }));
+    worker.emit('filesChanged', { ids: null });
+    await render();
+    await render();
+
+    const grid = host.querySelector<HTMLElement>('app-file-grid [role="listbox"]')!;
+    const tile0 = host.querySelector<HTMLElement>('app-file-tile[data-index="0"]')!;
+    tile0.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await render();
+
+    // Pressing Delete opens the confirmation dialog with Cancel focused first.
+    grid.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }),
+    );
+    await render();
+    expect(host.querySelector('app-delete-dialog .title')?.textContent).toBe(
+      'Move “photo-10.jpg” to Trash?',
+    );
+    const cancel = [...host.querySelectorAll<HTMLButtonElement>('app-delete-dialog button')].find(
+      (btn) => btn.textContent.trim() === 'Cancel',
+    );
+    expect(document.activeElement).toBe(cancel);
+    cancel?.click();
+    await render();
+    expect(host.querySelector('app-delete-dialog')).toBeNull();
+    expect(trashFilesSpy).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(grid);
+
+    // Right-clicking triggers the native menu and dispatches the chosen action (`delete`).
+    contextMenuSpy.mockResolvedValueOnce('reveal');
+    tile0.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await render();
+    expect(revealFileSpy).toHaveBeenCalledWith(10);
+
+    contextMenuSpy.mockResolvedValueOnce('delete');
+    tile0.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await render();
+    expect(host.querySelector('app-delete-dialog')).not.toBeNull();
+
+    // Confirming calls trashFiles and closes the dialog on success.
+    trashFilesSpy.mockResolvedValueOnce({
+      trashed: [10],
+      forgotten: [],
+      skippedOffline: 0,
+      failed: [],
+    });
+    const confirmBtn = [
+      ...host.querySelectorAll<HTMLButtonElement>('app-delete-dialog button'),
+    ].find((btn) => btn.textContent.trim() === 'Move to Trash');
+    confirmBtn?.click();
+    await render();
+    expect(trashFilesSpy).toHaveBeenCalledWith([10]);
+    expect(host.querySelector('app-delete-dialog')).toBeNull();
+
+    // Deleting the remaining tile never leaves focus on <body> when the grid unmounts.
+    currentIds = [];
+    worker.emit('filesChanged', { ids: [10, 11] });
+    await render();
+    const search = host.querySelector<HTMLInputElement>('input[aria-label="Search files"]');
+    expect(document.activeElement).toBe(search);
   });
 });

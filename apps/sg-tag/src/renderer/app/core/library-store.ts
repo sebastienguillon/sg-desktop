@@ -1,7 +1,15 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { ipcErrorMessage } from '@sg/ui';
 import { createLogger } from '@sg/electron-kit/shared';
-import type { FileSummary, IndexStatus, SearchRequest, SearchResult } from '@shared/model';
+import type {
+  DeletePreview,
+  FileContextMenuAction,
+  FileSummary,
+  IndexStatus,
+  SearchRequest,
+  SearchResult,
+  TrashFilesResult,
+} from '@shared/model';
 import { holdsFreeText, holdsTagOrText } from '../browser/query-terms';
 import { DESKTOP } from './desktop';
 import { PreferencesStore } from './preferences-store';
@@ -284,6 +292,35 @@ export class LibraryStore {
     } catch (error) {
       log.warn('Cannot move file to the Trash:', error);
       throw new Error(ipcErrorMessage(error), { cause: error });
+    }
+  }
+
+  /** Summarizes what deleting `ids` would affect before showing the confirmation dialog. */
+  previewDelete(ids: readonly number[]): Promise<DeletePreview> {
+    return this.worker.call('previewDelete', ids);
+  }
+
+  /** Moves arbitrary selected files to the Trash / Recycle Bin and removes missing entries. */
+  async trashFiles(ids: readonly number[]): Promise<TrashFilesResult> {
+    try {
+      return await this.desktop.trashFiles(ids);
+    } catch (error) {
+      log.warn('Cannot move files to the Trash:', error);
+      throw new Error(ipcErrorMessage(error), { cause: error });
+    }
+  }
+
+  /** Opens the native context menu for `ids` and returns the chosen command, if any. */
+  async showFileContextMenu(ids: readonly number[]): Promise<FileContextMenuAction | null> {
+    try {
+      const request = await this.worker.call('fileContextMenu', ids);
+      if (request === null) {
+        return null;
+      }
+      return await this.desktop.showFileContextMenu(request);
+    } catch (error) {
+      log.warn('Cannot open context menu:', error);
+      return null;
     }
   }
 

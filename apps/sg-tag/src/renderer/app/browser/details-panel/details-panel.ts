@@ -8,6 +8,7 @@ import {
   inject,
   Injector,
   linkedSignal,
+  output,
   resource,
   signal,
   viewChild,
@@ -26,6 +27,7 @@ import {
 import { createLogger } from '@sg/electron-kit/shared';
 import type { FileCopy, FileDetails, Tag, TagRef, TagUsage } from '@shared/model';
 import { describeTagNameProblem, tagTerm } from '@shared/tag-names';
+import { trashLabel } from '@shared/trash';
 import { DESKTOP } from '../../core/desktop';
 import { LibraryStore } from '../../core/library-store';
 import { TagsStore } from '../../core/tags-store';
@@ -38,10 +40,6 @@ import { TagInput } from '../tag-input/tag-input';
 import { VideoPreview } from '../video-preview/video-preview';
 
 const log = createLogger('details');
-
-const TRASH_NAMES: Readonly<Record<string, string>> = {
-  win32: 'Recycle Bin',
-};
 
 /** A piece of the "Also found under" line: words, or a tag to search. */
 interface FoundUnderPart {
@@ -86,6 +84,9 @@ export class DetailsPanel {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
+  /** The user clicked the panel's delete button: opens the delete confirmation dialog. */
+  readonly deleteRequested = output<HTMLElement>();
+
   private readonly tagInput = viewChild(TagInput);
   protected readonly preview = viewChild(VideoPreview);
   private readonly editor = viewChild(TagEditor);
@@ -99,7 +100,7 @@ export class DetailsPanel {
   private readonly catalogRevision = signal(0);
 
   protected readonly revealLabel = revealLabel(this.platform);
-  protected readonly trashName = TRASH_NAMES[this.platform] ?? 'Trash';
+  protected readonly trashName = trashLabel(this.platform);
   protected readonly selectedIds = computed(() => [...this.store.selection()]);
   protected readonly count = computed(() => this.selectedIds().length);
   private readonly singleId = computed(() =>
@@ -388,6 +389,15 @@ export class DetailsPanel {
 
   focusTagInput(): void {
     this.tagInput()?.focus();
+  }
+
+  /** Stops any active inline video preview before deleting its underlying file. */
+  stopPreview(): void {
+    this.preview()?.stop();
+  }
+
+  protected requestDelete(opener: HTMLElement): void {
+    this.deleteRequested.emit(opener);
   }
 
   protected timestamp(seconds: number): string {

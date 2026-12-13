@@ -1,10 +1,15 @@
 import type { WorkerHost } from '@sg/electron-kit/main';
 import { IpcChannel } from '@shared/desktop-api';
 import type { WorkerHostApi } from '@shared/worker-api';
-import type { IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron';
+import type {
+  IpcMainEvent,
+  IpcMainInvokeEvent,
+  MenuItemConstructorOptions,
+  WebContents,
+} from 'electron';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseFileId, registerIpc } from './ipc';
+import { parseContextMenuRequest, parseFileId, parseFileIds, registerIpc } from './ipc';
 
 type HandleFn = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 type OnFn = (event: IpcMainEvent, ...args: unknown[]) => void;
@@ -34,6 +39,14 @@ const electron = vi.hoisted(() => {
         listeners.set(channel, listener);
       }),
     },
+    Menu: {
+      buildFromTemplate: vi.fn((template: MenuItemConstructorOptions[]) => ({
+        template,
+        popup: vi.fn((options?: { readonly callback?: () => void }) => {
+          options?.callback?.();
+        }),
+      })),
+    },
     net: {
       fetch: vi.fn(),
     },
@@ -50,6 +63,7 @@ vi.mock('electron', () => ({
   BrowserWindow: electron.BrowserWindow,
   dialog: electron.dialog,
   ipcMain: electron.ipcMain,
+  Menu: electron.Menu,
   net: electron.net,
   shell: electron.shell,
 }));
@@ -80,6 +94,37 @@ describe('parseFileId', () => {
       {},
     ]) {
       expect(() => parseFileId(bad)).toThrow('Invalid id.');
+    }
+  });
+});
+
+describe('parseFileIds and parseContextMenuRequest', () => {
+  it('accepts non-empty arrays of positive safe integers and rejects anything else', () => {
+    expect(parseFileIds([1, 2, 3])).toEqual([1, 2, 3]);
+    for (const bad of [[], '1', null, undefined, {}]) {
+      expect(() => parseFileIds(bad)).toThrow('Invalid ids.');
+    }
+    expect(() => parseFileIds([1, 0])).toThrow('Invalid id.');
+  });
+
+  it('validates every field of a context menu request', () => {
+    const valid = {
+      count: 2,
+      canOpen: false,
+      canReveal: false,
+      allFavorites: true,
+      canDelete: true,
+      missingOnly: false,
+    };
+    expect(parseContextMenuRequest(valid)).toEqual(valid);
+    for (const bad of [
+      null,
+      'menu',
+      { ...valid, count: 0 },
+      { ...valid, canDelete: 'yes' },
+      { ...valid, missingOnly: undefined },
+    ]) {
+      expect(() => parseContextMenuRequest(bad)).toThrow('Invalid context menu request.');
     }
   });
 });
@@ -123,6 +168,8 @@ describe('registerIpc', () => {
       IpcChannel.openFile,
       IpcChannel.revealFile,
       IpcChannel.trashFile,
+      IpcChannel.trashFiles,
+      IpcChannel.showFileContextMenu,
       IpcChannel.exportTags,
       IpcChannel.openTagImport,
       IpcChannel.openTagStudioImport,
@@ -195,6 +242,71 @@ describe('registerIpc', () => {
     await invoke(IpcChannel.trashFile, `${ORIGIN}/`, 10);
     expect(worker.call).toHaveBeenCalledWith('prepareTrash', 10);
     expect(electron.shell.trashItem).toHaveBeenCalledWith('/media/photos/dup.jpg');
+
+    worker.call.mockResolvedValueOnce({
+      toTrash: [{ id: 11, name: 'shot.jpg', path: '/media/photos/shot.jpg' }],
+      toForget: [],
+      skippedOffline: 0,
+    });
+    worker.call.mockResolvedValueOnce(undefined);
+    expect(await invoke(IpcChannel.trashFiles, `${ORIGIN}/`, [11])).toEqual({
+      trashed: [11],
+      forgotten: [],
+      skippedOffline: 0,
+      failed: [],
+    });
+    expect(worker.call).toHaveBeenCalledWith('prepareDeleteFiles', [11]);
+    expect(electron.shell.trashItem).toHaveBeenCalledWith('/media/photos/shot.jpg');
+    expect(worker.call).toHaveBeenCalledWith('settleDeleteFiles', {
+      trashed: [11],
+      forgotten: [],
+      failed: [],
+    });
+  });
+
+  it('builds a native context menu and returns the clicked action or null when dismissed', async () => {
+    const fakeWindow = {} as Electron.BrowserWindow;
+    electron.BrowserWindow.fromWebContents.mockReturnValue(fakeWindow as never);
+    let captured: MenuItemConstructorOptions[] = [];
+    electron.Menu.buildFromTemplate.mockImplementationOnce(
+      (template: MenuItemConstructorOptions[]) => {
+        captured = template;
+        return {
+          template,
+          popup: vi.fn((options?: { readonly callback?: () => void }) => {
+            options?.callback?.();
+            const deleteItem = template.find((item) => item.label?.includes('Move to') === true);
+            deleteItem?.click?.({} as Electron.MenuItem, undefined, {});
+          }),
+        };
+      },
+    );
+
+    const chosen = await invoke(IpcChannel.showFileContextMenu, `${ORIGIN}/`, {
+      count: 1,
+      canOpen: true,
+      canReveal: true,
+      allFavorites: false,
+      canDelete: true,
+      missingOnly: false,
+    });
+    expect(chosen).toBe('delete');
+    expect(captured.map((item) => item.label).filter(Boolean)).toEqual([
+      'Open',
+      expect.stringMatching(/^Show in /),
+      'Add to favorites',
+      expect.stringMatching(/^Move to (Trash|Recycle Bin)…$/),
+    ]);
+
+    const dismissed = await invoke(IpcChannel.showFileContextMenu, `${ORIGIN}/`, {
+      count: 3,
+      canOpen: false,
+      canReveal: false,
+      allFavorites: true,
+      canDelete: true,
+      missingOnly: true,
+    });
+    expect(dismissed).toBeNull();
   });
 
   it('exports tags outside the data folder and opens tag and catalog imports', async () => {

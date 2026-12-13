@@ -12,6 +12,7 @@
   (keydown)="onKeydown($event)"
   (click)="onClick($event)"
   (dblclick)="onDoubleClick($event)"
+  (contextmenu)="onContextMenu($event)"
 >
   <div *cdkVirtualFor="let row of rows(); trackBy: trackRow" class="row" role="none">
     @for (id of row | rowIds: ids() : layout().columns; track id) {

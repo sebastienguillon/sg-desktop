@@ -166,8 +166,29 @@ describe('BrowserPage', () => {
     const link = host.querySelector<HTMLAnchorElement>('.toolbar a[aria-label="Tags"]');
     expect(link?.getAttribute('href')).toBe('/tags');
     expect(link?.title).toBe('Tags');
-    expect(link?.querySelector('use')?.getAttribute('href')).toBe('#icon-tag');
+    expect(link?.querySelector('use')?.getAttribute('href')).toBe('#icon-tags');
     expect(link?.nextElementSibling?.getAttribute('aria-label')).toBe('Settings');
+  });
+
+  it('lists only untagged files with the crossed-out tag of the toolbar, filling it while active', async () => {
+    const store = TestBed.inject(LibraryStore);
+    const untagged = host.querySelector<HTMLButtonElement>('[aria-label="Untagged files only"]');
+    store.query.set('beach');
+    await render();
+    expect(untagged?.getAttribute('aria-pressed')).toBe('false');
+    expect(untagged?.querySelector('use')?.getAttribute('href')).toBe('#icon-tag-off');
+
+    untagged?.click();
+    await render();
+    expect(store.query()).toBe('beach is:untagged');
+    expect(untagged?.getAttribute('aria-pressed')).toBe('true');
+    expect(untagged?.querySelector('use')?.getAttribute('href')).toBe('#icon-tag-off-filled');
+
+    untagged?.click();
+    await render();
+    expect(store.query()).toBe('beach');
+    expect(untagged?.getAttribute('aria-pressed')).toBe('false');
+    expect(untagged?.querySelector('use')?.getAttribute('href')).toBe('#icon-tag-off');
   });
 
   it('lists only favorites with the star of the toolbar, keeping the rest of the search', async () => {

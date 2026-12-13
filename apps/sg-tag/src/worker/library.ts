@@ -8,6 +8,7 @@ import type {
   LibraryRoot,
   TagAddOutcome,
   TagEditResult,
+  TagTypeEditResult,
 } from '@shared/model';
 import { DATABASE_FILE, THUMBNAILS_DIR } from '@shared/product';
 import type {
@@ -68,6 +69,7 @@ const BULK_OPTIMIZE_THRESHOLD = 500;
  * import applied.
  */
 const BUSY = { ok: false, error: { kind: 'busy' } } as const satisfies TagEditResult;
+const TYPE_BUSY = { ok: false, error: { kind: 'busy' } } as const satisfies TagTypeEditResult;
 /** Why the tags of a classification catalog cannot be added while tags are transferred. */
 const CATALOG_WHILE_TRANSFERRING =
   'Tags are being exported or imported: add these once that is done.';
@@ -77,7 +79,7 @@ const NO_CATALOG = 'No classification catalog can be read: choose one in Setting
 export class Library {
   readonly handlers: RpcHandlers<LibraryApi> = {
     search: async (request) => {
-      const clauses = parseQuery(request.query);
+      const clauses = parseQuery(request.query, this.tags.searchTagTypes());
       if (this.catalog.isChosen && clauses.some((clause) => clause.type === 'text')) {
         await this.catalog.current();
       }
@@ -90,6 +92,31 @@ export class Library {
     },
     getSelectionTags: (ids) => this.tags.forSelection(ids),
     listTags: () => this.tags.list(),
+    listTagTypes: () => this.tags.listTagTypes(),
+    createTagType: (name, icon = null) => {
+      if (this.transferringTags) {
+        return TYPE_BUSY;
+      }
+      const result = this.tags.createTagType(name, icon);
+      if (result.ok) {
+        this.broadcast('tagsChanged', null);
+        this.broadcast('tagDefinitionsChanged', null);
+      }
+      return result;
+    },
+    renameTagType: (id, name) => this.editTagType(id, () => this.tags.renameTagType(id, name)),
+    setTagTypeIcon: (id, icon) => this.editTagType(id, () => this.tags.setTagTypeIcon(id, icon)),
+    deleteTagType: (id) => {
+      if (this.transferringTags) {
+        return TYPE_BUSY;
+      }
+      const result = this.tags.deleteTagType(id);
+      if (result.ok) {
+        this.broadcast('tagsChanged', null);
+        this.broadcast('tagDefinitionsChanged', null);
+      }
+      return result;
+    },
     addTags: (fileIds, names) => this.tagFiles(fileIds, names),
     removeTags: (fileIds, tagIds) => {
       this.tags.removeFromFiles(fileIds, tagIds);
@@ -115,16 +142,17 @@ export class Library {
     // - `deleteTag` then also sends `rootsChanged`: files may be left without a tag, and library
     //   folders show how many of their files are tagged.
     // - A call that answers an error, or that asked for what was already so, sends nothing.
-    createTag: (name) => {
+    createTag: (name, typeId = null) => {
       if (this.transferringTags) {
         return BUSY;
       }
-      const result = this.tags.createTag(name);
+      const result = this.tags.createTag(name, typeId);
       if (result.ok) {
         this.broadcast('tagsChanged', null);
       }
       return result;
     },
+    setTagType: (id, typeId) => this.editTag(id, () => this.tags.setTagType(id, typeId)),
     renameTag: (id, name, keepOldName) =>
       this.editTag(id, () => this.tags.renameTag(id, name, keepOldName)),
     addTagAlias: (id, alias) => this.editTag(id, () => this.tags.addAlias(id, alias)),
@@ -223,7 +251,9 @@ export class Library {
     getCatalogEntry: (id) => this.catalog.entryFor(id),
     getCatalogMatches: async (id, query) => {
       const located = await this.catalog.rowFor(id);
-      return located && located.found !== 'changed' ? catalogRowMatches(located.row, query) : [];
+      return located && located.found !== 'changed'
+        ? catalogRowMatches(located.row, query, this.tags.searchTagTypes())
+        : [];
     },
     addCatalogTags: async (id, names) => {
       const located = await this.catalog.rowFor(id);
@@ -387,7 +417,11 @@ export class Library {
         this.onIndexerStateChange();
       },
     });
-    this.searchService = new SearchService(this.db, () => this.indexer.offlineRootIds);
+    this.searchService = new SearchService(
+      this.db,
+      () => this.indexer.offlineRootIds,
+      () => this.tags.searchTagTypes(),
+    );
     this.thumbnails = new Thumbnailer({
       files: this.files,
       cacheDir: path.join(config.dataDir, THUMBNAILS_DIR),
@@ -737,6 +771,19 @@ export class Library {
     const result = edit();
     // A tag answered as it was: the call asked for what was already so.
     if (result.ok && !isDeepStrictEqual(result.tag, before)) {
+      this.broadcast('tagsChanged', null);
+      this.broadcast('tagDefinitionsChanged', null);
+    }
+    return result;
+  }
+
+  private editTagType(id: number, edit: () => TagTypeEditResult): TagTypeEditResult {
+    if (this.transferringTags) {
+      return TYPE_BUSY;
+    }
+    const before = this.tags.getTagType(id);
+    const result = edit();
+    if (result.ok && !isDeepStrictEqual(result.tagType, before)) {
       this.broadcast('tagsChanged', null);
       this.broadcast('tagDefinitionsChanged', null);
     }

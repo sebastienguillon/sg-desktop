@@ -131,7 +131,10 @@
             [title]="`Search ${tagSearch(tag)}`"
             (click)="searchTag(tag)"
           >
-            {{ tag.name }}
+            @if (tagIcon(tag.id); as icon) {
+              <kit-icon class="chip-icon" [name]="icon" />
+            }
+            <span class="chip-name">{{ tag.name }}</span>
             @if (tag.fileCount < count()) {
               <span class="chip-count">{{ tag.fileCount }}/{{ count() }}</span>
             }

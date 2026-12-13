@@ -1225,4 +1225,64 @@ describe('tags export files', () => {
     ).rejects.toThrow('Canceled.');
     expect(chunks).toBe(1);
   });
+
+  it('writes and reads optional tagTypes in the header and type on tag lines', async () => {
+    await write([
+      headerLine({
+        ...HEADER,
+        tagTypes: [
+          { name: 'Camera', icon: 'film' },
+          { name: 'Date', icon: 'calendar' },
+        ],
+      }).trimEnd(),
+      tagLine({ name: '2000-01', aliases: [], parents: [], type: 'date' }).trimEnd(),
+      tagLine({ name: 'Canon', aliases: ['EOS'], parents: [], type: 'camera' }).trimEnd(),
+      tagLine({ name: 'Plain', aliases: [], parents: [] }).trimEnd(),
+      endLine(0, 3).trimEnd(),
+    ]);
+
+    const parsed = await read();
+    expect(parsed.problems).toEqual([]);
+    expect(parsed.header.tagTypes).toEqual([
+      { name: 'Camera', icon: 'film' },
+      { name: 'Date', icon: 'calendar' },
+    ]);
+    expect(parsed.definitions).toEqual([
+      { name: '2000-01', aliases: [], parents: [], type: 'date' },
+      { name: 'Canon', aliases: ['EOS'], parents: [], type: 'camera' },
+      { name: 'Plain', aliases: [], parents: [] },
+    ]);
+  });
+
+  it('leaves out invalid tag types on tag lines and ignores invalid header tagTypes entries', async () => {
+    await write([
+      header({
+        tagTypes: [
+          { name: 'Camera', icon: 'film' },
+          { name: 'camera', icon: 'star' },
+          { name: 'tag', icon: 'tag' },
+          { name: 'Valid', icon: 'not-a-real-icon' },
+          'bad',
+        ],
+      }),
+      JSON.stringify({ tag: 'Good', type: '  Camera  ' }),
+      JSON.stringify({ tag: 'Blank', type: '   ' }),
+      JSON.stringify({ tag: 'Reserved', type: 'tag' }),
+      JSON.stringify({ tag: 'Bad', type: 42 }),
+      endLine(0, 4).trimEnd(),
+    ]);
+
+    const parsed = await read();
+    expect(parsed.header.tagTypes).toEqual([{ name: 'Camera', icon: 'film' }, { name: 'Valid' }]);
+    expect(parsed.definitions).toEqual([
+      { name: 'Good', aliases: [], parents: [], type: 'Camera' },
+      { name: 'Blank', aliases: [], parents: [] },
+      { name: 'Reserved', aliases: [], parents: [] },
+      { name: 'Bad', aliases: [], parents: [] },
+    ]);
+    expect(parsed.problems).toEqual([
+      'Line 4: a tag type was left out.',
+      'Line 5: a tag type was left out.',
+    ]);
+  });
 });

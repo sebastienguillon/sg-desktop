@@ -13,6 +13,7 @@ import type {
 import { holdsFreeText, holdsTagOrText } from '../browser/query-terms';
 import { DESKTOP } from './desktop';
 import { PreferencesStore } from './preferences-store';
+import { TagTypesStore } from './tag-types-store';
 import { WorkerClient } from './worker-client';
 
 const log = createLogger('library');
@@ -34,6 +35,7 @@ export class LibraryStore {
   private readonly worker = inject(WorkerClient);
   private readonly desktop = inject(DESKTOP);
   private readonly preferences = inject(PreferencesStore);
+  private readonly tagTypesStore = inject(TagTypesStore);
 
   readonly query = signal('');
   private readonly result = signal(EMPTY_RESULT);
@@ -118,7 +120,7 @@ export class LibraryStore {
     });
     this.worker.on('catalogChanged', () => {
       const query = this.query();
-      if (holdsFreeText(query)) {
+      if (holdsFreeText(query, this.tagTypesStore.keys())) {
         this.search({ query, sort: this.preferences.sort() });
       }
     });

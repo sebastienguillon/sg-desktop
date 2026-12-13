@@ -20,6 +20,7 @@ import type {
   TagStudioLeftOut,
 } from '@shared/model';
 import { MAX_TAG_ALIASES, MAX_TAG_PARENTS } from '@shared/tag-names';
+import { MAX_TAG_TYPES } from '@shared/tag-types';
 import { importAdditions } from './tag-import-words';
 import { TagTransferStore } from './tag-transfer-store';
 
@@ -157,6 +158,21 @@ function skipLine(skip: TagImportSkip, locale: string): SkipLine {
         what: `${skip.parent} as a parent tag of ${skip.tag}`,
         why: `${skip.tag} would have more than ${formatNumber(MAX_TAG_PARENTS, locale)} parent tags`,
       };
+    case 'typeTaken':
+      return {
+        what: `${skip.type} as the type of ${skip.tag}`,
+        why: `${skip.tag} already has the type ${skip.current}`,
+      };
+    case 'invalidDate':
+      return {
+        what: `${skip.type} as the type of ${skip.tag}`,
+        why: `${skip.tag} is not a valid YYYY, YYYY-MM or YYYY-MM-DD date`,
+      };
+    case 'typeLimit':
+      return {
+        what: `${skip.type} as the type of ${skip.tag}`,
+        why: `the library cannot have more than ${formatNumber(MAX_TAG_TYPES, locale)} tag types`,
+      };
   }
 }
 
@@ -252,17 +268,18 @@ export class TagImportPreview {
     () =>
       !this.nothingFound() && (this.additions().assignments > 0 || this.additions().favorites > 0),
   );
-  /** The tags the tags export describes add tags, aliases or parent tags, whatever the files. */
+  /** The tags the tags export describes add tags, aliases, parent tags or types, whatever the files. */
   protected readonly definesTags = computed(() => {
-    const { created, aliases, links } = this.preview().definitions;
-    return created + aliases + links > 0;
+    const { created, aliases, links, typesCreated, typed } = this.preview().definitions;
+    return created + aliases + links + typesCreated + typed > 0;
   });
   /** Neither files nor tags get anything: Close is the only way on. */
   protected readonly canImport = computed(() => this.tagsFiles() || this.definesTags());
   /** Something to say of the tags the tags export describes: added, known, or left out. */
   protected readonly showDefinitions = computed(() => {
-    const { created, aliases, links, knownAs, skipped } = this.preview().definitions;
-    return created + aliases + links + knownAs + skipped > 0;
+    const { created, aliases, links, typesCreated, typed, knownAs, skipped } =
+      this.preview().definitions;
+    return created + aliases + links + typesCreated + typed + knownAs + skipped > 0;
   });
   /** What importing adds, as the summary says it after `Importing`. */
   protected readonly adds = computed(() => {
@@ -279,6 +296,8 @@ export class TagImportPreview {
         newTags: definitions.created + toFiles.newTags,
         aliases: definitions.aliases,
         links: definitions.links,
+        typesCreated: definitions.typesCreated,
+        typed: definitions.typed,
       },
       'present',
       this.locale,

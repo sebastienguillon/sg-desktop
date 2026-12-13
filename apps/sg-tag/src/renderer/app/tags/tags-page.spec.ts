@@ -1,7 +1,14 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import type { Tag, TagDeleteResult, TagDetails, TagEditResult, TagRef } from '@shared/model';
+import type {
+  Tag,
+  TagDeleteResult,
+  TagDetails,
+  TagEditResult,
+  TagRef,
+  TagType,
+} from '@shared/model';
 import { DESKTOP } from '../core/desktop';
 import { LibraryStore } from '../core/library-store';
 import { WorkerClient } from '../core/worker-client';
@@ -10,6 +17,7 @@ import { TagsPage } from './tags-page';
 
 const tag = (id: number, name: string, more: Partial<Tag> = {}): Tag => ({
   id,
+  typeId: null,
   name,
   aliases: [],
   parentIds: [],
@@ -496,5 +504,91 @@ describe('TagsPage', () => {
     expect(disconnectedResizeObserver).toBe(false);
     fixture.destroy();
     expect(disconnectedResizeObserver).toBe(true);
+  });
+
+  it('filters by tag type, shows row icons or badges, and resets the filter if a type is deleted', async () => {
+    let tagTypes: TagType[] = [
+      { id: 1, key: 'date', name: 'Date', icon: 'calendar', kind: 'date', tagCount: 1 },
+      { id: 3, key: 'place', name: 'Place', icon: 'map-pin', kind: 'text', tagCount: 1 },
+      { id: 4, key: 'camera', name: 'Camera', icon: null, kind: 'text', tagCount: 1 },
+    ];
+    worker.respond('listTagTypes', () => tagTypes);
+    await changeLibrary([
+      tag(10, '2000', { typeId: 1, fileCount: 2 }),
+      tag(11, 'Canon', { typeId: 4, fileCount: 1 }),
+      tag(12, 'Paris', { typeId: 3, fileCount: 4 }),
+      tag(13, 'Plain', { typeId: null, fileCount: 1 }),
+    ]);
+
+    expect(option('2000')?.querySelector('.type-icon use')?.getAttribute('href')).toBe(
+      '#icon-calendar',
+    );
+    expect(option('Paris')?.querySelector('.type-icon use')?.getAttribute('href')).toBe(
+      '#icon-map-pin',
+    );
+    expect(option('Canon')?.querySelector('.type-icon')).toBeNull();
+    expect(text(option('Canon')?.querySelector('.type-badge'))).toBe('Camera');
+
+    const typeSelect = host.querySelector<HTMLSelectElement>(
+      'select[aria-label="Filter by type"]',
+    )!;
+    typeSelect.value = 'none';
+    typeSelect.dispatchEvent(new Event('change'));
+    await render();
+    expect(names()).toEqual(['Plain']);
+    expect(count()).toBe('1 of 4 tags');
+
+    typeSelect.value = '4';
+    typeSelect.dispatchEvent(new Event('change'));
+    await render();
+    expect(names()).toEqual(['Canon']);
+
+    // Opening New tag while filtered to Camera pre-selects Camera and passes its typeId.
+    const nikon = tag(14, 'Nikon', { typeId: 4, fileCount: 0 });
+    worker.respond('createTag', (): TagEditResult => ({ ok: true, tag: nikon }));
+    await click(button('New tag'));
+    const newTypeSelect = host.querySelector<HTMLSelectElement>(
+      'select[aria-label="Type of the new tag"]',
+    )!;
+    expect(newTypeSelect.value).toBe('4');
+    await type(newTagField()!, 'Nikon');
+    await press(newTagField()!, 'Enter');
+    expect(worker.callsTo('createTag')).toEqual([['Nikon', 4]]);
+
+    // Deleting the currently filtered tag type resets the filter back to All types.
+    tagTypes = tagTypes.filter((item) => item.id !== 4);
+    worker.emit('tagsChanged', null);
+    await render();
+    expect(typeSelect.value).toBe('all');
+    expect(names()).toEqual(['2000', 'Canon', 'Paris', 'Plain']);
+  });
+
+  it('opens Manage types in the right pane, closes back to the toolbar button, and switches on tag select', async () => {
+    worker.respond('listTagTypes', (): readonly TagType[] => [
+      { id: 1, key: 'date', name: 'Date', icon: 'calendar', kind: 'date', tagCount: 0 },
+    ]);
+    worker.emit('tagsChanged', null);
+    await render();
+
+    const manageButton = button('Manage types')!;
+    await click(manageButton);
+    expect(manageButton.getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('app-tag-types-panel')).not.toBeNull();
+    expect(document.activeElement).toBe(
+      host.querySelector('input[aria-label="New tag type name"]'),
+    );
+
+    // Closing via Escape returns focus to Manage types.
+    await press(host.querySelector('input[aria-label="New tag type name"]')!, 'Escape');
+    expect(host.querySelector('app-tag-types-panel')).toBeNull();
+    expect(manageButton.getAttribute('aria-pressed')).toBe('false');
+    expect(document.activeElement).toBe(manageButton);
+
+    // Selecting a tag while Manage types is open switches right back to the tag editor.
+    await click(manageButton);
+    expect(host.querySelector('app-tag-types-panel')).not.toBeNull();
+    await click(option('Paris'));
+    expect(host.querySelector('app-tag-types-panel')).toBeNull();
+    expect(editorName()?.value).toBe('Paris');
   });
 });

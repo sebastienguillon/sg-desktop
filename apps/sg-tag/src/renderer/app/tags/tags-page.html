@@ -3,6 +3,17 @@
     <kit-icon name="arrow-left" />
   </a>
   <h1>Tags</h1>
+  <div class="toolbar-actions">
+    <button
+      #manageTypesButton
+      type="button"
+      class="button toggle"
+      [attr.aria-pressed]="managingTypes()"
+      (click)="toggleManageTypes()"
+    >
+      <kit-icon name="tags" /> Manage types
+    </button>
+  </div>
 </header>
 
 <div class="page">
@@ -22,6 +33,20 @@
           (keydown)="onFilterKeydown($event)"
         />
       </div>
+      <select
+        class="select type-filter"
+        aria-label="Filter by type"
+        [value]="typeFilter()"
+        (change)="onTypeFilterChange($event)"
+      >
+        <option value="all" [selected]="typeFilter() === 'all'">All types</option>
+        <option value="none" [selected]="typeFilter() === 'none'">Untyped</option>
+        @for (tagType of tagTypes(); track tagType.id) {
+          <option [value]="tagType.id" [selected]="typeFilter() === `${tagType.id}`">
+            {{ tagType.name }}
+          </option>
+        }
+      </select>
       <button
         type="button"
         class="button toggle"
@@ -56,20 +81,37 @@
         </button>
       </div>
       @if (creating()) {
-        <input
-          #newTagField
-          type="text"
-          class="input"
-          aria-label="Name of the new tag"
-          placeholder="Name of the new tag"
-          spellcheck="false"
-          autocomplete="off"
-          [value]="newName()"
-          [attr.aria-invalid]="createRefusal() === null ? null : 'true'"
-          [attr.aria-describedby]="createRefusal() === null ? null : 'new-tag-refusal'"
-          (input)="onNewNameInput($event)"
-          (keydown)="onNewNameKeydown($event)"
-        />
+        <div class="new-tag-row">
+          <input
+            #newTagField
+            type="text"
+            class="input new-tag-input"
+            aria-label="Name of the new tag"
+            placeholder="Name of the new tag"
+            spellcheck="false"
+            autocomplete="off"
+            [value]="newName()"
+            [attr.aria-invalid]="createRefusal() === null ? null : 'true'"
+            [attr.aria-describedby]="createRefusal() === null ? null : 'new-tag-refusal'"
+            (input)="onNewNameInput($event)"
+            (keydown)="onNewNameKeydown($event)"
+          />
+          @if (tagTypes().length > 0) {
+            <select
+              class="select new-tag-type"
+              aria-label="Type of the new tag"
+              [value]="newTypeSelectValue()"
+              (change)="onNewTypeChange($event)"
+            >
+              <option value="" [selected]="newTypeId() === null">No type</option>
+              @for (tagType of tagTypes(); track tagType.id) {
+                <option [value]="tagType.id" [selected]="tagType.id === newTypeId()">
+                  {{ tagType.name }}
+                </option>
+              }
+            </select>
+          }
+        </div>
         @if (createRefusal(); as refusal) {
           <p id="new-tag-refusal" class="hint error-text" role="alert">{{ refusal.message }}</p>
           @if (refusal.owner; as owner) {
@@ -104,7 +146,18 @@
         [attr.aria-posinset]="index + 1"
         [attr.data-index]="index"
       >
-        <span class="name">{{ row.tag.name }}</span>
+        <span
+          class="name"
+          [title]="row.typeName === null ? row.tag.name : `${row.tag.name} (${row.typeName})`"
+        >
+          @if (row.icon; as icon) {
+            <kit-icon class="type-icon" [name]="icon" />
+          }
+          <span class="name-text">{{ row.tag.name }}</span>
+        </span>
+        @if (row.typeName !== null && row.icon === null) {
+          <span class="type-badge">{{ row.typeName }}</span>
+        }
         <span class="parents">{{ row.parents }}</span>
         <span class="files"
           >{{ row.tag.fileCount | number }} {{ row.tag.fileCount === 1 ? 'file' : 'files' }}</span
@@ -120,7 +173,9 @@
   </div>
 
   <div class="editor-pane">
-    @if (selectedId(); as id) {
+    @if (managingTypes()) {
+      <app-tag-types-panel (closed)="closeManageTypes()" />
+    } @else if (selectedId(); as id) {
       <app-tag-editor
         [tagId]="id"
         [focusOnShow]="false"

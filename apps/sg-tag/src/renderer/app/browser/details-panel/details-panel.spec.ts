@@ -62,6 +62,7 @@ const tag = (
   parentIds: readonly number[] = [],
 ): Tag => ({
   id,
+  typeId: null,
   name,
   aliases: [],
   parentIds,
@@ -103,7 +104,7 @@ describe('DetailsPanel', () => {
   };
   const chip = (name: string): HTMLButtonElement | undefined =>
     [...host.querySelectorAll<HTMLButtonElement>('.chip-label')].find(
-      (candidate) => candidate.firstChild?.textContent?.trim() === name,
+      (candidate) => candidate.querySelector('.chip-name')?.textContent.trim() === name,
     );
   /** Types `name` in the tag input, or pastes it, and presses Enter. */
   const addTag = async (name: string): Promise<void> => {
@@ -763,6 +764,8 @@ describe('DetailsPanel', () => {
       expect(document.activeElement).toBe(editorName());
 
       await tab();
+      expect(document.activeElement?.tagName).toBe('SELECT');
+      await tab();
       expect(document.activeElement?.getAttribute('aria-label')).toBe('Add a parent tag');
       await type('France');
       await press('Enter');
@@ -1067,5 +1070,51 @@ describe('DetailsPanel', () => {
     expect(multiDelete).toBeDefined();
     multiDelete?.click();
     expect(requests).toHaveLength(3);
+  });
+
+  it('shows a typed tag icon on its chip and searches by its type prefix when clicked', async () => {
+    worker.respond('listTagTypes', () => [
+      {
+        id: 1,
+        key: 'date',
+        name: 'Date',
+        icon: 'calendar' as const,
+        kind: 'date' as const,
+        tagCount: 1,
+      },
+      {
+        id: 3,
+        key: 'place',
+        name: 'Place',
+        icon: 'map-pin' as const,
+        kind: 'text' as const,
+        tagCount: 1,
+      },
+    ]);
+    worker.respond('listTags', () => [
+      { id: 10, typeId: 1, name: '2000', aliases: [], parentIds: [], fileCount: 1 },
+      { id: 11, typeId: 3, name: 'New York', aliases: [], parentIds: [], fileCount: 1 },
+    ]);
+    await reload({
+      ...photo,
+      tags: [
+        { id: 10, name: '2000' },
+        { id: 11, name: 'New York' },
+      ],
+    });
+    worker.emit('tagsChanged', null);
+    await render();
+
+    const dateChip = chip('2000');
+    const placeChip = chip('New York');
+    expect(dateChip?.querySelector('kit-icon use')?.getAttribute('href')).toBe('#icon-calendar');
+    expect(dateChip?.title).toBe('Search date:2000');
+    expect(placeChip?.querySelector('kit-icon use')?.getAttribute('href')).toBe('#icon-map-pin');
+    expect(placeChip?.title).toBe('Search place:"New York"');
+
+    dateChip?.click();
+    expect(TestBed.inject(LibraryStore).query()).toBe('date:2000');
+    placeChip?.click();
+    expect(TestBed.inject(LibraryStore).query()).toBe('place:"New York"');
   });
 });

@@ -43,13 +43,19 @@
 
 .filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 12px 12px 8px;
 }
 
 .filter {
-  flex: 1;
+  flex: 1 1 160px;
+}
+
+.type-filter {
+  flex: none;
+  max-width: 140px;
 }
 
 .toggle {
@@ -89,6 +95,22 @@
   justify-self: start;
 }
 
+.new-tag-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.new-tag-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.new-tag-type {
+  flex: none;
+  max-width: 140px;
+}
+
 .list {
   height: 100%;
   outline: none;
@@ -123,11 +145,29 @@
 }
 
 .name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 60%;
+}
+
+.name-text {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.type-icon {
+  flex: none;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.type-badge {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .parents {
@@ -144,6 +184,8 @@
   font-size: 12px;
 }
 
+.row.selected .type-icon,
+.row.selected .type-badge,
 .row.selected .parents,
 .row.selected .files,
 .row.selected .below {

@@ -3,6 +3,7 @@ import { countTagsBelow } from './tags-below';
 
 const tag = (id: number, parentIds: readonly number[] = []): Tag => ({
   id,
+  typeId: null,
   name: `Tag ${id}`,
   aliases: [],
   parentIds,

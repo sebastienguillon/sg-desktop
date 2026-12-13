@@ -1,4 +1,5 @@
-import { BYTE_ORDER_MARK } from '@shared/tag-names';
+import { BYTE_ORDER_MARK, tagFold, tagNameText } from '@shared/tag-names';
+import { DEFAULT_TAG_TYPE_KEYS, MAX_TAG_TYPE_NAME_LENGTH } from '@shared/tag-types';
 
 /**
  * Search terms as the search bar splits them: on spaces, except inside quotes, and without the byte
@@ -39,10 +40,23 @@ export function holdsTagOrText(query: string): boolean {
 }
 
 /** Free text, including a negated term, searches the classification catalog. */
-export function holdsFreeText(query: string): boolean {
+export function holdsFreeText(
+  query: string,
+  tagTypeKeys: ReadonlySet<string> = DEFAULT_TAG_TYPE_KEYS,
+): boolean {
   return terms(query).some((term) => {
     const key = keyOf(term);
-    return !OTHER_KEYS.has(key) && !['tag', 'tags', 't'].includes(key);
+    if (OTHER_KEYS.has(key) || ['tag', 'tags', 't'].includes(key)) {
+      return false;
+    }
+    if (
+      key !== '' &&
+      key.length <= MAX_TAG_TYPE_NAME_LENGTH &&
+      tagTypeKeys.has(tagFold(tagNameText(key)))
+    ) {
+      return false;
+    }
+    return true;
   });
 }
 

@@ -9,10 +9,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import type { IconName } from '@sg/ui';
 import { Icon } from '@sg/ui';
 import type { Tag } from '@shared/model';
 import { describeTagNameProblem, normalizeTagName, tagNameText } from '@shared/tag-names';
 import { TagsStore } from '../../core/tags-store';
+import { TagTypesStore } from '../../core/tag-types-store';
 import { quote } from '../../ui/format/quote';
 
 let nextId = 0;
@@ -27,6 +29,8 @@ interface Row {
    */
   readonly action: 'add' | 'edit' | 'refuse' | 'create';
   readonly tag: Tag | null;
+  /** Icon of the tag's type, if any. */
+  readonly icon: IconName | null;
   /** The tag's name, or the alias it was found by and its name: `Paname → Paris`. */
   readonly label: string;
   /** Said after the label: `already added — Enter to edit`, `is below Paris`, `new tag`. */
@@ -53,6 +57,7 @@ interface Row {
 })
 export class TagInput {
   private readonly tags = inject(TagsStore);
+  private readonly tagTypes = inject(TagTypesStore);
 
   /** The field's label and placeholder. */
   readonly label = input('Add a tag');
@@ -86,6 +91,7 @@ export class TagInput {
       const common = {
         key: `tag-${tag.id}`,
         tag,
+        icon: this.tagTypes.iconOf(tag.typeId),
         label: alias === null ? tag.name : `${alias} → ${tag.name}`,
       };
       const reason = disabled.get(tag.id);
@@ -105,6 +111,7 @@ export class TagInput {
         key: 'new',
         action: 'create',
         tag: null,
+        icon: null,
         label: check.name,
         note: 'new tag',
         count: null,

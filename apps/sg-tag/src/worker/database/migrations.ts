@@ -179,4 +179,30 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX files_unprinted ON files (mtime_ms, root_id)
     WHERE fingerprint IS NULL AND missing_since IS NULL AND thumb_state != 0;
   `,
+
+  /* sql */ `
+  -- User-defined tag types (with Date, Person and Place seeded by default) and indexed date bounds
+  -- for strict ISO partial/full date tags (YYYY, YYYY-MM, YYYY-MM-DD).
+  CREATE TABLE tag_types (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    key        TEXT    NOT NULL UNIQUE,
+    fold       TEXT    NOT NULL UNIQUE,
+    name       TEXT    NOT NULL CHECK (name <> ''),
+    icon       TEXT,
+    kind       TEXT    NOT NULL DEFAULT 'text' CHECK (kind IN ('text', 'date')),
+    created_at INTEGER NOT NULL
+  ) STRICT;
+
+  INSERT INTO tag_types (key, fold, name, icon, kind, created_at) VALUES
+    ('date',   'date',   'Date',   'calendar', 'date', 0),
+    ('person', 'person', 'Person', 'user',     'text', 0),
+    ('place',  'place',  'Place',  'map-pin',  'text', 0);
+
+  ALTER TABLE tags ADD COLUMN type_id    INTEGER REFERENCES tag_types(id) ON DELETE SET NULL;
+  ALTER TABLE tags ADD COLUMN date_start INTEGER;
+  ALTER TABLE tags ADD COLUMN date_end   INTEGER;
+
+  CREATE INDEX tags_type ON tags (type_id) WHERE type_id IS NOT NULL;
+  CREATE INDEX tags_date ON tags (type_id, date_start, date_end) WHERE date_start IS NOT NULL;
+  `,
 ];

@@ -1,5 +1,7 @@
 import type { FileKind } from '@shared/model';
-import { BYTE_ORDER_MARK, tagNameText, withoutUnseen } from '@shared/tag-names';
+import { BYTE_ORDER_MARK, tagFold, tagNameText, withoutUnseen } from '@shared/tag-names';
+import type { DateQueryItem, SearchTagType } from '@shared/tag-types';
+import { MAX_TAG_TYPE_NAME_LENGTH, parseDateQueryItem } from '@shared/tag-types';
 
 export type FileState = 'tagged' | 'untagged' | 'missing' | 'offline' | 'duplicate' | 'favorite';
 
@@ -19,6 +21,18 @@ export interface TagName {
 export type Clause =
   | { readonly type: 'text'; readonly value: string; readonly negated: boolean }
   | { readonly type: 'tag'; readonly names: readonly TagName[]; readonly negated: boolean }
+  | {
+      readonly type: 'typedTag';
+      readonly typeId: number;
+      readonly names: readonly TagName[];
+      readonly negated: boolean;
+    }
+  | {
+      readonly type: 'dateTag';
+      readonly typeId: number;
+      readonly items: readonly DateQueryItem[];
+      readonly negated: boolean;
+    }
   | { readonly type: 'kind'; readonly kind: FileKind; readonly negated: boolean }
   | { readonly type: 'ext'; readonly exts: readonly string[]; readonly negated: boolean }
   | { readonly type: 'folder'; readonly value: string; readonly negated: boolean }
@@ -65,12 +79,13 @@ const KEY_ALIASES: Readonly<Record<string, string>> = {
  * `=` counts for the name it comes before, not for the whole list: `tag:=France,Paris`. Nothing
  * else is special in the name of a tag: `/` is an ordinary character.
  */
-export function parseQuery(input: string): Clause[] {
+export function parseQuery(input: string, tagTypes: readonly SearchTagType[] = []): Clause[] {
+  const typeByFold = new Map(tagTypes.map((tagType) => [tagType.fold, tagType]));
   // A byte order mark is left out before the terms are split, as it is left out of a name
   // (`tagNameText`): nobody sees it, and JavaScript takes it for whitespace, so one pasted inside a
   // term would end the term there.
   return tokenize(input.replaceAll(BYTE_ORDER_MARK, '')).flatMap((token) => {
-    const clause = toClause(token);
+    const clause = toClause(token, typeByFold);
     return clause ? [clause] : [];
   });
 }
@@ -118,12 +133,31 @@ function tokenize(input: string): Token[] {
   return tokens;
 }
 
-function toClause(token: Token): Clause | null {
+function toClause(token: Token, typeByFold: ReadonlyMap<string, SearchTagType>): Clause | null {
   const { negated, key } = token;
   const field = key === null ? undefined : KEY_ALIASES[key];
   // The token as typed is composed only where it is returned: composing takes long on a long run
   // of combining marks, and every other token is read from its value alone.
   if (key !== null && field === undefined) {
+    const tagType = lookupTagType(key, typeByFold);
+    if (tagType !== undefined) {
+      const trimmed = token.value.trim();
+      if (trimmed === '') {
+        return null;
+      }
+      if (tagType.kind === 'date') {
+        const items = list(trimmed).flatMap((item) => {
+          const parsed = parseDateQueryItem(item);
+          return parsed ? [parsed] : [];
+        });
+        return items.length > 0 ? { type: 'dateTag', typeId: tagType.id, items, negated } : null;
+      }
+      const names = list(trimmed).flatMap((item) => {
+        const name = tagName(item);
+        return name ? [name] : [];
+      });
+      return names.length > 0 ? { type: 'typedTag', typeId: tagType.id, names, negated } : null;
+    }
     return text(token.raw.normalize('NFC'), negated);
   }
   // Normalized only now that the syntax is read, and a tag term later still: see `tagName`.
@@ -205,6 +239,16 @@ function text(value: string, negated: boolean): Clause | null {
  * combining solidus a name may start with, and the `=` would no longer be seen. It is read through
  * the characters nobody sees, as a name that starts with one of them and an `=` is refused.
  */
+function lookupTagType(
+  key: string,
+  typeByFold: ReadonlyMap<string, SearchTagType>,
+): SearchTagType | undefined {
+  if (typeByFold.size === 0 || key.length > MAX_TAG_TYPE_NAME_LENGTH) {
+    return undefined;
+  }
+  return typeByFold.get(tagFold(tagNameText(key)));
+}
+
 function tagName(item: string): TagName | null {
   const exact = withoutUnseen(item).startsWith('=');
   // The first step of the rule for names, without its checks: a term that cannot be the name of a

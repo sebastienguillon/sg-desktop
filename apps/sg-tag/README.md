@@ -12,15 +12,17 @@ Tag and retrieve the images and videos on your computer, fast. macOS, Windows an
 - Videos play in the details panel when Chromium can decode them (H.264, VP9, AV1, and HEVC where
   the platform decodes it); Open hands any other format to the system player.
 - Search names, folders, tags and text from the chosen classification catalog as you type.
-  Filter with `tag:`, `type:`, `ext:`, `size:`, `in:` and `is:`. Press `?` in the search field for the syntax.
+  Filter with `tag:`, tag-type prefixes (such as `date:`, `person:`, `place:`), `type:`, `ext:`,
+  `size:`, `in:` and `is:`. Press `?` in the search field for the syntax.
 - Tags are plain names (`Japan 2024`, `Ana`). Letter case never distinguishes two tags, accents do,
   and search ignores both: `tag:ete` finds the files tagged `Été`. Characters nobody sees, such as
   a zero-width space pasted from a web page, never distinguish two tags either.
 - Tags can have aliases and parent tags: put `Paris` below `France`, and `tag:France` also finds
   the files tagged Paris (`tag:=France` finds France itself only). Edit a tag from the details
   panel: the pencil next to it, or Enter on “already added” in the tag input.
-- All your tags on one page (Tags in the toolbar, or ⌘/Ctrl-Shift-T): filter them by name or alias,
-  list the unused ones or those without a parent, make new ones, and edit the one you pick.
+- All your tags on one page (Tags in the toolbar, or ⌘/Ctrl-Shift-T): filter them by name, alias
+  or type, list the unused ones or those without a parent, make new ones, manage tag types and
+  icons, and edit the tag you pick.
 - Finds identical files (Find duplicates in the toolbar, `is:duplicate`): give the copies the same
   tags, or move the ones you do not need to the Trash.
 - Star your favorites: the star on a thumbnail (it shows on hover) or on the preview in the details
@@ -218,8 +220,9 @@ repeated.
 ### Tags export format
 
 UTF-8 [JSON Lines](https://jsonlines.org): a header (`format: "sg-tag/tags"`, `version: 2`, `app`,
-`exportedAt`, `platform`, `fingerprint` scheme, `roots`), one line per tag made or edited on
-purpose (`tag`, and `aliases` and `parents` when it has any), one line per tagged file or favorite
+`exportedAt`, `platform`, `fingerprint` scheme, `roots`, and `tagTypes` when custom or used tag
+types are present), one line per tag made or edited on purpose (`tag`, and `aliases`, `parents`
+and `type` when it has any), one line per tagged file or favorite
 (`root`, `rel`, `path`, `size`, `mtimeMs`, `fingerprint`, `sha256`, `missing`, `favorite`, `tags`,
 empty for a favorite with no tag), then
 `{"end":true,"files":N,"tags":M}`. Fields may be added within a version; readers should ignore

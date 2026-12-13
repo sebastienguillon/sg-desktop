@@ -210,6 +210,37 @@ describe('migrate', () => {
     }).not.toThrow();
   });
 
+  it('adds tag types with Date, Person and Place defaults while preserving existing tags from version 5', () => {
+    const db = libraryAt(5);
+    db.exec(`
+      INSERT INTO tags (id, kept, created_at) VALUES (1, 1, 10);
+      INSERT INTO tag_names (key, fold, name, tag_id, is_alias) VALUES ('paris', 'paris', 'Paris', 1, 0);`);
+
+    migrate(db);
+
+    expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+    expect(
+      db.prepare('SELECT key, fold, name, icon, kind FROM tag_types ORDER BY key').all(),
+    ).toEqual([
+      { key: 'date', fold: 'date', name: 'Date', icon: 'calendar', kind: 'date' },
+      { key: 'person', fold: 'person', name: 'Person', icon: 'user', kind: 'text' },
+      { key: 'place', fold: 'place', name: 'Place', icon: 'map-pin', kind: 'text' },
+    ]);
+    expect(db.prepare('SELECT id, type_id, date_start, date_end FROM tags').all()).toEqual([
+      { id: 1, type_id: null, date_start: null, date_end: null },
+    ]);
+    expect(db.prepare("SELECT name FROM sqlite_schema WHERE type = 'index'").pluck().all()).toEqual(
+      expect.arrayContaining(['tags_type', 'tags_date']),
+    );
+    expect(() =>
+      db
+        .prepare(
+          "INSERT INTO tag_types (key, fold, name, icon, kind, created_at) VALUES ('bad', 'bad', 'Bad', NULL, 'other', 1)",
+        )
+        .run(),
+    ).toThrow('CHECK constraint failed');
+  });
+
   it('forgets the latest tags export, which can no longer be imported, and keeps the settings', () => {
     const db = libraryAt(2);
     const settings = new SettingsRepository(db);

@@ -369,6 +369,42 @@
         </details>
       </li>
     }
+    @if (defs.typesCreated > 0) {
+      <li>
+        {{ defs.typesCreated | number }} tag type{{ defs.typesCreated === 1 ? '' : 's' }} created
+        <details>
+          <summary>Show<span class="visually-hidden"> the tag types created</span></summary>
+          <ul class="paths names" tabindex="0" aria-label="Tag types created">
+            @for (name of defs.createdTypeItems; track $index) {
+              <li>{{ name }}</li>
+            }
+            @if (defs.typesCreated > defs.createdTypeItems.length) {
+              <li class="more">
+                … and {{ defs.typesCreated - defs.createdTypeItems.length | number }} more
+              </li>
+            }
+          </ul>
+        </details>
+      </li>
+    }
+    @if (defs.typed > 0) {
+      <li>
+        {{ defs.typed | number }} tag type assignment{{ defs.typed === 1 ? '' : 's' }} added
+        <details>
+          <summary>
+            Show<span class="visually-hidden"> the tag type assignments added</span>
+          </summary>
+          <ul class="paths names" tabindex="0" aria-label="Tag type assignments added">
+            @for (item of defs.typeItems; track $index) {
+              <li>{{ item.tag }} ({{ item.type }})</li>
+            }
+            @if (defs.typed > defs.typeItems.length) {
+              <li class="more">… and {{ defs.typed - defs.typeItems.length | number }} more</li>
+            }
+          </ul>
+        </details>
+      </li>
+    }
     @if (defs.knownAs > 0) {
       <li>
         {{ defs.knownAs | number }} tag{{ defs.knownAs === 1 ? '' : 's' }} known here under another

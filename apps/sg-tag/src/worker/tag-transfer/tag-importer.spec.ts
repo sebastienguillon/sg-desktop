@@ -36,7 +36,14 @@ const NOT_OPEN = 'This tags export is no longer open: choose it again.';
 const OUT_OF_DATE = 'This preview is out of date: check again.';
 const APPLYING = 'Tags are being imported: wait until that is done.';
 /** What importing a tags export without tag lines adds of tags it describes: nothing. */
-const NOTHING_DEFINED = { created: 0, aliases: 0, links: 0, skipped: 0 };
+const NOTHING_DEFINED = {
+  created: 0,
+  aliases: 0,
+  links: 0,
+  typesCreated: 0,
+  typed: 0,
+  skipped: 0,
+};
 
 /** Stands for the fingerprint of a file holding `content`. */
 const printOf = (content: string): string =>
@@ -228,10 +235,14 @@ describe('TagImporter', () => {
       expect(preview.definitions).toEqual({
         created: 2,
         createdItems: ['Paris', 'France'],
+        typesCreated: 0,
+        createdTypeItems: [],
         aliases: 1,
         aliasItems: [{ tag: 'Paris', alias: 'Paname' }],
         links: 1,
         linkItems: [{ tag: 'Paris', parent: 'France', newlyFound: null }],
+        typed: 0,
+        typeItems: [],
         knownAs: 0,
         knownAsItems: [],
         skipped: 0,
@@ -247,7 +258,7 @@ describe('TagImporter', () => {
         favorites: 0,
         skipped: 0,
         notFound: 0,
-        definitions: { created: 2, aliases: 1, links: 1, skipped: 0 },
+        definitions: { ...NOTHING_DEFINED, created: 2, aliases: 1, links: 1 },
       });
       expect(tagsOf(photo)).toEqual(['Paris']);
       expect(describedTags()).toEqual([
@@ -272,7 +283,7 @@ describe('TagImporter', () => {
 
       expect(await importer.apply(source.token, preview.planId, false)).toMatchObject({
         assignments: 0,
-        definitions: { created: 1, aliases: 1, links: 0, skipped: 0 },
+        definitions: { ...NOTHING_DEFINED, created: 1, aliases: 1 },
       });
       expect(describedTags()).toEqual([{ name: 'Unused', aliases: ['Spare'], parents: [] }]);
       expect(defined).toBe(1);
@@ -290,7 +301,7 @@ describe('TagImporter', () => {
       expect(preview.definitions).toMatchObject({ created: 0, aliases: 0, links: 0, skipped: 0 });
 
       expect(await importer.apply(source.token, preview.planId, false)).toMatchObject({
-        definitions: { created: 0, aliases: 0, links: 0, skipped: 0 },
+        definitions: NOTHING_DEFINED,
       });
       expect(defined).toBe(0);
     });
@@ -347,8 +358,67 @@ describe('TagImporter', () => {
         ],
       });
       expect(await importer.apply(source.token, preview.planId, false)).toMatchObject({
-        definitions: { created: 0, aliases: 0, links: 0, skipped: 2 },
+        definitions: { ...NOTHING_DEFINED, skipped: 2 },
       });
+    });
+
+    it('imports typed tags without header tagTypes (as external JSONL exports emit them)', async () => {
+      const photo = put('a.jpg', 'a');
+      const personType = library.tags.listTagTypes().find((type) => type.key === 'person')!;
+      const existing = library.tags.createTag('Paris', personType.id);
+      if (!existing.ok) {
+        throw new Error('Expected Paris.');
+      }
+      const exported = await writeExport(
+        [{ rel: 'a.jpg', content: 'a', tags: ['2024', 'Paris', 'Canon'] }],
+        ['/library'],
+        process.platform,
+        [
+          { name: '2024', aliases: [], parents: [], type: 'date' },
+          { name: 'Bad date', aliases: [], parents: [], type: 'date' },
+          { name: 'Paris', aliases: [], parents: [], type: 'place' },
+          { name: 'Canon', aliases: [], parents: [], type: 'camera' },
+        ],
+      );
+
+      const { source, preview } = await openAndPlan(exported);
+      expect(preview.definitions).toMatchObject({
+        created: 3,
+        typesCreated: 1,
+        createdTypeItems: ['camera'],
+        typed: 2,
+        typeItems: [
+          { tag: '2024', type: 'Date' },
+          { tag: 'Canon', type: 'camera' },
+        ],
+        skipped: 2,
+        skippedItems: [
+          { kind: 'invalidDate', tag: 'Bad date', type: 'Date' },
+          { kind: 'typeTaken', tag: 'Paris', type: 'Place', current: 'Person' },
+        ],
+      });
+
+      const applied = await importer.apply(source.token, preview.planId, false);
+      expect(applied).toMatchObject({
+        assignments: 3,
+        files: 1,
+        definitions: {
+          created: 3,
+          aliases: 0,
+          links: 0,
+          typesCreated: 1,
+          typed: 2,
+          skipped: 2,
+        },
+      });
+      expect(tagsOf(photo)).toEqual(['2024', 'Canon', 'Paris']);
+      const dateType = library.tags.listTagTypes().find((type) => type.kind === 'date')!;
+      const cameraType = library.tags.listTagTypes().find((type) => type.key === 'camera')!;
+      const byName = new Map(library.tags.list().map((tag) => [tag.name, tag.typeId]));
+      expect(byName.get('2024')).toBe(dateType.id);
+      expect(byName.get('Canon')).toBe(cameraType.id);
+      expect(byName.get('Bad date')).toBeNull();
+      expect(byName.get('Paris')).toBe(personType.id);
     });
   });
 
@@ -666,7 +736,7 @@ describe('TagImporter', () => {
     expect(tagsOf(b)).toEqual(['Paris']);
     // The tag there was, spelled as the library spells it.
     expect(library.tags.list()).toEqual([
-      { id: paris, name: 'Paris', aliases: ['Paname'], parentIds: [], fileCount: 2 },
+      { id: paris, typeId: null, name: 'Paris', aliases: ['Paname'], parentIds: [], fileCount: 2 },
     ]);
     expect(imported).toEqual([[b]]);
   });
@@ -792,7 +862,14 @@ describe('TagImporter', () => {
     });
     expect(tagsOf(a)).toEqual(['Paris']);
     expect(library.tags.list()).toEqual([
-      { id: paris, name: 'Paris', aliases: ['Lutèce', 'Paname'], parentIds: [], fileCount: 1 },
+      {
+        id: paris,
+        typeId: null,
+        name: 'Paris',
+        aliases: ['Lutèce', 'Paname'],
+        parentIds: [],
+        fileCount: 1,
+      },
     ]);
     expect(tagged).toEqual([]);
     expect(imported).toEqual([]);
@@ -1671,7 +1748,7 @@ describe('TagImporter', () => {
         favorites: 0,
         skipped: 0,
         notFound: 1,
-        definitions: { created: 4, aliases: 0, links: 2, skipped: 0 },
+        definitions: { ...NOTHING_DEFINED, created: 4, links: 2 },
       });
       expect(describedTags()).toEqual([
         { name: 'Animals', aliases: [], parents: [] },
@@ -1815,7 +1892,7 @@ describe('TagImporter', () => {
         favorites: 0,
         skipped: 0,
         notFound: 2,
-        definitions: { created: 2, aliases: 2, links: 1, skipped: 0 },
+        definitions: { ...NOTHING_DEFINED, created: 2, aliases: 2, links: 1 },
       });
       expect(describedTags()).toEqual([
         { name: 'France', aliases: [], parents: [] },

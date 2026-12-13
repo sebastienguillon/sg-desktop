@@ -86,16 +86,27 @@ Four commitments define SG Tag, and future work must not trade any of them away:
 - Aliases and parent tags: a tag may have other names (aliases), each the name of no other tag, and
   parent tags (`Paris` below `France`, any number, never in a loop). `tag:France` finds the files of
   France and of the tags below it, by a name or an alias; `tag:=France`, those of France itself.
-  The tag editor, opened from a tag in the details panel or on the tags page, renames a tag, gives
-  it aliases, parent tags and child tags, merges it into another tag or deletes it, each change at
-  once; deleting a tag moves its child tags up to its parent tags. A change that would put a tag
-  below itself, or give a tag more than 100 aliases or parent tags, is refused with the reason.
+  The tag editor, opened from a tag in the details panel or on the tags page, renames a tag, assigns
+  an optional tag type, gives it aliases, parent tags and child tags, merges it into another tag or
+  deletes it, each change at once; deleting a tag moves its child tags up to its parent tags. A
+  change that would put a tag below itself, give a tag more than 100 aliases or parent tags, or give
+  a `Date` tag a non-date name, is refused with the reason.
 - Tags page (Tags in the toolbar, or ⌘/Ctrl-Shift-T from any page): every tag in one list sorted by
-  name, each with its parent tags, how many files have it and how many tags are below it; a filter
-  by name or alias, combined with Unused (no file has the tag) and No parent; New tag, for a tag no
-  file has yet; and beside the list, the tag editor of the tag selected. The arrows move through
-  the list, Enter goes into the editor and Escape comes back to the list.
-- Search syntax: free text, `"exact phrase"`, `tag:`, `type:`, `ext:`, `size:`, `in:`, `is:`
+  name, each with its type icon (or type label), parent tags, how many files have it and how many
+  tags are below it; a filter by name or alias, combined with a tag-type filter (all, untyped or a
+  specific type), Unused (no file has the tag) and No parent; New tag, for a tag no file has yet
+  (with an optional type); Manage types, to create, rename, pick icons for and delete custom tag
+  types; and beside the list, the tag editor of the tag selected. The arrows move through the list,
+  Enter goes into the editor and Escape comes back to the list.
+- Tag types: tags may carry an optional user-defined type (seeded by default with `Date`, `Person`
+  and `Place`, up to 100 types) with an optional icon shown on chips, autocomplete suggestions and
+  tags-page rows. Tag types are separate from parent tags, and tag names stay in one shared
+  namespace. Tags of the built-in `Date` type strictly require valid calendar `YYYY`, `YYYY-MM` or
+  `YYYY-MM-DD` names. Clicking a typed tag chip searches by its type prefix (`date:2000`,
+  `person:Ana`, `place:"New York"`).
+- Search syntax: free text, `"exact phrase"`, `tag:`, tag-type prefixes (`person:`, `place:`,
+  custom types, and `date:` with containment and ranges such as `date:2000`, `date:=2000`,
+  `date:2000..2005`, `date:>=2000`), `type:`, `ext:`, `size:`, `in:`, `is:`
   (`untagged`, `tagged`, `missing`, `offline`, `duplicate`, `favorite`), and a leading `-` to
   exclude.
 - Deleting files: pressing `Delete` in the grid (or `⌘+Backspace` on macOS; never plain
@@ -121,12 +132,14 @@ Four commitments define SG Tag, and future work must not trade any of them away:
   ffmpeg.org for its latest release and links to its download page when that is newer. SG Tag
   contacts no website otherwise. A tool not found gets a link to install FFmpeg.
 - Tags export and import: a tags export describes every tag made or edited on purpose, with its
-  aliases and parent tags, whether or not a file has it, and lists every tagged file and every
+  aliases, parent tags and tag type (plus custom or used tag types in the header), whether or not a
+  file has it, and lists every tagged file and every
   favorite (missing and offline ones included) with its tags and its star, except tags past 1,000
   on one file, which it leaves out and counts. It can be made as soon as the library has a tag or
   a favorite. Importing it adds the tags it describes,
-  the aliases and parent tags they lack, and lists what it leaves out and why (an alias another tag
-  has, a parent tag that would make a loop, the limits of 100 aliases and 100 parent tags). It
+  the aliases, parent tags and tag types they lack, and lists what it leaves out and why (an alias
+  another tag has, a parent tag that would make a loop, the limits of 100 aliases, 100 parent tags
+  and 100 tag types, a tag that already has another type, or an invalid `Date` name). It
   holds up to 256 MiB (about 670,000 tagged files) and 10,000 library folders (tens at the longest
   paths), and Export tags… refuses a larger one rather than save a file Import tags… would refuse.
   Importing it only adds tags and stars, finds files by their content even if they were renamed, moved, or

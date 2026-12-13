@@ -32,7 +32,12 @@ import type {
 } from '../library/files-repository';
 import { caseInsensitive, pathSegments, rootsOverlap } from '../library/paths';
 import type { RootRecord, RootsRepository } from '../library/roots-repository';
-import type { AppliedDefinitions, TagDefinition, TagsRepository } from '../library/tags-repository';
+import type {
+  AppliedDefinitions,
+  TagDefinition,
+  TagsRepository,
+  TagTypeDefinition,
+} from '../library/tags-repository';
 import { eachInSlices, Slicer, yieldNow } from './slices';
 import type { ImportEntry, ParsedTagFile } from './tag-file';
 import { exportedPath, readTagFile } from './tag-file';
@@ -71,6 +76,8 @@ const NO_DEFINITIONS: AppliedDefinitions = {
   created: [],
   aliases: [],
   links: [],
+  typesCreated: [],
+  typed: [],
   knownAs: [],
   skipped: [],
 };
@@ -378,7 +385,7 @@ export class TagImporter {
         await slicer.yield();
       }
       // One transaction, which a dry run writes nothing in: what the tag lines would add.
-      const defined = this.define(parsed.definitions, true);
+      const defined = this.define(parsed.definitions, true, parsed.header.tagTypes);
       const { targets, additions, additionsWithChanged } = await this.targetsOf(
         found,
         parsed.tags,
@@ -464,6 +471,7 @@ export class TagImporter {
         plan,
         includeChanged,
         session.parsed.definitions,
+        session.parsed.header.tagTypes ?? [],
         session.existingOnly ?? new Set(),
       );
       // Importing again means opening the tags export again.
@@ -525,10 +533,14 @@ export class TagImporter {
    * What the tag lines of `definitions` add, as `TagsRepository.applyDefinitions` adds it: written
    * unless `dryRun`. Nothing to do for a tags export without tag lines.
    */
-  private define(definitions: readonly TagDefinition[], dryRun: boolean): AppliedDefinitions {
-    return definitions.length === 0
+  private define(
+    definitions: readonly TagDefinition[],
+    dryRun: boolean,
+    tagTypes: readonly TagTypeDefinition[] = [],
+  ): AppliedDefinitions {
+    return definitions.length === 0 && tagTypes.length === 0
       ? NO_DEFINITIONS
-      : this.options.tags.applyDefinitions(definitions, dryRun);
+      : this.options.tags.applyDefinitions(definitions, dryRun, tagTypes);
   }
 
   /**
@@ -557,6 +569,8 @@ export class TagImporter {
       createdItems: defined.created.slice(0, MAX_DEFINITION_ITEMS),
       aliasItems: defined.aliases.slice(0, MAX_DEFINITION_ITEMS),
       linkItems,
+      createdTypeItems: defined.typesCreated.slice(0, MAX_DEFINITION_ITEMS),
+      typeItems: defined.typed.slice(0, MAX_DEFINITION_ITEMS),
       knownAs: defined.knownAs.length,
       knownAsItems: defined.knownAs.slice(0, MAX_DEFINITION_ITEMS),
       skippedItems: defined.skipped.slice(0, MAX_DEFINITION_ITEMS),
@@ -676,12 +690,13 @@ export class TagImporter {
     plan: Plan,
     includeChanged: boolean,
     definitions: readonly TagDefinition[],
+    tagTypes: readonly TagTypeDefinition[],
     existingOnly: ReadonlySet<string>,
   ): Promise<TagImportResult> {
     const started = performance.now();
-    const defined = this.define(definitions, false);
+    const defined = this.define(definitions, false, tagTypes);
     const counts = countsOf(defined);
-    if (counts.created + counts.aliases + counts.links > 0) {
+    if (counts.created + counts.aliases + counts.links + counts.typesCreated + counts.typed > 0) {
       this.options.onDefined();
     }
     const ids = [...plan.targets]
@@ -923,6 +938,8 @@ function countsOf(defined: AppliedDefinitions): TagDefinitionCounts {
     created: defined.created.length,
     aliases: defined.aliases.length,
     links: defined.links.length,
+    typesCreated: defined.typesCreated.length,
+    typed: defined.typed.length,
     skipped: defined.skipped.length,
   };
 }

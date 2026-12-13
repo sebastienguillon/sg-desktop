@@ -13,20 +13,24 @@ import {
   DestroyRef,
   inject,
   Injector,
+  linkedSignal,
   LOCALE_ID,
   signal,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import type { IconName } from '@sg/ui';
 import { focusAfterRender, Icon, ipcErrorMessage } from '@sg/ui';
 import { createLogger } from '@sg/electron-kit/shared';
-import type { Tag, TagRef } from '@shared/model';
+import type { Tag, TagRef, TagType } from '@shared/model';
 import { describeTagNameProblem, normalizeTagName } from '@shared/tag-names';
 import { TagEditor } from '../browser/tag-editor/tag-editor';
 import { counted, describeTagEditError } from '../browser/tag-editor/tag-edit-words';
 import { LibraryStore } from '../core/library-store';
 import { TagsStore } from '../core/tags-store';
+import { TagTypesStore } from '../core/tag-types-store';
 import { WorkerClient } from '../core/worker-client';
+import { TagTypesPanel } from './tag-types-panel/tag-types-panel';
 import { countTagsBelow } from './tags-below';
 
 const log = createLogger('tags');
@@ -37,6 +41,10 @@ const ROW_HEIGHT = 32;
 /** A tag as the list shows it. */
 interface TagRow {
   readonly tag: Tag;
+  /** Icon of its tag type, or `null` when untyped or carrying no icon. */
+  readonly icon: IconName | null;
+  /** Name of its tag type, or `null` when untyped. */
+  readonly typeName: string | null;
   /** The names of its parent tags, in the order of names. */
   readonly parents: string;
   /** How many tags are below it, at any depth, each counted once. */
@@ -69,12 +77,14 @@ interface CreateRefusal {
     Icon,
     RouterLink,
     TagEditor,
+    TagTypesPanel,
   ],
   templateUrl: './tags-page.html',
   styleUrl: './tags-page.css',
 })
 export class TagsPage {
   private readonly tags = inject(TagsStore);
+  private readonly tagTypesStore = inject(TagTypesStore);
   private readonly library = inject(LibraryStore);
   private readonly worker = inject(WorkerClient);
   private readonly router = inject(Router);
@@ -86,13 +96,31 @@ export class TagsPage {
   private readonly filterField = viewChild.required<ElementRef<HTMLInputElement>>('filterField');
   private readonly newTagField = viewChild<ElementRef<HTMLInputElement>>('newTagField');
   private readonly newTagButton = viewChild.required<ElementRef<HTMLButtonElement>>('newTagButton');
+  private readonly manageTypesButton =
+    viewChild.required<ElementRef<HTMLButtonElement>>('manageTypesButton');
   private readonly editor = viewChild(TagEditor);
+  private readonly typesPanel = viewChild(TagTypesPanel);
 
   protected readonly rowHeight = ROW_HEIGHT;
   protected readonly loaded = this.tags.loaded;
+  protected readonly tagTypes = this.tagTypesStore.tagTypes;
   protected readonly empty = computed(() => this.tags.loaded() && this.tags.tags().length === 0);
 
   protected readonly filterText = signal('');
+  /** `'all'`, `'none'` (untyped), or the string id of a tag type. Resets to `'all'` if deleted. */
+  protected readonly typeFilter = linkedSignal<
+    { readonly loaded: boolean; readonly byId: ReadonlyMap<number, TagType> },
+    string
+  >({
+    source: () => ({ loaded: this.tagTypesStore.loaded(), byId: this.tagTypesStore.byId() }),
+    computation: ({ loaded, byId }, previous) => {
+      const current = previous?.value ?? 'all';
+      if (current === 'all' || current === 'none' || !loaded) {
+        return current;
+      }
+      return byId.has(Number(current)) ? current : 'all';
+    },
+  });
   /** Only the tags no file has. */
   protected readonly unusedOnly = signal(false);
   /** Only the tags without a parent tag. */
@@ -100,19 +128,29 @@ export class TagsPage {
   /** The tags whose name or an alias holds the text typed; `null` when it keeps them all. */
   private readonly holding = computed(() => this.tags.holding(this.filterText()));
   private readonly filtered = computed(
-    () => this.holding() !== null || this.unusedOnly() || this.withoutParentOnly(),
+    () =>
+      this.holding() !== null ||
+      this.typeFilter() !== 'all' ||
+      this.unusedOnly() ||
+      this.withoutParentOnly(),
   );
 
   /** Every tag, in the order the worker sorts names, with what its row says of it. */
   private readonly allRows = computed<readonly TagRow[]>(() => {
     const tags = this.tags.tags();
     const byId = this.tags.byId();
+    const typeById = this.tagTypesStore.byId();
     const below = countTagsBelow(tags);
-    return tags.map((tag) => ({
-      tag,
-      parents: tag.parentIds.flatMap((id) => byId.get(id)?.name ?? []).join(', '),
-      below: below.get(tag.id) ?? 0,
-    }));
+    return tags.map((tag) => {
+      const tagType = tag.typeId === null ? null : (typeById.get(tag.typeId) ?? null);
+      return {
+        tag,
+        icon: tagType?.icon ?? null,
+        typeName: tagType?.name ?? null,
+        parents: tag.parentIds.flatMap((id) => byId.get(id)?.name ?? []).join(', '),
+        below: below.get(tag.id) ?? 0,
+      };
+    });
   });
   /** The tags shown: those the filters keep, still in the order of names. */
   protected readonly rows = computed<readonly TagRow[]>(() => {
@@ -121,11 +159,15 @@ export class TagsPage {
       return all;
     }
     const holding = this.holding();
+    const typeFilter = this.typeFilter();
+    const wantedTypeId = typeFilter === 'all' || typeFilter === 'none' ? null : Number(typeFilter);
     const unused = this.unusedOnly();
     const withoutParent = this.withoutParentOnly();
     return all.filter(
       ({ tag }) =>
         (holding === null || holding.has(tag.id)) &&
+        (typeFilter === 'all' ||
+          (typeFilter === 'none' ? tag.typeId === null : tag.typeId === wantedTypeId)) &&
         (!unused || tag.fileCount === 0) &&
         (!withoutParent || tag.parentIds.length === 0),
     );
@@ -157,9 +199,17 @@ export class TagsPage {
     return id !== null && this.selectedIndex() >= 0 ? this.rowId(id) : null;
   });
 
+  /** Right pane shows the tag-type manager instead of the tag editor. */
+  protected readonly managingTypes = signal(false);
+
   /** New tag: the field that asks for its name is open. */
   protected readonly creating = signal(false);
   protected readonly newName = signal('');
+  protected readonly newTypeId = signal<number | null>(null);
+  protected readonly newTypeSelectValue = computed(() => {
+    const typeId = this.newTypeId();
+    return typeId === null ? '' : String(typeId);
+  });
   protected readonly createRefusal = signal<CreateRefusal | null>(null);
   /** The new tag is being made: Enter again makes no second one. */
   private makingTag = false;
@@ -216,12 +266,30 @@ export class TagsPage {
     }
   }
 
+  protected onTypeFilterChange(event: Event): void {
+    this.typeFilter.set((event.target as HTMLSelectElement).value);
+  }
+
   protected toggleUnused(): void {
     this.unusedOnly.update((on) => !on);
   }
 
   protected toggleWithoutParent(): void {
     this.withoutParentOnly.update((on) => !on);
+  }
+
+  protected toggleManageTypes(): void {
+    if (this.managingTypes()) {
+      this.closeManageTypes();
+    } else {
+      this.managingTypes.set(true);
+      focusAfterRender(this.injector, () => this.typesPanel());
+    }
+  }
+
+  protected closeManageTypes(): void {
+    this.managingTypes.set(false);
+    this.manageTypesButton().nativeElement.focus();
   }
 
   protected onListKeydown(event: KeyboardEvent): void {
@@ -315,12 +383,20 @@ export class TagsPage {
 
   /** Opens the field that asks for the name of a new tag, and puts the focus in it. */
   protected openNewTag(): void {
+    const filter = this.typeFilter();
+    this.newTypeId.set(filter === 'all' || filter === 'none' ? null : Number(filter));
     this.creating.set(true);
     focusAfterRender(this.injector, () => this.newTagField()?.nativeElement);
   }
 
   protected onNewNameInput(event: Event): void {
     this.newName.set((event.target as HTMLInputElement).value);
+    this.createRefusal.set(null);
+  }
+
+  protected onNewTypeChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.newTypeId.set(value === '' ? null : Number(value));
     this.createRefusal.set(null);
   }
 
@@ -347,7 +423,9 @@ export class TagsPage {
   protected editTag(id: number): void {
     this.creating.set(false);
     this.newName.set('');
+    this.newTypeId.set(null);
     this.createRefusal.set(null);
+    this.managingTypes.set(false);
     this.selectedId.set(id);
     this.focusEditor();
   }
@@ -368,9 +446,13 @@ export class TagsPage {
       this.createRefusal.set({ message: describeTagNameProblem(check.problem), owner: null });
       return;
     }
+    const typeId = this.newTypeId();
     this.makingTag = true;
     try {
-      const result = await this.worker.call('createTag', check.name);
+      const result =
+        typeId === null
+          ? await this.worker.call('createTag', check.name)
+          : await this.worker.call('createTag', check.name, typeId);
       if (result.ok) {
         this.editTag(result.tag.id);
         return;
@@ -394,6 +476,7 @@ export class TagsPage {
   private closeNewTag(): void {
     this.creating.set(false);
     this.newName.set('');
+    this.newTypeId.set(null);
     this.createRefusal.set(null);
     this.newTagButton().nativeElement.focus();
   }
@@ -401,6 +484,7 @@ export class TagsPage {
   private selectAt(index: number): void {
     const row = this.rows()[index];
     if (row) {
+      this.managingTypes.set(false);
       this.selectedId.set(row.tag.id);
     }
   }
@@ -422,6 +506,7 @@ export class TagsPage {
     if (this.selectedId() === null) {
       return;
     }
+    this.managingTypes.set(false);
     // The editor may only be made by this change, and it reads the tag before showing it.
     focusAfterRender(this.injector, () => this.editor());
   }

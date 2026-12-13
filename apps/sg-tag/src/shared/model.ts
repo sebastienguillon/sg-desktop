@@ -1,6 +1,7 @@
 /** Domain types exchanged between the indexer worker, the main process and the renderer. */
 
 import type { TagNameProblem } from './tag-names';
+import type { TagTypeIcon, TagTypeKind, TagTypeNameProblem } from './tag-types';
 
 export type FileKind = 'image' | 'video';
 
@@ -104,11 +105,28 @@ export interface TagRef {
   readonly name: string;
 }
 
+/** A user-defined (or default) tag type: a category and `<key>:` search prefix for tags. */
+export interface TagType {
+  readonly id: number;
+  /** Lower-cased search prefix (e.g. `date`, `person`, `place`). */
+  readonly key: string;
+  /** Display label as typed (e.g. `Date`, `Person`, `Place`). */
+  readonly name: string;
+  /** Optional icon name from `@sg/ui`'s curated set; `null` for no icon. */
+  readonly icon: TagTypeIcon | null;
+  /** `date` enforces `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` names and supports date-range searches. */
+  readonly kind: TagTypeKind;
+  /** Tags currently assigned to this type. */
+  readonly tagCount: number;
+}
+
 /**
- * A tag: one name, any number of aliases (other names it answers to), and any number of parent
- * tags. Searching a tag also finds the files of the tags below it, at any depth.
+ * A tag: one name, an optional type, any number of aliases (other names it answers to), and any
+ * number of parent tags. Searching a tag also finds the files of the tags below it, at any depth.
  */
 export interface Tag extends TagRef {
+  /** Its tag type id, or `null` when untyped. */
+  readonly typeId: number | null;
   /** In the order `list()` sorts names. A name or an alias resolves to exactly one tag. */
   readonly aliases: readonly string[];
   /** Its parent tags, one step up. */
@@ -203,7 +221,11 @@ export type TagEditError =
    * A tag would have more aliases or parent tags than a tag may: the tag changed or, when a tag is
    * deleted, one of its child tags.
    */
-  | { readonly kind: 'limit'; readonly what: 'aliases' | 'parents' };
+  | { readonly kind: 'limit'; readonly what: 'aliases' | 'parents' }
+  /** The chosen tag type no longer exists. */
+  | { readonly kind: 'typeNotFound' }
+  /** A tag with a `date` type must be named `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`. */
+  | { readonly kind: 'invalidDate' };
 
 /** The tag as it is after a change, or why the change was not made. */
 export type TagEditResult =
@@ -211,6 +233,29 @@ export type TagEditResult =
 
 export type TagDeleteResult =
   { readonly ok: true } | { readonly ok: false; readonly error: TagEditError };
+
+/** Why a change to a tag type was not made. Nothing was changed. */
+export type TagTypeEditError =
+  /** The tag type no longer exists. */
+  | { readonly kind: 'gone' }
+  /** A tags export is being written or a tags import applied: tag types cannot be edited meanwhile. */
+  | { readonly kind: 'busy' }
+  | { readonly kind: 'invalidName'; readonly problem: TagTypeNameProblem }
+  /** The icon is not in the curated set of tag type icons. */
+  | { readonly kind: 'invalidIcon' }
+  /** Another tag type already uses this key (ignoring case and accents). */
+  | { readonly kind: 'taken'; readonly owner: Pick<TagType, 'id' | 'name'> }
+  /** The library already has the maximum number of tag types. */
+  | { readonly kind: 'limit' }
+  /** The built-in Date type cannot be renamed or deleted. */
+  | { readonly kind: 'builtIn' };
+
+export type TagTypeEditResult =
+  | { readonly ok: true; readonly tagType: TagType }
+  | { readonly ok: false; readonly error: TagTypeEditError };
+
+export type TagTypeDeleteResult =
+  { readonly ok: true } | { readonly ok: false; readonly error: TagTypeEditError };
 
 export interface LibraryRoot {
   readonly id: number;
@@ -476,6 +521,12 @@ export interface TagImportLinkItem extends TagImportLink {
   readonly newlyFound: number | null;
 }
 
+/** A tag type that a tags import assigns to a tag, by their names. */
+export interface TagImportType {
+  readonly tag: string;
+  readonly type: string;
+}
+
 /** A tag of a tags export that is known here under another name, which gets its name as an alias. */
 export interface TagImportKnownAs {
   /** Its name in the tags export. */
@@ -498,9 +549,20 @@ export type TagImportSkip =
   /** The parent tag is the tag itself, or would be below it. */
   | { readonly kind: 'loop'; readonly tag: string; readonly parent: string }
   /** The tag would have more parent tags than a tag may. */
-  | { readonly kind: 'parentLimit'; readonly tag: string; readonly parent: string };
+  | { readonly kind: 'parentLimit'; readonly tag: string; readonly parent: string }
+  /** The tag already has another tag type (`current`). */
+  | {
+      readonly kind: 'typeTaken';
+      readonly tag: string;
+      readonly type: string;
+      readonly current: string;
+    }
+  /** The tag's name is not a valid `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` date for a `date` type. */
+  | { readonly kind: 'invalidDate'; readonly tag: string; readonly type: string }
+  /** Creating this tag type would exceed the maximum number of tag types. */
+  | { readonly kind: 'typeLimit'; readonly tag: string; readonly type: string };
 
-/** What importing the tags that a tags export describes (aliases, parent tags) adds. */
+/** What importing the tags that a tags export describes (aliases, parent tags, types) adds. */
 export interface TagDefinitionCounts {
   /** Tags made, whether or not a file gets them. */
   readonly created: number;
@@ -508,7 +570,11 @@ export interface TagDefinitionCounts {
   readonly aliases: number;
   /** Parent links added. */
   readonly links: number;
-  /** Aliases and links left out (`TagImportSkip`). */
+  /** Tag types created. */
+  readonly typesCreated: number;
+  /** Tags given a type. */
+  readonly typed: number;
+  /** Aliases, links and types left out (`TagImportSkip`). */
   readonly skipped: number;
 }
 
@@ -518,6 +584,10 @@ export interface TagImportDefinitions extends TagDefinitionCounts {
   readonly createdItems: readonly string[];
   readonly aliasItems: readonly TagImportAlias[];
   readonly linkItems: readonly TagImportLinkItem[];
+  /** Names of the first tag types created. */
+  readonly createdTypeItems: readonly string[];
+  /** First tags given a type. */
+  readonly typeItems: readonly TagImportType[];
   /** Tags of the tags export known here under another name. */
   readonly knownAs: number;
   readonly knownAsItems: readonly TagImportKnownAs[];

@@ -23,7 +23,14 @@ const EXPORT_WHILE_REMOVING =
  */
 const BUSY = { ok: false, error: { kind: 'busy' } };
 /** What importing a tags export without tag lines adds of tags it describes: nothing. */
-const NOTHING_DEFINED = { created: 0, aliases: 0, links: 0, skipped: 0 };
+const NOTHING_DEFINED = {
+  created: 0,
+  aliases: 0,
+  links: 0,
+  typesCreated: 0,
+  typed: 0,
+  skipped: 0,
+};
 /** What renderers are sent when the definition of a tag changed. */
 const DEFINITIONS_CHANGED = ['tagsChanged', 'tagDefinitionsChanged'];
 /** Longer than `vi.waitFor`'s 1 s: indexing is slow when the machine is busy. */
@@ -748,11 +755,15 @@ describe('Library', () => {
     expect(preview.definitions).toEqual({
       created: 1,
       createdItems: ['France'],
+      typesCreated: 0,
+      createdTypeItems: [],
       aliases: 1,
       aliasItems: [{ tag: 'Lutetia', alias: 'Paname' }],
       links: 1,
       // Lutetia has no file yet: the import gives it one.
       linkItems: [{ tag: 'Lutetia', parent: 'France', newlyFound: 0 }],
+      typed: 0,
+      typeItems: [],
       knownAs: 1,
       knownAsItems: [{ exported: 'Paris', tag: 'Lutetia' }],
       skipped: 0,
@@ -767,7 +778,7 @@ describe('Library', () => {
       favorites: 0,
       skipped: 0,
       notFound: 0,
-      definitions: { created: 1, aliases: 1, links: 1, skipped: 0 },
+      definitions: { ...NOTHING_DEFINED, created: 1, aliases: 1, links: 1 },
     });
 
     expect(await tagsByFile()).toEqual({
@@ -1036,5 +1047,61 @@ describe('Library', () => {
     expect(report.sqliteVersion).toMatch(/^\d+\.\d+/);
     expect(report.sharpBytes).toBeGreaterThan(0);
     expect(report.watched).toBe(true);
+  });
+
+  it('manages tag types over worker RPC, enforces strict dates and supports typed/date searches', async () => {
+    await addTaggedFolders();
+    const [a, b, c] = (await allFiles()) as [number, number, number];
+    const types = await library.handlers.listTagTypes();
+    expect(types.map((type) => [type.key, type.icon, type.kind])).toEqual([
+      ['date', 'calendar', 'date'],
+      ['person', 'user', 'text'],
+      ['place', 'map-pin', 'text'],
+    ]);
+    const dateType = types.find((type) => type.kind === 'date')!;
+    const placeType = types.find((type) => type.key === 'place')!;
+
+    const events = listen();
+    const createdType = atOnce(library.handlers.createTagType('Event', 'star'));
+    expect(createdType).toMatchObject({ ok: true, tagType: { key: 'event', icon: 'star' } });
+    expect(events()).toEqual(DEFINITIONS_CHANGED);
+    if (!createdType.ok) {
+      throw new Error('Expected Event type.');
+    }
+
+    // Strict date validation through RPC.
+    expect(atOnce(library.handlers.createTag('Summer 2000', dateType.id))).toEqual({
+      ok: false,
+      error: { kind: 'invalidDate' },
+    });
+    const y2000 = editedTag(atOnce(library.handlers.createTag('2000', dateType.id)));
+    const jan2000 = editedTag(atOnce(library.handlers.createTag('2000-01', dateType.id)));
+    const france = editedTag(atOnce(library.handlers.createTag('France', placeType.id)));
+    const wedding = editedTag(
+      atOnce(library.handlers.createTag('Wedding', createdType.tagType.id)),
+    );
+
+    await library.handlers.addTags([a], [y2000.name, france.name]);
+    await library.handlers.addTags([b], [jan2000.name, wedding.name]);
+    await library.handlers.addTags([c], ['2005']);
+    const y2005 = (await library.handlers.listTags()).find((tag) => tag.name === '2005')!;
+    expect(atOnce(library.handlers.setTagType(y2005.id, dateType.id))).toMatchObject({
+      ok: true,
+      tag: { id: y2005.id, typeId: dateType.id },
+    });
+
+    expect(await found('date:2000')).toEqual(['a.jpg', 'b.jpg']);
+    expect(await found('date:=2000')).toEqual(['a.jpg']);
+    expect(await found('date:2000..2005')).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+    expect(await found('date:>2000')).toEqual(['c.jpg']);
+    expect(await found('place:France')).toEqual(['a.jpg']);
+    expect(await found('event:Wedding')).toEqual(['b.jpg']);
+
+    // Deleting a custom type untypes its tags and updates searches immediately.
+    expect(atOnce(library.handlers.deleteTagType(createdType.tagType.id))).toEqual({ ok: true });
+    expect(await found('event:Wedding')).toEqual([]);
+    expect(
+      (await library.handlers.listTags()).find((tag) => tag.id === wedding.id)?.typeId,
+    ).toBeNull();
   });
 });

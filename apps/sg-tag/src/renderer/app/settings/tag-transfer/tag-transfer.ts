@@ -95,6 +95,8 @@ export class TagTransfer {
         newTags: definitions.created + newTags,
         aliases: definitions.aliases,
         links: definitions.links,
+        typesCreated: definitions.typesCreated,
+        typed: definitions.typed,
       },
       'past',
       this.locale,

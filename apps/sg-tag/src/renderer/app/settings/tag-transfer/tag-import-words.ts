@@ -14,6 +14,10 @@ export interface ImportCounts {
   readonly aliases: number;
   /** Parent tags given to tags: once per tag and parent tag linked. */
   readonly links: number;
+  /** Tag types created. */
+  readonly typesCreated?: number;
+  /** Tags given a tag type. */
+  readonly typed?: number;
 }
 
 /** `1 tag`, `3,410 tags`: the number as the `number` pipe writes it. */
@@ -47,6 +51,10 @@ export function importAdditions(
   if (counts.newTags > 0) {
     parts.push(`${create} ${counted(counts.newTags, 'new tag', 'new tags', locale)}`);
   }
+  const typesCreated = counts.typesCreated ?? 0;
+  if (typesCreated > 0) {
+    parts.push(`${create} ${counted(typesCreated, 'tag type', 'tag types', locale)}`);
+  }
   const given: string[] = [];
   if (counts.aliases > 0) {
     given.push(counted(counts.aliases, 'alias', 'aliases', locale));
@@ -54,8 +62,13 @@ export function importAdditions(
   if (counts.links > 0) {
     given.push(counted(counts.links, 'parent tag', 'parent tags', locale));
   }
+  const typed = counts.typed ?? 0;
+  if (typed > 0) {
+    given.push(counted(typed, 'tag type assignment', 'tag type assignments', locale));
+  }
   if (given.length > 0) {
-    parts.push(`${add} ${given.join(' and ')}`);
+    const lastGiven = given.pop() as string;
+    parts.push(`${add} ${given.length === 0 ? lastGiven : `${given.join(', ')} and ${lastGiven}`}`);
   }
   const last = parts.pop();
   if (last === undefined) {

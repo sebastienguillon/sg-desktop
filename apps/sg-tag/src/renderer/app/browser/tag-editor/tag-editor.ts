@@ -17,6 +17,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import type { IconName } from '@sg/ui';
 import {
   Confirm,
   ConfirmCancel,
@@ -28,8 +29,9 @@ import {
 } from '@sg/ui';
 import { createLogger } from '@sg/electron-kit/shared';
 import type { TagDetails, TagEditError, TagEditResult, TagRef } from '@shared/model';
-import { describeTagNameProblem, normalizeTagName, tagKey, tagTerm } from '@shared/tag-names';
+import { describeTagNameProblem, normalizeTagName, tagKey } from '@shared/tag-names';
 import { TagsStore } from '../../core/tags-store';
+import { TagTypesStore } from '../../core/tag-types-store';
 import { WorkerClient } from '../../core/worker-client';
 import { TagInput } from '../tag-input/tag-input';
 import {
@@ -45,7 +47,7 @@ const log = createLogger('tag-editor');
 let nextId = 0;
 
 /** A field of the editor, next to which the refusal of a change made from it is shown. */
-type Field = 'name' | 'parents' | 'children' | 'aliases';
+type Field = 'name' | 'type' | 'parents' | 'children' | 'aliases';
 
 /** Why a change made from a field was not made. */
 interface Refusal {
@@ -56,7 +58,13 @@ interface Refusal {
 
 type Refusals = Readonly<Record<Field, Refusal | null>>;
 
-const NO_REFUSALS: Refusals = { name: null, parents: null, children: null, aliases: null };
+const NO_REFUSALS: Refusals = {
+  name: null,
+  type: null,
+  parents: null,
+  children: null,
+  aliases: null,
+};
 
 /** A refusal of a change, as the worker answers it. */
 interface Refused {
@@ -88,6 +96,7 @@ type Confirmation =
 export class TagEditor {
   private readonly worker = inject(WorkerClient);
   private readonly tags = inject(TagsStore);
+  private readonly tagTypesStore = inject(TagTypesStore);
   private readonly locale = inject(LOCALE_ID);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -128,6 +137,7 @@ export class TagEditor {
   private readonly id = nextId++;
   protected readonly titleId = `tag-editor-title-${this.id}`;
   protected readonly nameRefusalId = `tag-editor-name-refusal-${this.id}`;
+  protected readonly typeRefusalId = `tag-editor-type-refusal-${this.id}`;
   protected readonly aliasRefusalId = `tag-editor-alias-refusal-${this.id}`;
   /** Bumped to read the tag again: after a change, or a refusal saying it is gone. */
   private readonly revision = signal(0);
@@ -162,6 +172,12 @@ export class TagEditor {
     },
   });
   protected readonly tag = computed(() => this.shown()?.tag ?? null);
+  protected readonly tagTypes = this.tagTypesStore.tagTypes;
+  protected readonly tagType = computed(() => this.tagTypesStore.typeOf(this.tag()?.typeId));
+  protected readonly typeSelectValue = computed(() => {
+    const typeId = this.tag()?.typeId;
+    return typeId === null || typeId === undefined ? '' : String(typeId);
+  });
   /** Deleted or merged into another tag, from here or elsewhere. */
   protected readonly gone = computed(() => this.shown() === null);
   private readonly name = computed(() => this.tag()?.name ?? '');
@@ -331,9 +347,14 @@ export class TagEditor {
     this.closed.emit();
   }
 
+  /** The icon of a tag's type, or `null` when untyped or carrying no icon. */
+  protected tagIcon(tagId: number): IconName | null {
+    return this.tagTypesStore.iconOf(this.tags.byId().get(tagId)?.typeId);
+  }
+
   /** The search that lists the files of a tag, and of the tags below it. */
   protected tagSearch(tag: TagRef): string {
-    return tagTerm(tag.name);
+    return this.tagTypesStore.searchTerm(tag, this.tags.byId().get(tag.id)?.typeId);
   }
 
   protected searchTag(tag: TagRef): void {
@@ -343,6 +364,29 @@ export class TagEditor {
   protected onNameInput(event: Event): void {
     this.nameText.set((event.target as HTMLInputElement).value);
     this.refuse('name', null);
+    if (this.refusals().type !== null) {
+      this.refuse('type', null);
+    }
+  }
+
+  protected async onTypeChange(event: Event): Promise<void> {
+    const select = event.target as HTMLSelectElement;
+    const tag = this.tag();
+    if (!tag) {
+      return;
+    }
+    const nextTypeId = select.value === '' ? null : Number(select.value);
+    if (nextTypeId === tag.typeId) {
+      this.refuse('type', null);
+      return;
+    }
+    const id = tag.id;
+    const changed = await this.apply('type', null, (tagId) =>
+      this.tagTypesStore.setTagType(tagId, nextTypeId),
+    );
+    if (!changed && this.tagId() === id) {
+      select.value = this.typeSelectValue();
+    }
   }
 
   protected onNameKeydown(event: KeyboardEvent): void {

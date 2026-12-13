@@ -40,8 +40,8 @@ const source: TagImportSource = {
   catalog: null,
 };
 
-/** A tags export that describes no tag: it adds no alias or parent tag. */
-const definitions = { created: 0, aliases: 0, links: 0, skipped: 0 };
+/** A tags export that describes no tag: it adds no alias, parent tag or type. */
+const definitions = { created: 0, aliases: 0, links: 0, typesCreated: 0, typed: 0, skipped: 0 };
 
 const preview: TagImportPreview = {
   planId: 1,
@@ -69,6 +69,8 @@ const preview: TagImportPreview = {
     createdItems: [],
     aliasItems: [],
     linkItems: [],
+    createdTypeItems: [],
+    typeItems: [],
     knownAs: 0,
     knownAsItems: [],
     skippedItems: [],

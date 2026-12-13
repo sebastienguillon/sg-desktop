@@ -12,6 +12,7 @@ const tag = (
   aliases: readonly string[] = [],
 ): Tag => ({
   id,
+  typeId: null,
   name,
   aliases,
   parentIds: [],
@@ -609,5 +610,29 @@ describe('TagInput', () => {
     }
     expect(added).toEqual([]);
     expect(input.value).toBe('jazz');
+  });
+
+  it('shows the tag type icon next to typed suggestions', async () => {
+    worker.respond('listTagTypes', () => [
+      {
+        id: 3,
+        key: 'place',
+        name: 'Place',
+        icon: 'map-pin' as const,
+        kind: 'text' as const,
+        tagCount: 1,
+      },
+    ]);
+    worker.respond('listTags', () => [
+      { id: 1, typeId: 3, name: 'Japan', aliases: [], parentIds: [], fileCount: 12 },
+      { id: 2, typeId: null, name: 'jazz', aliases: [], parentIds: [], fileCount: 3 },
+    ]);
+    worker.emit('tagsChanged', null);
+    await render();
+
+    await type('ja');
+    const options = [...host.querySelectorAll('[role="option"]')];
+    expect(options[0]?.querySelector('.row-icon use')?.getAttribute('href')).toBe('#icon-map-pin');
+    expect(options[1]?.querySelector('.row-icon')).toBeNull();
   });
 });

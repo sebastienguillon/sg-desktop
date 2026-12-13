@@ -14,7 +14,7 @@ const EUROPE = ref(3, 'Europe');
 const ILE_DE_FRANCE = ref(4, 'Île-de-France');
 
 const details = (more: Partial<TagDetails> = {}): TagDetails => ({
-  tag: { ...PARIS, aliases: [], parentIds: [], fileCount: 0 },
+  tag: { ...PARIS, typeId: null, aliases: [], parentIds: [], fileCount: 0 },
   parents: [],
   children: [],
   tagsBelow: 0,
@@ -182,6 +182,12 @@ describe('mergeQuestion', () => {
   it('says why the merge would be refused, and asks nothing', () => {
     expect(mergeQuestion(preview({ refusal: { kind: 'limit', what: 'aliases' } }), 'en')).toBe(
       'Paname cannot be merged into Paris. A tag cannot have more than 100 aliases.',
+    );
+    expect(describeTagEditError({ kind: 'typeNotFound' }, null, 'en')).toBe(
+      'This tag type no longer exists.',
+    );
+    expect(describeTagEditError({ kind: 'invalidDate' }, null, 'en')).toBe(
+      'A date tag must be a valid date: YYYY, YYYY-MM or YYYY-MM-DD.',
     );
   });
 });

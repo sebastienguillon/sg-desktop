@@ -245,12 +245,14 @@ export class TagExporter {
     signal: AbortSignal,
   ): Promise<Written> {
     const roots = this.options.roots.list();
+    const tagTypes = this.options.tags.exportedTagTypes();
     const header = headerLine({
       app: appVersion,
       exportedAt: new Date().toISOString(),
       platform: process.platform,
       fingerprint: FINGERPRINT_SCHEME,
       roots: roots.map((root) => root.path),
+      ...(tagTypes.length > 0 ? { tagTypes } : {}),
     });
     // Saved, it would be refused whole on import.
     if (!readsHeader(header)) {

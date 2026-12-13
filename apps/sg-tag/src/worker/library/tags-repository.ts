@@ -9,8 +9,13 @@ import type {
   TagImportKnownAs,
   TagImportLink,
   TagImportSkip,
+  TagImportType,
   TagMergePreview,
   TagRef,
+  TagType,
+  TagTypeDeleteResult,
+  TagTypeEditError,
+  TagTypeEditResult,
   TagUsage,
 } from '@shared/model';
 import {
@@ -20,8 +25,24 @@ import {
   tagFold,
   tagKey,
 } from '@shared/tag-names';
+import type { DateBounds, SearchTagType, TagTypeIcon, TagTypeKind } from '@shared/tag-types';
+import {
+  DEFAULT_TAG_TYPES,
+  isTagTypeIcon,
+  MAX_TAG_TYPES,
+  normalizeTagTypeName,
+  parseDateTag,
+  tagTypeFold,
+  tagTypeKey,
+} from '@shared/tag-types';
 import type { Db } from '../database/database';
 import { jsonIds } from '../database/database';
+
+/** A tag type as a tags export header describes it. */
+export interface TagTypeDefinition {
+  readonly name: string;
+  readonly icon?: TagTypeIcon | null;
+}
 
 /** The tag a name stands for. */
 export interface ResolvedTag extends TagRef {
@@ -64,8 +85,17 @@ interface NameRow extends Sortable {
   readonly isAlias: number;
 }
 
+/** A tag type row as stored in `tag_types`. */
+interface TagTypeRow extends Sortable {
+  readonly id: number;
+  readonly fold: string;
+  readonly icon: string | null;
+  readonly kind: TagTypeKind;
+}
+
 /** A tag being put together by `list()`. */
 interface ListedTag extends TagRow {
+  typeId: number | null;
   readonly aliases: Sortable[];
   readonly parents: TagRow[];
   fileCount: number;
@@ -86,6 +116,50 @@ function nameOf(tagId: string): string {
 
 function prepareStatements(db: Db) {
   return {
+    tagTypes: db.prepare<[], TagTypeRow>('SELECT id, key, fold, name, icon, kind FROM tag_types'),
+    tagTypeById: db.prepare<[number], TagTypeRow>(
+      'SELECT id, key, fold, name, icon, kind FROM tag_types WHERE id = ?',
+    ),
+    tagTypeByFold: db.prepare<[string], TagTypeRow>(
+      'SELECT id, key, fold, name, icon, kind FROM tag_types WHERE fold = ?',
+    ),
+    tagTypeCounts: db.prepare<[], { typeId: number; tagCount: number }>(
+      'SELECT type_id AS typeId, COUNT(*) AS tagCount FROM tags WHERE type_id IS NOT NULL GROUP BY type_id',
+    ),
+    tagTypeCountOf: db.prepare<[number], { count: number }>(
+      'SELECT COUNT(*) AS count FROM tags WHERE type_id = ?',
+    ),
+    tagTypeCount: db.prepare<[], { count: number }>('SELECT COUNT(*) AS count FROM tag_types'),
+    insertTagType: db.prepare<
+      [
+        {
+          key: string;
+          fold: string;
+          name: string;
+          icon: string | null;
+          kind: TagTypeKind;
+          createdAt: number;
+        },
+      ]
+    >(`
+      INSERT INTO tag_types (key, fold, name, icon, kind, created_at)
+      VALUES (@key, @fold, @name, @icon, @kind, @createdAt)`),
+    renameTagType: db.prepare<[{ id: number; key: string; fold: string; name: string }]>(
+      'UPDATE tag_types SET key = @key, fold = @fold, name = @name WHERE id = @id',
+    ),
+    setTagTypeIcon: db.prepare<[{ id: number; icon: string | null }]>(
+      'UPDATE tag_types SET icon = @icon WHERE id = @id',
+    ),
+    clearTypeOnTags: db.prepare<[number]>(
+      'UPDATE tags SET type_id = NULL, date_start = NULL, date_end = NULL WHERE type_id = ?',
+    ),
+    deleteTagType: db.prepare<[number]>('DELETE FROM tag_types WHERE id = ?'),
+    tagTypesOfAll: db.prepare<[], { id: number; typeId: number }>(
+      'SELECT id, type_id AS typeId FROM tags WHERE type_id IS NOT NULL',
+    ),
+    tagMeta: db.prepare<[number], { id: number; typeId: number | null }>(
+      'SELECT id, type_id AS typeId FROM tags WHERE id = ?',
+    ),
     names: db.prepare<[], NameRow>(
       'SELECT tag_id AS tagId, name, key, is_alias AS isAlias FROM tag_names',
     ),
@@ -174,7 +248,17 @@ function prepareStatements(db: Db) {
            AND NOT EXISTS (
              SELECT 1 FROM file_tags other
              WHERE other.file_id = ft.file_id AND other.tag_id <> ft.tag_id)) AS forgottenFiles`),
-    insertTag: db.prepare<[number, number]>('INSERT INTO tags (kept, created_at) VALUES (?, ?)'),
+    insertTag: db.prepare<[number, number, number | null, number | null, number | null]>(
+      'INSERT INTO tags (kept, created_at, type_id, date_start, date_end) VALUES (?, ?, ?, ?, ?)',
+    ),
+    setTagType: db.prepare<
+      [{ id: number; typeId: number | null; dateStart: number | null; dateEnd: number | null }]
+    >(
+      'UPDATE tags SET type_id = @typeId, date_start = @dateStart, date_end = @dateEnd, kept = 1 WHERE id = @id',
+    ),
+    setTagDateBounds: db.prepare<
+      [{ id: number; dateStart: number | null; dateEnd: number | null }]
+    >('UPDATE tags SET date_start = @dateStart, date_end = @dateEnd WHERE id = @id'),
     insertName: db.prepare<
       [{ key: string; fold: string; name: string; tagId: number; isAlias: number }]
     >(`
@@ -309,6 +393,8 @@ export interface TagDefinition {
    * the library, or else the name of a tag to make.
    */
   readonly parents: readonly string[];
+  /** Optional key or name of its tag type (e.g. `date`, `person`, `place`). */
+  readonly type?: string | null;
 }
 
 /** A parent link that `applyDefinitions` adds, and the tags it joins. */
@@ -332,6 +418,10 @@ export interface AppliedDefinitions {
   readonly created: readonly string[];
   readonly aliases: readonly TagImportAlias[];
   readonly links: readonly DefinedLink[];
+  /** Names of the tag types made. */
+  readonly typesCreated: readonly string[];
+  /** Tags given a type. */
+  readonly typed: readonly TagImportType[];
   readonly knownAs: readonly TagImportKnownAs[];
   readonly skipped: readonly TagImportSkip[];
 }
@@ -352,6 +442,26 @@ interface TagToMake {
 /** A tag that a definition stands for: one of the library, or one to make. */
 type DefinedTag = LibraryTag | TagToMake;
 
+/** A tag type of the library that definitions reference. */
+interface LibraryTagType {
+  readonly id: number;
+  readonly fold: string;
+  readonly name: string;
+  readonly kind: TagTypeKind;
+}
+
+/** A custom text tag type that definitions make. */
+interface TagTypeToMake {
+  readonly id: null;
+  readonly key: string;
+  readonly fold: string;
+  readonly name: string;
+  readonly icon: TagTypeIcon | null;
+  readonly kind: 'text';
+}
+
+type DefinedTagType = LibraryTagType | TagTypeToMake;
+
 /** The definitions that name one tag, gathered, their names normalized. */
 interface DefinitionGroup {
   readonly name: string;
@@ -360,6 +470,8 @@ interface DefinitionGroup {
   readonly parents: string[];
   /** `tagKey` of its parents, to take each once. */
   readonly parentKeys: Set<string>;
+  /** First valid tag type given to this group, as normalized; `null` when untyped. */
+  type: string | null;
 }
 
 /** What the library holds that working out what definitions add needs to read. */
@@ -371,16 +483,27 @@ interface LibraryView {
   readonly hasParent: (id: number, parentId: number) => boolean;
   /** Every parent link. */
   readonly links: () => readonly { readonly tagId: number; readonly parentId: number }[];
+  /** Existing type id of library tag `id`, or `null` when untyped. */
+  readonly tagTypeOf: (id: number) => number | null;
+  /** Every existing tag type of the library. */
+  readonly tagTypes: () => readonly TagTypeRow[];
 }
 
 /** What definitions add, worked out before anything is written (`planDefinitions`). */
 interface DefinitionPlan {
   /** What each name of the definitions stands for, by `tagKey`. */
   readonly named: ReadonlyMap<string, DefinedTag>;
+  /** Custom tag types to make, in order. */
+  readonly makeTypes: readonly TagTypeToMake[];
   /** In the order they are made in. */
   readonly make: readonly TagToMake[];
   readonly aliases: readonly { readonly tag: DefinedTag; readonly alias: string }[];
   readonly links: readonly { readonly tag: DefinedTag; readonly parent: DefinedTag }[];
+  readonly typed: readonly {
+    readonly tag: DefinedTag;
+    readonly tagType: DefinedTagType;
+    readonly bounds: DateBounds | null;
+  }[];
   /** Tags of the library that definitions stand for or put above another: kept from then on. */
   readonly keep: readonly LibraryTag[];
   readonly knownAs: readonly TagImportKnownAs[];
@@ -416,10 +539,140 @@ export class TagsRepository {
    * tag deleted only leaves a gap.
    */
   private nameOrder: Map<number, number> | null = null;
+  /** Cached lightweight tag type rows for search parsing; cleared whenever `tag_types` changes. */
+  private typeLookupCache: readonly SearchTagType[] | null = null;
 
   constructor(db: Db) {
     this.db = db;
     this.statements = prepareStatements(db);
+  }
+
+  /** Lightweight tag types for the search parser, cached until `tag_types` changes. */
+  searchTagTypes(): readonly SearchTagType[] {
+    this.typeLookupCache ??= this.statements.tagTypes
+      .all()
+      .map(({ id, key, fold, kind }) => ({ id, key, fold, kind }));
+    return this.typeLookupCache;
+  }
+
+  /** Every tag type, sorted by name, with how many tags currently carry each. */
+  listTagTypes(): TagType[] {
+    const counts = new Map(
+      this.statements.tagTypeCounts.all().map(({ typeId, tagCount }) => [typeId, tagCount]),
+    );
+    return this.statements.tagTypes
+      .all()
+      .sort(byName)
+      .map((row) => toTagType(row, counts.get(row.id) ?? 0));
+  }
+
+  /** One tag type by id, or `null` when none has this id. */
+  getTagType(id: number): TagType | null {
+    const row = this.statements.tagTypeById.get(id);
+    if (!row) {
+      return null;
+    }
+    return toTagType(row, this.statements.tagTypeCountOf.get(id)?.count ?? 0);
+  }
+
+  /** Creates a custom text tag type with an optional curated icon. */
+  createTagType(name: string, icon: TagTypeIcon | null = null): TagTypeEditResult {
+    return this.transaction((): TagTypeEditResult => {
+      const check = normalizeTagTypeName(name);
+      if (!check.ok) {
+        return typeRefused({ kind: 'invalidName', problem: check.problem });
+      }
+      if (icon !== null && !isTagTypeIcon(icon)) {
+        return typeRefused({ kind: 'invalidIcon' });
+      }
+      const fold = tagTypeFold(check.name);
+      const owner = this.statements.tagTypeByFold.get(fold);
+      if (owner) {
+        return typeRefused({ kind: 'taken', owner: { id: owner.id, name: owner.name } });
+      }
+      if ((this.statements.tagTypeCount.get()?.count ?? 0) >= MAX_TAG_TYPES) {
+        return typeRefused({ kind: 'limit' });
+      }
+      const id = Number(
+        this.statements.insertTagType.run({
+          key: tagTypeKey(check.name),
+          fold,
+          name: check.name,
+          icon,
+          kind: 'text',
+          createdAt: Date.now(),
+        }).lastInsertRowid,
+      );
+      this.typeLookupCache = null;
+      return this.editedTagType(id);
+    });
+  }
+
+  /** Renames a custom tag type; the built-in Date type cannot be renamed. */
+  renameTagType(id: number, name: string): TagTypeEditResult {
+    return this.transaction((): TagTypeEditResult => {
+      const current = this.statements.tagTypeById.get(id);
+      if (!current) {
+        return typeRefused({ kind: 'gone' });
+      }
+      const check = normalizeTagTypeName(name);
+      if (!check.ok) {
+        return typeRefused({ kind: 'invalidName', problem: check.problem });
+      }
+      if (check.name === current.name) {
+        return this.editedTagType(id);
+      }
+      if (current.kind === 'date') {
+        return typeRefused({ kind: 'builtIn' });
+      }
+      const fold = tagTypeFold(check.name);
+      const owner = this.statements.tagTypeByFold.get(fold);
+      if (owner && owner.id !== id) {
+        return typeRefused({ kind: 'taken', owner: { id: owner.id, name: owner.name } });
+      }
+      this.statements.renameTagType.run({
+        id,
+        key: tagTypeKey(check.name),
+        fold,
+        name: check.name,
+      });
+      this.typeLookupCache = null;
+      return this.editedTagType(id);
+    });
+  }
+
+  /** Sets or clears a tag type's icon from the curated `@sg/ui` set. */
+  setTagTypeIcon(id: number, icon: TagTypeIcon | null): TagTypeEditResult {
+    return this.transaction((): TagTypeEditResult => {
+      const current = this.statements.tagTypeById.get(id);
+      if (!current) {
+        return typeRefused({ kind: 'gone' });
+      }
+      if (icon !== null && !isTagTypeIcon(icon)) {
+        return typeRefused({ kind: 'invalidIcon' });
+      }
+      if (current.icon !== icon) {
+        this.statements.setTagTypeIcon.run({ id, icon });
+      }
+      return this.editedTagType(id);
+    });
+  }
+
+  /** Deletes a custom tag type, returning its tags to untyped; Date cannot be deleted. */
+  deleteTagType(id: number): TagTypeDeleteResult {
+    return this.transaction((): TagTypeDeleteResult => {
+      const current = this.statements.tagTypeById.get(id);
+      if (!current) {
+        return typeRefused({ kind: 'gone' });
+      }
+      if (current.kind === 'date') {
+        return typeRefused({ kind: 'builtIn' });
+      }
+      this.statements.clearTypeOnTags.run(id);
+      this.statements.deleteTagType.run(id);
+      this.typeLookupCache = null;
+      return { ok: true };
+    });
   }
 
   /** Every tag, sorted by name; the aliases of each sorted the same way, its parents by name. */
@@ -428,7 +681,21 @@ export class TagsRepository {
     const tags = new Map<number, ListedTag>();
     for (const { tagId, name, key, isAlias } of names) {
       if (isAlias === 0) {
-        tags.set(tagId, { id: tagId, name, key, aliases: [], parents: [], fileCount: 0 });
+        tags.set(tagId, {
+          id: tagId,
+          typeId: null,
+          name,
+          key,
+          aliases: [],
+          parents: [],
+          fileCount: 0,
+        });
+      }
+    }
+    for (const { id, typeId } of this.statements.tagTypesOfAll.all()) {
+      const tag = tags.get(id);
+      if (tag) {
+        tag.typeId = typeId;
       }
     }
     for (const alias of names) {
@@ -454,6 +721,7 @@ export class TagsRepository {
       .sort((a, b) => place(a) - place(b))
       .map((tag) => ({
         id: tag.id,
+        typeId: tag.typeId,
         name: tag.name,
         aliases: tag.aliases.sort(byName).map((alias) => alias.name),
         parentIds: tag.parents.sort((a, b) => place(a) - place(b)).map((parent) => parent.id),
@@ -484,6 +752,7 @@ export class TagsRepository {
     }
     return {
       id,
+      typeId: this.statements.tagMeta.get(id)?.typeId ?? null,
       name: name.name,
       aliases: names
         .filter((row) => row.isAlias === 1)
@@ -641,8 +910,12 @@ export class TagsRepository {
     return this.statements.taggedFileCount.get()?.count ?? 0;
   }
 
-  /** Makes a tag that no file has yet. `taken` when a tag has the name, as its name or an alias. */
-  createTag(name: string): TagEditResult {
+  /**
+   * Makes a tag that no file has yet, optionally with a tag type. `taken` when a tag has the name,
+   * as its name or an alias; `typeNotFound` when `typeId` does not exist; `invalidDate` when the
+   * type is `date` and the name is not a valid ISO date.
+   */
+  createTag(name: string, typeId: number | null = null): TagEditResult {
     return this.transaction((): TagEditResult => {
       const check = normalizeTagName(name);
       if (!check.ok) {
@@ -652,14 +925,64 @@ export class TagsRepository {
       if (owner) {
         return refused(taken(owner));
       }
-      return this.edited(this.insertTag(check.name, 1).id);
+      let bounds: DateBounds | null = null;
+      if (typeId !== null) {
+        const tagType = this.statements.tagTypeById.get(typeId);
+        if (!tagType) {
+          return refused({ kind: 'typeNotFound' });
+        }
+        if (tagType.kind === 'date') {
+          bounds = parseDateTag(check.name);
+          if (bounds === null) {
+            return refused({ kind: 'invalidDate' });
+          }
+        }
+      }
+      return this.edited(this.insertTag(check.name, 1, typeId, bounds).id);
+    });
+  }
+
+  /** Assigns `typeId` to tag `id`, or clears its type when `null`. */
+  setTagType(id: number, typeId: number | null): TagEditResult {
+    return this.transaction((): TagEditResult => {
+      const current = this.statements.nameOf.get(id);
+      const meta = this.statements.tagMeta.get(id);
+      if (!current || !meta) {
+        return refused({ kind: 'gone' });
+      }
+      if (meta.typeId === typeId) {
+        return this.edited(id);
+      }
+      if (typeId === null) {
+        this.statements.setTagType.run({ id, typeId: null, dateStart: null, dateEnd: null });
+        return this.edited(id);
+      }
+      const tagType = this.statements.tagTypeById.get(typeId);
+      if (!tagType) {
+        return refused({ kind: 'typeNotFound' });
+      }
+      let bounds: DateBounds | null = null;
+      if (tagType.kind === 'date') {
+        bounds = parseDateTag(current.name);
+        if (bounds === null) {
+          return refused({ kind: 'invalidDate' });
+        }
+      }
+      this.statements.setTagType.run({
+        id,
+        typeId,
+        dateStart: bounds?.start ?? null,
+        dateEnd: bounds?.end ?? null,
+      });
+      return this.edited(id);
     });
   }
 
   /**
    * Renames a tag. A change of letter case only, or of characters nobody sees, is a rename; one of
    * its own aliases becomes the name and the old name an alias; otherwise the old name stays as an
-   * alias only with `keepOldName`. The very name it has changes nothing.
+   * alias only with `keepOldName`. The very name it has changes nothing. A tag with a `date` type
+   * can only be renamed to another valid `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` date.
    */
   renameTag(id: number, name: string, keepOldName: boolean): TagEditResult {
     // Its place among the names may change, even for a change of letter case only.
@@ -680,6 +1003,18 @@ export class TagsRepository {
       const owner = this.find(check.name);
       if (owner && owner.id !== id) {
         return refused(taken(owner));
+      }
+      const meta = this.statements.tagMeta.get(id);
+      const tagType =
+        meta !== undefined && meta.typeId !== null
+          ? this.statements.tagTypeById.get(meta.typeId)
+          : null;
+      let dateBounds: DateBounds | null = null;
+      if (tagType?.kind === 'date') {
+        dateBounds = parseDateTag(check.name);
+        if (dateBounds === null) {
+          return refused({ kind: 'invalidDate' });
+        }
       }
       if (key === current.key) {
         // Its own name in another letter case, or with other characters nobody sees: only the
@@ -702,6 +1037,13 @@ export class TagsRepository {
           fold: tagFold(check.name),
           name: check.name,
           from: current.key,
+        });
+      }
+      if (dateBounds !== null) {
+        this.statements.setTagDateBounds.run({
+          id,
+          dateStart: dateBounds.start,
+          dateEnd: dateBounds.end,
         });
       }
       this.statements.keep.run(id);
@@ -847,6 +1189,8 @@ export class TagsRepository {
       if (refusal) {
         return refused(refusal);
       }
+      const fromMeta = this.statements.tagMeta.get(fromId);
+      const intoMeta = this.statements.tagMeta.get(intoId);
       const pair = { from: fromId, into: intoId };
       // The link between the two goes first: moved, it would make the kept tag its own parent.
       this.statements.unlink.run(fromId, intoId);
@@ -855,6 +1199,27 @@ export class TagsRepository {
       this.statements.moveParents.run(pair);
       this.statements.moveChildren.run(pair);
       this.statements.moveNames.run(pair);
+      if (intoMeta?.typeId === null && fromMeta !== undefined && fromMeta.typeId !== null) {
+        const fromType = this.statements.tagTypeById.get(fromMeta.typeId);
+        if (fromType?.kind === 'text') {
+          this.statements.setTagType.run({
+            id: intoId,
+            typeId: fromType.id,
+            dateStart: null,
+            dateEnd: null,
+          });
+        } else if (fromType?.kind === 'date') {
+          const bounds = parseDateTag(into.name);
+          if (bounds !== null) {
+            this.statements.setTagType.run({
+              id: intoId,
+              typeId: fromType.id,
+              dateStart: bounds.start,
+              dateEnd: bounds.end,
+            });
+          }
+        }
+      }
       this.statements.delete.run(fromId);
       this.statements.keep.run(intoId);
       return this.edited(intoId);
@@ -947,9 +1312,9 @@ export class TagsRepository {
   }
 
   /**
-   * Every tag made or edited on purpose (`kept = 1`), sorted by name, with its aliases and the
-   * names of its parent tags, each sorted by name: what a tags export says of tags besides the tags
-   * of its files. Read at once, so that each parent named is a tag as it is named.
+   * Every tag made or edited on purpose (`kept = 1`), sorted by name, with its aliases, the names
+   * of its parent tags and its tag type key when it has one: what a tags export says of tags
+   * besides the tags of its files. Read at once, so that each parent named is a tag as it is named.
    */
   definitions(): TagDefinition[] {
     return this.transaction(() => {
@@ -960,11 +1325,18 @@ export class TagsRepository {
           nameById.set(row.tagId, row);
         }
       }
-      const kept = new Map<number, { name: Sortable; aliases: Sortable[]; parents: Sortable[] }>();
+      const typeKeyById = new Map(this.statements.tagTypes.all().map((row) => [row.id, row.key]));
+      const typeByTag = new Map(
+        this.statements.tagTypesOfAll.all().map(({ id, typeId }) => [id, typeKeyById.get(typeId)]),
+      );
+      const kept = new Map<
+        number,
+        { name: Sortable; aliases: Sortable[]; parents: Sortable[]; type: string | undefined }
+      >();
       for (const { id } of this.statements.keptIds.all()) {
         const name = nameById.get(id);
         if (name) {
-          kept.set(id, { name, aliases: [], parents: [] });
+          kept.set(id, { name, aliases: [], parents: [], type: typeByTag.get(id) });
         }
       }
       for (const row of names) {
@@ -980,59 +1352,104 @@ export class TagsRepository {
       }
       return [...kept.values()]
         .sort((a, b) => byName(a.name, b.name))
-        .map(({ name, aliases, parents }) => ({
+        .map(({ name, aliases, parents, type }) => ({
           name: name.name,
           aliases: aliases.sort(byName).map((alias) => alias.name),
           parents: parents.sort(byName).map((parent) => parent.name),
+          ...(type !== undefined ? { type } : {}),
         }));
     });
   }
 
   /**
-   * Adds what `definitions` say of tags, and never removes anything: for importers. One
-   * transaction; with `dryRun`, nothing is written and the answer tells what would be.
-   *
-   * Definitions whose names are one tag (a name of one is the name or an alias of another) are
-   * taken as one, the first keeping a name that two give as an alias. Each stands for:
-   * - the tag of the library that has its name, as its name or as an alias;
-   * - else the one tag that those of its aliases that the library has are names of: the tag is
-   *   known here under another name (`knownAs`), and gets the name of the definition as an alias;
-   * - else a tag to make, with its name.
-   *
-   * That tag gets the aliases that no tag has, up to `MAX_TAG_ALIASES`, and the parent tags it
-   * lacks, up to `MAX_TAG_PARENTS`. A parent tag that neither a definition nor the library names is
-   * made, unless its links are all left out. Every tag a definition stands for, and every tag put
-   * above another, is kept from then on (`kept = 1`).
-   *
-   * Left out, and said why (`skipped`): an alias that another tag has, an alias or a parent tag
-   * past the limits, and every new link that would close a loop. Loops are found all at once: the
-   * new links within a group of tags that a loop joins once they are added are all left out. That
-   * takes one pass over the links however many there are, where checking each against those added
-   * before it took 30 s for 8,000 links listed leaf first.
+   * Tag types to include in a tags export header: every custom or modified tag type, plus every
+   * tag type used by at least one kept tag. Empty when no tag is typed and defaults are untouched.
    */
-  applyDefinitions(definitions: readonly TagDefinition[], dryRun: boolean): AppliedDefinitions {
+  exportedTagTypes(): TagTypeDefinition[] {
+    return this.transaction(() => {
+      const usedTypeIds = new Set(this.statements.tagTypesOfAll.all().map(({ typeId }) => typeId));
+      const defaults = new Map(DEFAULT_TAG_TYPES.map((type) => [type.key, type]));
+      return this.statements.tagTypes
+        .all()
+        .filter((row) => {
+          if (usedTypeIds.has(row.id)) {
+            return true;
+          }
+          const seed = defaults.get(row.key);
+          if (seed === undefined) {
+            return true;
+          }
+          return seed.name !== row.name || seed.icon !== row.icon || seed.kind !== row.kind;
+        })
+        .sort(byName)
+        .map((row) => ({
+          name: row.name,
+          ...(row.icon !== null && isTagTypeIcon(row.icon) ? { icon: row.icon } : {}),
+        }));
+    });
+  }
+
+  /**
+   * Adds what `definitions` and `tagTypes` say of tags, and never removes anything: for importers.
+   * One transaction; with `dryRun`, nothing is written and the answer tells what would be.
+   */
+  applyDefinitions(
+    definitions: readonly TagDefinition[],
+    dryRun: boolean,
+    tagTypes: readonly TagTypeDefinition[] = [],
+  ): AppliedDefinitions {
     return this.transaction((): AppliedDefinitions => {
-      const plan = planDefinitions(definitions, {
+      const plan = planDefinitions(definitions, tagTypes, {
         find: (name) => this.find(name),
         aliasCount: (id) => this.aliasCount(id),
         parentCount: (id) => this.parentCount(id),
         hasParent: (id, parentId) => this.statements.hasParent.get(id, parentId) !== undefined,
         links: () => this.statements.links.all(),
+        tagTypeOf: (id) => this.statements.tagMeta.get(id)?.typeId ?? null,
+        tagTypes: () => this.statements.tagTypes.all(),
       });
+      const madeTypes = new Map<TagTypeToMake, number>();
+      if (!dryRun && plan.makeTypes.length > 0) {
+        const now = Date.now();
+        for (const tagType of plan.makeTypes) {
+          const id = Number(
+            this.statements.insertTagType.run({
+              key: tagType.key,
+              fold: tagType.fold,
+              name: tagType.name,
+              icon: tagType.icon,
+              kind: 'text',
+              createdAt: now,
+            }).lastInsertRowid,
+          );
+          madeTypes.set(tagType, id);
+        }
+        this.typeLookupCache = null;
+      }
       const made = new Map<TagToMake, number>();
       if (!dryRun) {
         for (const tag of plan.make) {
           made.set(tag, this.insertTag(tag.name, 1).id);
         }
       }
-      // In a dry run, a tag to make has no id.
+      // In a dry run, a tag or tag type to make has no id.
       const idOf = (tag: DefinedTag): number | null => tag.id ?? made.get(tag) ?? null;
+      const typeIdOf = (tagType: DefinedTagType): number | null =>
+        tagType.id ?? madeTypes.get(tagType) ?? null;
       if (!dryRun) {
         for (const { tag, alias } of plan.aliases) {
           this.insertName(idOf(tag) as number, alias, 1);
         }
         for (const { tag, parent } of plan.links) {
           this.statements.link.run(idOf(tag) as number, idOf(parent) as number);
+        }
+        for (const { tag, tagType, bounds } of plan.typed) {
+          this.statements.setTagType.run({
+            id: idOf(tag) as number,
+            typeId: typeIdOf(tagType),
+            dateStart: bounds?.start ?? null,
+            dateEnd: bounds?.end ?? null,
+          });
         }
         for (const tag of plan.keep) {
           this.statements.keep.run(tag.id);
@@ -1050,6 +1467,8 @@ export class TagsRepository {
           tagId: idOf(tag),
           parentId: idOf(parent),
         })),
+        typesCreated: plan.makeTypes.map((tagType) => tagType.name),
+        typed: plan.typed.map(({ tag, tagType }) => ({ tag: tag.name, type: tagType.name })),
         knownAs: plan.knownAs,
         skipped: plan.skipped,
       };
@@ -1089,8 +1508,21 @@ export class TagsRepository {
   }
 
   /** Makes a tag named `name`: a normalized name that no tag has. */
-  private insertTag(name: string, kept: 0 | 1): TagRef {
-    const id = Number(this.statements.insertTag.run(kept, Date.now()).lastInsertRowid);
+  private insertTag(
+    name: string,
+    kept: 0 | 1,
+    typeId: number | null = null,
+    bounds: DateBounds | null = null,
+  ): TagRef {
+    const id = Number(
+      this.statements.insertTag.run(
+        kept,
+        Date.now(),
+        typeId,
+        bounds?.start ?? null,
+        bounds?.end ?? null,
+      ).lastInsertRowid,
+    );
     this.insertName(id, name, 0);
     return { id, name };
   }
@@ -1149,6 +1581,23 @@ export class TagsRepository {
     const tag = this.get(id);
     return tag ? { ok: true, tag } : refused({ kind: 'gone' });
   }
+
+  /** The answer to a change made to tag type `id`: the tag type as it is now. */
+  private editedTagType(id: number): TagTypeEditResult {
+    const tagType = this.getTagType(id);
+    return tagType ? { ok: true, tagType } : typeRefused({ kind: 'gone' });
+  }
+}
+
+function toTagType(row: TagTypeRow, tagCount: number): TagType {
+  return {
+    id: row.id,
+    key: row.key,
+    name: row.name,
+    icon: row.icon !== null && isTagTypeIcon(row.icon) ? row.icon : null,
+    kind: row.kind,
+    tagCount,
+  };
 }
 
 /** A tag as it is answered: without what it is sorted by here, or how it was found. */
@@ -1177,9 +1626,31 @@ function groupDefinitions(
     const key = tagKey(check.name);
     let group = owners.get(key);
     if (!group) {
-      group = { name: check.name, key, aliases: [], parents: [], parentKeys: new Set() };
+      group = {
+        name: check.name,
+        key,
+        aliases: [],
+        parents: [],
+        parentKeys: new Set(),
+        type: null,
+      };
       groups.push(group);
       owners.set(key, group);
+    }
+    if (typeof definition.type === 'string') {
+      const typeCheck = normalizeTagTypeName(definition.type);
+      if (typeCheck.ok) {
+        if (group.type === null) {
+          group.type = typeCheck.name;
+        } else if (tagTypeFold(group.type) !== tagTypeFold(typeCheck.name)) {
+          skipped.push({
+            kind: 'typeTaken',
+            tag: group.name,
+            type: typeCheck.name,
+            current: group.type,
+          });
+        }
+      }
     }
     for (const input of definition.aliases) {
       const alias = normalizeTagName(input);
@@ -1213,11 +1684,71 @@ function groupDefinitions(
 /** Works out what `applyDefinitions` adds, reading `library` and writing nothing. */
 function planDefinitions(
   definitions: readonly TagDefinition[],
+  tagTypes: readonly TagTypeDefinition[],
   library: LibraryView,
 ): DefinitionPlan {
   const skipped: TagImportSkip[] = [];
   const knownAs: TagImportKnownAs[] = [];
   const { groups, owners } = groupDefinitions(definitions, skipped);
+
+  // Existing library tag types by id and by fold, plus any described in the export header.
+  const existingTypes = library.tagTypes();
+  const existingTypeById = new Map<number, LibraryTagType>();
+  const typeByFold = new Map<string, DefinedTagType>();
+  for (const row of existingTypes) {
+    const libType: LibraryTagType = { id: row.id, fold: row.fold, name: row.name, kind: row.kind };
+    existingTypeById.set(row.id, libType);
+    typeByFold.set(row.fold, libType);
+  }
+  const headerTypes = new Map<
+    string,
+    { readonly name: string; readonly icon: TagTypeIcon | null }
+  >();
+  for (const entry of tagTypes) {
+    const check = normalizeTagTypeName(entry.name);
+    if (!check.ok) {
+      continue;
+    }
+    const fold = tagTypeFold(check.name);
+    if (!headerTypes.has(fold)) {
+      const icon =
+        entry.icon !== undefined && entry.icon !== null && isTagTypeIcon(entry.icon)
+          ? entry.icon
+          : null;
+      headerTypes.set(fold, { name: check.name, icon });
+    }
+  }
+  const makeTypes: TagTypeToMake[] = [];
+  const ensureTagType = (rawName: string): DefinedTagType | null => {
+    const check = normalizeTagTypeName(rawName);
+    if (!check.ok) {
+      return null;
+    }
+    const fold = tagTypeFold(check.name);
+    const known = typeByFold.get(fold);
+    if (known) {
+      return known;
+    }
+    if (existingTypes.length + makeTypes.length >= MAX_TAG_TYPES) {
+      return null;
+    }
+    const described = headerTypes.get(fold);
+    const displayName = described?.name ?? check.name;
+    const created: TagTypeToMake = {
+      id: null,
+      key: tagTypeKey(displayName),
+      fold,
+      name: displayName,
+      icon: described?.icon ?? null,
+      kind: 'text',
+    };
+    makeTypes.push(created);
+    typeByFold.set(fold, created);
+    return created;
+  };
+  for (const { name } of headerTypes.values()) {
+    ensureTagType(name);
+  }
 
   // One object for each tag, so that tags compare as objects: the library's by id, those to make
   // by key, in the order they come up.
@@ -1383,6 +1914,68 @@ function planDefinitions(
     links.push({ tag, parent });
   }
 
+  // Tag types: assign to untyped tags only, enforcing strict ISO date names for `date` types.
+  const typed: {
+    readonly tag: DefinedTag;
+    readonly tagType: DefinedTagType;
+    readonly bounds: DateBounds | null;
+  }[] = [];
+  const assignedTypes = new Map<DefinedTag, DefinedTagType>();
+  for (const entry of groups) {
+    if (entry.type === null) {
+      continue;
+    }
+    const check = normalizeTagTypeName(entry.type);
+    if (!check.ok) {
+      continue;
+    }
+    const tag = tagOf(entry);
+    const fold = tagTypeFold(check.name);
+    const wantedName = typeByFold.get(fold)?.name ?? headerTypes.get(fold)?.name ?? check.name;
+    if (tag.id !== null) {
+      const currentTypeId = library.tagTypeOf(tag.id);
+      if (currentTypeId !== null) {
+        const current = existingTypeById.get(currentTypeId);
+        if (current?.fold !== fold) {
+          skipped.push({
+            kind: 'typeTaken',
+            tag: tag.name,
+            type: wantedName,
+            current: current?.name ?? '',
+          });
+        }
+        continue;
+      }
+    }
+    const already = assignedTypes.get(tag);
+    if (already !== undefined) {
+      if (already.fold !== fold) {
+        skipped.push({
+          kind: 'typeTaken',
+          tag: tag.name,
+          type: wantedName,
+          current: already.name,
+        });
+      }
+      continue;
+    }
+    const resolved = ensureTagType(entry.type);
+    if (resolved === null) {
+      skipped.push({ kind: 'typeLimit', tag: tag.name, type: wantedName });
+      continue;
+    }
+    let bounds: DateBounds | null = null;
+    if (resolved.kind === 'date') {
+      bounds = parseDateTag(tag.name);
+      if (bounds === null) {
+        skipped.push({ kind: 'invalidDate', tag: tag.name, type: resolved.name });
+        continue;
+      }
+    }
+    assignedTypes.set(tag, resolved);
+    typed.push({ tag, tagType: resolved, bounds });
+  }
+
   // Made: the tags of groups, and the parents of the links kept.
   const used = new Set<DefinedTag>(groupTags.values());
   for (const { parent } of links) {
@@ -1399,9 +1992,11 @@ function planDefinitions(
   }
   return {
     named,
+    makeTypes,
     make: [...toMake.values()].filter((tag) => used.has(tag)),
     aliases,
     links,
+    typed,
     keep: [...used].filter((tag): tag is LibraryTag => tag.id !== null),
     knownAs,
     skipped,
@@ -1471,6 +2066,14 @@ function stronglyConnected(
 
 /** The answer to a change that was not made. */
 function refused(error: TagEditError): { readonly ok: false; readonly error: TagEditError } {
+  return { ok: false, error };
+}
+
+/** The answer to a tag-type change that was not made. */
+function typeRefused(error: TagTypeEditError): {
+  readonly ok: false;
+  readonly error: TagTypeEditError;
+} {
   return { ok: false, error };
 }
 

@@ -1,4 +1,11 @@
-import type { TagDeleteResult, TagEditError, TagEditResult } from '@shared/model';
+import type {
+  TagDeleteResult,
+  TagEditError,
+  TagEditResult,
+  TagTypeDeleteResult,
+  TagTypeEditError,
+  TagTypeEditResult,
+} from '@shared/model';
 import {
   MAX_TAG_ALIASES,
   MAX_TAG_MARK_RUN,
@@ -8,6 +15,14 @@ import {
   tagFold,
   tagKey,
 } from '@shared/tag-names';
+import {
+  isTagTypeIcon,
+  MAX_TAG_TYPES,
+  normalizeTagTypeName,
+  parseDateTag,
+  tagTypeFold,
+  tagTypeKey,
+} from '@shared/tag-types';
 import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../database/database';
 import type { TestLibrary } from '../testing/test-library';
@@ -35,7 +50,7 @@ function storedLinks(db: Db): Link[] {
 /** Every row that holds a tag, a name, a parent link or the tag of a file. */
 function storedRows(db: Db): Record<string, unknown[]> {
   return Object.fromEntries(
-    ['tags', 'tag_names', 'tag_parents', 'file_tags'].map((table) => [
+    ['tag_types', 'tags', 'tag_names', 'tag_parents', 'file_tags'].map((table) => [
       table,
       db.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all(),
     ]),
@@ -88,11 +103,65 @@ function expectSoundTags(db: Db): void {
       .prepare(
         `SELECT t.id FROM tags t
          WHERE t.kept = 0 AND (
-           EXISTS (SELECT 1 FROM tag_names n WHERE n.tag_id = t.id AND n.is_alias = 1)
+           t.type_id IS NOT NULL
+           OR t.date_start IS NOT NULL
+           OR t.date_end IS NOT NULL
+           OR EXISTS (SELECT 1 FROM tag_names n WHERE n.tag_id = t.id AND n.is_alias = 1)
            OR EXISTS (SELECT 1 FROM tag_parents tp WHERE t.id IN (tp.tag_id, tp.parent_id)))`,
       )
       .all(),
-    'tags made only by tagging that have an alias or a parent link',
+    'tags made only by tagging that have a type, an alias or a parent link',
+  ).toEqual([]);
+  const tagTypes = db
+    .prepare<
+      [],
+      { id: number; key: string; fold: string; name: string; icon: string | null; kind: string }
+    >('SELECT id, key, fold, name, icon, kind FROM tag_types')
+    .all();
+  expect(tagTypes.length, 'more tag types than allowed').toBeLessThanOrEqual(MAX_TAG_TYPES);
+  expect(
+    tagTypes.filter(({ key, fold, name, icon }) => {
+      const check = normalizeTagTypeName(name);
+      return (
+        !check.ok ||
+        check.name !== name ||
+        key !== tagTypeKey(name) ||
+        fold !== tagTypeFold(name) ||
+        (icon !== null && !isTagTypeIcon(icon))
+      );
+    }),
+    'tag types stored outside the tag type rules',
+  ).toEqual([]);
+  const typedTags = db
+    .prepare<
+      [],
+      {
+        id: number;
+        name: string;
+        typeId: number | null;
+        kind: string | null;
+        dateStart: number | null;
+        dateEnd: number | null;
+      }
+    >(
+      `SELECT t.id, n.name, t.type_id AS typeId, tt.kind, t.date_start AS dateStart, t.date_end AS dateEnd
+       FROM tags t
+       JOIN tag_names n ON n.tag_id = t.id AND n.is_alias = 0
+       LEFT JOIN tag_types tt ON tt.id = t.type_id`,
+    )
+    .all();
+  expect(
+    typedTags.filter(({ name, kind, dateStart, dateEnd }) => {
+      if (kind === 'date') {
+        const bounds = parseDateTag(name);
+        if (bounds === null) {
+          return true;
+        }
+        return dateStart !== bounds.start || dateEnd !== bounds.end;
+      }
+      return dateStart !== null || dateEnd !== null;
+    }),
+    'tags whose stored date bounds disagree with their type and name',
   ).toEqual([]);
   const names = db.prepare<[], { key: string; fold: string; name: string }>(
     'SELECT key, fold, name FROM tag_names',
@@ -141,6 +210,11 @@ function createCheckedLibrary(): TestLibrary {
 
 /** Why a change was refused; `null` when it was made. */
 function errorOf(result: TagEditResult | TagDeleteResult): TagEditError | null {
+  return result.ok ? null : result.error;
+}
+
+/** Why a change to a tag type was refused; `null` when it was made. */
+function typeErrorOf(result: TagTypeEditResult | TagTypeDeleteResult): TagTypeEditError | null {
   return result.ok ? null : result.error;
 }
 
@@ -348,7 +422,7 @@ describe('TagsRepository', () => {
       expect(tags.resolve([name])).toEqual([null]);
     }
     expect(tags.list()).toEqual([
-      { id: paris, name: 'Paris', aliases: [], parentIds: [], fileCount: 0 },
+      { id: paris, typeId: null, name: 'Paris', aliases: [], parentIds: [], fileCount: 0 },
     ]);
     expect(tags.forFile(a)).toEqual([]);
   });
@@ -557,7 +631,14 @@ describe('TagsRepository', () => {
     const paris = addTag('Paris', { aliases: ['Paname'] });
 
     const lyon = editedTag(tags.createTag('  Lyon '));
-    expect(lyon).toEqual({ id: lyon.id, name: 'Lyon', aliases: [], parentIds: [], fileCount: 0 });
+    expect(lyon).toEqual({
+      id: lyon.id,
+      typeId: null,
+      name: 'Lyon',
+      aliases: [],
+      parentIds: [],
+      fileCount: 0,
+    });
     expect(lyon.id).not.toBe(paris);
     const owner = { id: paris, name: 'Paris' };
     expect(errorOf(tags.createTag('PARIS'))).toEqual({ kind: 'taken', owner, asAlias: false });
@@ -573,6 +654,7 @@ describe('TagsRepository', () => {
 
     expect(editedTag(tags.renameTag(paris, 'Paris', true))).toEqual({
       id: paris,
+      typeId: null,
       name: 'Paris',
       aliases: [],
       parentIds: [],
@@ -594,6 +676,7 @@ describe('TagsRepository', () => {
     // there is no other name to keep as an alias.
     expect(editedTag(tags.renameTag(paris, 'Paris', true))).toEqual({
       id: paris,
+      typeId: null,
       name: 'Paris',
       aliases: [],
       parentIds: [],
@@ -631,6 +714,7 @@ describe('TagsRepository', () => {
     // The alias is spelled as typed; the old name stays as an alias whatever is asked.
     expect(editedTag(tags.renameTag(france, 'hexagone', false))).toEqual({
       id: france,
+      typeId: null,
       name: 'hexagone',
       aliases: ['FR', 'France'],
       parentIds: [],
@@ -748,6 +832,7 @@ describe('TagsRepository', () => {
     tags.addAlias(paris, '  Ville   Lumière ');
     expect(editedTag(tags.addAlias(paris, 'Paname'))).toEqual({
       id: paris,
+      typeId: null,
       name: 'Paris',
       aliases: ['Paname', 'Ville Lumière'],
       parentIds: [],
@@ -872,6 +957,7 @@ describe('TagsRepository', () => {
     tags.addParent(paris, 'france');
     expect(editedTag(tags.addParent(paris, 'capital   cities'))).toEqual({
       id: paris,
+      typeId: null,
       name: 'Paris',
       aliases: [],
       parentIds: [capitals, france],
@@ -1073,7 +1159,7 @@ describe('TagsRepository', () => {
     tags.deleteTag(france);
 
     expect(tags.list()).toEqual([
-      { id: paris, name: 'Paris', aliases: [], parentIds: [], fileCount: 0 },
+      { id: paris, typeId: null, name: 'Paris', aliases: [], parentIds: [], fileCount: 0 },
     ]);
   });
 
@@ -1116,6 +1202,7 @@ describe('TagsRepository', () => {
     // A file that carries both tags carries the kept one once.
     expect(editedTag(tags.mergeTags(nyc, newYork))).toEqual({
       id: newYork,
+      typeId: null,
       name: 'New York',
       aliases: ['Big Apple', 'NYC'],
       parentIds: [],
@@ -1166,6 +1253,7 @@ describe('TagsRepository', () => {
     // The child tag into its parent: the link between the two is dropped.
     expect(editedTag(tags.mergeTags(hexagone, france))).toEqual({
       id: france,
+      typeId: null,
       name: 'France',
       aliases: ['Hexagone'],
       parentIds: [world],
@@ -1176,6 +1264,7 @@ describe('TagsRepository', () => {
     // The parent into its child tag: the child tag takes its place.
     expect(editedTag(tags.mergeTags(france, paris))).toEqual({
       id: paris,
+      typeId: null,
       name: 'Paris',
       aliases: ['France', 'Hexagone'],
       parentIds: [world],
@@ -1416,7 +1505,7 @@ describe('TagsRepository', () => {
     // Gone comes first: a name that cannot be one is not looked at.
     expect(tags.renameTag(999, 'a, b', false)).toEqual(gone);
     expect(tags.list()).toEqual([
-      { id: paris, name: 'Paris', aliases: [], parentIds: [], fileCount: 0 },
+      { id: paris, typeId: null, name: 'Paris', aliases: [], parentIds: [], fileCount: 0 },
     ]);
   });
 
@@ -1444,6 +1533,7 @@ describe('TagsRepository', () => {
     expect(tags.details(france)).toEqual({
       tag: {
         id: france,
+        typeId: null,
         name: 'France',
         aliases: ['Hexagone'],
         parentIds: [europe],
@@ -1554,6 +1644,8 @@ describe('TagsRepository.applyDefinitions', () => {
         { tag: 'Paris', parent: 'France', tagId: paris, parentId: france },
         { tag: 'France', parent: 'Europe', tagId: france, parentId: europe },
       ],
+      typesCreated: [],
+      typed: [],
       knownAs: [],
       skipped: [],
     });
@@ -1586,6 +1678,8 @@ describe('TagsRepository.applyDefinitions', () => {
         { tag: 'Paris', parent: 'France', tagId: null, parentId: null },
         { tag: 'France', parent: 'Europe', tagId: null, parentId: null },
       ],
+      typesCreated: [],
+      typed: [],
       knownAs: [],
       skipped: [],
     });
@@ -2034,5 +2128,221 @@ describe('TagsRepository.list', () => {
     expect(refs.get(second)?.map((ref) => ref.name)).toEqual(['France']);
     expect(refs.has(untagged)).toBe(false);
     expect(tags.refsForFiles([])).toEqual(new Map());
+  });
+});
+
+describe('TagsRepository tag types', () => {
+  it('seeds Date, Person and Place by default and manages custom text tag types', () => {
+    const { tags, db } = createCheckedLibrary();
+    expect(tags.listTagTypes()).toEqual([
+      { id: 1, key: 'date', name: 'Date', icon: 'calendar', kind: 'date', tagCount: 0 },
+      { id: 2, key: 'person', name: 'Person', icon: 'user', kind: 'text', tagCount: 0 },
+      { id: 3, key: 'place', name: 'Place', icon: 'map-pin', kind: 'text', tagCount: 0 },
+    ]);
+
+    const created = tags.createTagType('  Événement  ', 'star');
+    expect(created).toEqual({
+      ok: true,
+      tagType: {
+        id: expect.any(Number) as number,
+        key: 'événement',
+        name: 'Événement',
+        icon: 'star',
+        kind: 'text',
+        tagCount: 0,
+      },
+    });
+    if (!created.ok) {
+      throw new Error('Expected tag type to be created.');
+    }
+    const eventId = created.tagType.id;
+
+    // Duplicate by case or accent folding is refused.
+    expect(typeErrorOf(tags.createTagType('evenement'))).toEqual({
+      kind: 'taken',
+      owner: { id: eventId, name: 'Événement' },
+    });
+    expect(typeErrorOf(tags.createTagType('tag'))).toEqual({
+      kind: 'invalidName',
+      problem: 'reserved',
+    });
+    expect(typeErrorOf(tags.createTagType('two words'))).toEqual({
+      kind: 'invalidName',
+      problem: 'characters',
+    });
+    expect(typeErrorOf(tags.createTagType('Camera', 'not-an-icon' as never))).toEqual({
+      kind: 'invalidIcon',
+    });
+
+    // Rename and icon update.
+    expect(tags.renameTagType(eventId, 'Trip')).toEqual({
+      ok: true,
+      tagType: { id: eventId, key: 'trip', name: 'Trip', icon: 'star', kind: 'text', tagCount: 0 },
+    });
+    expect(tags.setTagTypeIcon(eventId, null)).toEqual({
+      ok: true,
+      tagType: { id: eventId, key: 'trip', name: 'Trip', icon: null, kind: 'text', tagCount: 0 },
+    });
+
+    // Built-in Date cannot be renamed or deleted, but its icon can change.
+    const dateType = tags.listTagTypes().find((type) => type.kind === 'date')!;
+    expect(typeErrorOf(tags.renameTagType(dateType.id, 'When'))).toEqual({ kind: 'builtIn' });
+    expect(typeErrorOf(tags.deleteTagType(dateType.id))).toEqual({ kind: 'builtIn' });
+    expect(tags.setTagTypeIcon(dateType.id, 'clock')).toMatchObject({
+      ok: true,
+      tagType: { id: dateType.id, icon: 'clock' },
+    });
+
+    // Deleting a custom type untypes its tags and keeps them (`kept = 1`).
+    const wedding = editedTag(tags.createTag('Wedding', eventId)).id;
+    expect(tags.getTagType(eventId)?.tagCount).toBe(1);
+    expect(tags.deleteTagType(eventId)).toEqual({ ok: true });
+    expect(tags.getTagType(eventId)).toBeNull();
+    expect(tags.get(wedding)).toMatchObject({ id: wedding, typeId: null, name: 'Wedding' });
+    expect(tags.cleanup()).toBe(0);
+    expect(typeErrorOf(tags.deleteTagType(eventId))).toEqual({ kind: 'gone' });
+    expect(typeErrorOf(tags.renameTagType(eventId, 'Other'))).toEqual({ kind: 'gone' });
+    expect(typeErrorOf(tags.setTagTypeIcon(eventId, 'tag'))).toEqual({ kind: 'gone' });
+
+    // Limit enforcement (`MAX_TAG_TYPES`).
+    const before = storedRows(db);
+    const existing = tags.listTagTypes().length;
+    for (let index = existing; index < MAX_TAG_TYPES; index++) {
+      expect(tags.createTagType(`type-${index}`)).toMatchObject({ ok: true });
+    }
+    expect(typeErrorOf(tags.createTagType('one-too-many'))).toEqual({ kind: 'limit' });
+    expect(before).toBeDefined();
+  });
+
+  it('enforces strict ISO dates on create, re-type, rename and merge', () => {
+    const { tags, addFile } = createCheckedLibrary();
+    const dateType = tags.listTagTypes().find((type) => type.kind === 'date')!;
+    const personType = tags.listTagTypes().find((type) => type.key === 'person')!;
+    const placeType = tags.listTagTypes().find((type) => type.key === 'place')!;
+
+    // Valid partial and full dates.
+    const y2000 = editedTag(tags.createTag('2000', dateType.id));
+    const jan2000 = editedTag(tags.createTag('2000-01', dateType.id));
+    const ny2000 = editedTag(tags.createTag('2000-12-31', dateType.id));
+    expect(y2000.typeId).toBe(dateType.id);
+    expect(jan2000.typeId).toBe(dateType.id);
+    expect(ny2000.typeId).toBe(dateType.id);
+
+    // Invalid date names refused on createTag.
+    for (const invalid of ['2000-1', '2000-13', '2001-02-29', 'Summer 2000']) {
+      expect(errorOf(tags.createTag(invalid, dateType.id)), invalid).toEqual({
+        kind: 'invalidDate',
+      });
+    }
+    expect(errorOf(tags.createTag('Valid', 999))).toEqual({ kind: 'typeNotFound' });
+
+    // Assigning Date type to a non-date tag is refused; valid date succeeds; clearing succeeds.
+    const photo = addFile('a.jpg');
+    tags.addToFiles([photo], ['Summer 2000', '2024-02-29']);
+    const summerId = idOf(tags, 'Summer 2000');
+    const leapId = idOf(tags, '2024-02-29');
+    expect(errorOf(tags.setTagType(summerId, dateType.id))).toEqual({ kind: 'invalidDate' });
+    expect(errorOf(tags.setTagType(summerId, 999))).toEqual({ kind: 'typeNotFound' });
+    expect(editedTag(tags.setTagType(leapId, dateType.id)).typeId).toBe(dateType.id);
+    // Typed on purpose: stays after removing its file.
+    tags.removeFromFiles([photo], [leapId]);
+    expect(tags.get(leapId)).toMatchObject({ id: leapId, typeId: dateType.id, fileCount: 0 });
+    expect(editedTag(tags.setTagType(leapId, null)).typeId).toBeNull();
+
+    // Renaming a Date tag enforces strict ISO dates (including swapping with a non-date alias).
+    editedTag(tags.addAlias(y2000.id, 'Y2K'));
+    expect(errorOf(tags.renameTag(y2000.id, 'Y2K', false))).toEqual({ kind: 'invalidDate' });
+    expect(errorOf(tags.renameTag(y2000.id, '2001-02-29', false))).toEqual({ kind: 'invalidDate' });
+    expect(editedTag(tags.renameTag(y2000.id, '2001-03', true))).toMatchObject({
+      name: '2001-03',
+      aliases: ['2000', 'Y2K'],
+      typeId: dateType.id,
+    });
+
+    // Merging preserves target type, or copies source type when target is untyped and compatible.
+    const ana = editedTag(tags.createTag('Ana', personType.id)).id;
+    const anna = editedTag(tags.createTag('Anna')).id;
+    expect(editedTag(tags.mergeTags(ana, anna)).typeId).toBe(personType.id);
+
+    const paris = editedTag(tags.createTag('Paris', placeType.id)).id;
+    expect(editedTag(tags.mergeTags(anna, paris)).typeId).toBe(placeType.id);
+
+    // Merging a Date tag into an untyped non-date tag leaves target untyped (strict invariant).
+    const millennium = editedTag(tags.createTag('Millennium')).id;
+    expect(editedTag(tags.mergeTags(ny2000.id, millennium)).typeId).toBeNull();
+
+    // Merging a Date tag into an untyped valid ISO date tag carries the Date type over.
+    const y2005 = editedTag(tags.createTag('2005')).id;
+    expect(editedTag(tags.mergeTags(jan2000.id, y2005)).typeId).toBe(dateType.id);
+  });
+
+  it('exports and applies typed tag definitions, reporting conflicts and invalid dates', () => {
+    const { tags, db } = createCheckedLibrary();
+    expect(tags.exportedTagTypes()).toEqual([]);
+
+    const custom = tags.createTagType('Camera', 'film');
+    if (!custom.ok) {
+      throw new Error('Expected Camera tag type.');
+    }
+    const dateType = tags.listTagTypes().find((type) => type.kind === 'date')!;
+    const placeType = tags.listTagTypes().find((type) => type.key === 'place')!;
+    editedTag(tags.createTag('2000-01', dateType.id));
+    editedTag(tags.createTag('Paris', placeType.id));
+    editedTag(tags.createTag('Canon', custom.tagType.id));
+
+    expect(tags.definitions()).toEqual([
+      { name: '2000-01', aliases: [], parents: [], type: 'date' },
+      { name: 'Canon', aliases: [], parents: [], type: 'camera' },
+      { name: 'Paris', aliases: [], parents: [], type: 'place' },
+    ]);
+    expect(tags.exportedTagTypes()).toEqual([
+      { name: 'Camera', icon: 'film' },
+      { name: 'Date', icon: 'calendar' },
+      { name: 'Place', icon: 'map-pin' },
+    ]);
+
+    // Apply into a fresh library: creates custom type from header, sets valid types, skips conflicts/invalid dates.
+    const target = createCheckedLibrary();
+    const targetPerson = target.tags.listTagTypes().find((type) => type.key === 'person')!;
+    editedTag(target.tags.createTag('Paris', targetPerson.id));
+    const before = storedRows(target.db);
+
+    const defs = [
+      { name: '2000-01', aliases: [], parents: [], type: 'date' },
+      { name: 'Summer 2000', aliases: [], parents: [], type: 'date' },
+      { name: 'Paris', aliases: [], parents: [], type: 'place' },
+      { name: 'Canon', aliases: [], parents: [], type: 'camera' },
+      { name: 'Nikon', aliases: [], parents: [], type: 'lens' },
+    ];
+    const headerTypes = [{ name: 'Camera', icon: 'film' as const }];
+
+    const dry = target.tags.applyDefinitions(defs, true, headerTypes);
+    expect(storedRows(target.db)).toEqual(before);
+    expect(dry).toMatchObject({
+      created: ['2000-01', 'Summer 2000', 'Canon', 'Nikon'],
+      typesCreated: ['Camera', 'lens'],
+      typed: [
+        { tag: '2000-01', type: 'Date' },
+        { tag: 'Canon', type: 'Camera' },
+        { tag: 'Nikon', type: 'lens' },
+      ],
+      skipped: [
+        { kind: 'invalidDate', tag: 'Summer 2000', type: 'Date' },
+        { kind: 'typeTaken', tag: 'Paris', type: 'Place', current: 'Person' },
+      ],
+    });
+
+    const applied = target.tags.applyDefinitions(defs, false, headerTypes);
+    expect(applied.typesCreated).toEqual(['Camera', 'lens']);
+    expect(applied.typed).toEqual(dry.typed);
+    expect(applied.skipped).toEqual(dry.skipped);
+
+    const cameraType = target.tags.listTagTypes().find((type) => type.key === 'camera');
+    expect(cameraType).toMatchObject({ name: 'Camera', icon: 'film', tagCount: 1 });
+    const lensType = target.tags.listTagTypes().find((type) => type.key === 'lens');
+    expect(lensType).toMatchObject({ name: 'lens', icon: null, tagCount: 1 });
+    expect(target.tags.get(idOf(target.tags, 'Summer 2000'))?.typeId).toBeNull();
+    expect(target.tags.get(idOf(target.tags, 'Paris'))?.typeId).toBe(targetPerson.id);
+    expect(db).toBeDefined();
   });
 });

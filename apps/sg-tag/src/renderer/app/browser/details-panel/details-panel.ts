@@ -13,6 +13,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import type { IconName } from '@sg/ui';
 import {
   Confirm,
   ConfirmCancel,
@@ -26,11 +27,12 @@ import {
 } from '@sg/ui';
 import { createLogger } from '@sg/electron-kit/shared';
 import type { FileCopy, FileDetails, Tag, TagRef, TagUsage } from '@shared/model';
-import { describeTagNameProblem, tagTerm } from '@shared/tag-names';
+import { describeTagNameProblem } from '@shared/tag-names';
 import { trashLabel } from '@shared/trash';
 import { DESKTOP } from '../../core/desktop';
 import { LibraryStore } from '../../core/library-store';
 import { TagsStore } from '../../core/tags-store';
+import { TagTypesStore } from '../../core/tag-types-store';
 import { WorkerClient } from '../../core/worker-client';
 import { quote } from '../../ui/format/quote';
 import { Classification } from '../classification/classification';
@@ -80,6 +82,7 @@ export class DetailsPanel {
   private readonly store = inject(LibraryStore);
   private readonly worker = inject(WorkerClient);
   private readonly tagsStore = inject(TagsStore);
+  private readonly tagTypesStore = inject(TagTypesStore);
   private readonly platform = inject(DESKTOP).platform;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -120,7 +123,7 @@ export class DetailsPanel {
     params: () => {
       const id = this.singleId();
       const query = this.store.query();
-      return id !== undefined && holdsFreeText(query)
+      return id !== undefined && holdsFreeText(query, this.tagTypesStore.keys())
         ? { id, query, revision: this.catalogRevision(), connection: this.worker.generation() }
         : undefined;
     },
@@ -504,9 +507,14 @@ export class DetailsPanel {
     this.store.query.set(query);
   }
 
+  /** The icon of a tag's type, or `null` when untyped or carrying no icon. */
+  protected tagIcon(tagId: number): IconName | null {
+    return this.tagTypesStore.iconOf(this.tagsStore.byId().get(tagId)?.typeId);
+  }
+
   /** The search that lists the files of a tag, and of the tags below it. */
   protected tagSearch(tag: TagRef): string {
-    return tagTerm(tag.name);
+    return this.tagTypesStore.searchTerm(tag, this.tagsStore.byId().get(tag.id)?.typeId);
   }
 
   /** Clicking a tag searches for it. */

@@ -54,6 +54,33 @@
         </button>
       }
     }
+    <label class="field">
+      <span class="label">Type</span>
+      <div class="type-row">
+        @if (tagType()?.icon; as icon) {
+          <kit-icon class="type-icon" [name]="icon" />
+        }
+        <select
+          class="select type-select"
+          [value]="typeSelectValue()"
+          [attr.aria-invalid]="refusals().type === null ? null : 'true'"
+          [attr.aria-describedby]="refusals().type === null ? null : typeRefusalId"
+          (change)="onTypeChange($event)"
+        >
+          <option value="" [selected]="details.tag.typeId === null">None</option>
+          @for (item of tagTypes(); track item.id) {
+            <option [value]="item.id" [selected]="item.id === details.tag.typeId">
+              {{ item.name }}
+            </option>
+          }
+        </select>
+      </div>
+    </label>
+    @if (refusals().type; as refusal) {
+      <p class="hint error-text" role="alert" [id]="typeRefusalId">{{ refusal.message }}</p>
+    } @else if (tagType()?.kind === 'date') {
+      <p class="hint">Date tags use YYYY, YYYY-MM or YYYY-MM-DD.</p>
+    }
     <p class="counts">{{ counts() }}</p>
 
     <h5>Parent tags</h5>
@@ -77,6 +104,9 @@
               [title]="`Search ${tagSearch(parent)}`"
               (click)="searchTag(parent)"
             >
+              @if (tagIcon(parent.id); as icon) {
+                <kit-icon class="chip-icon" [name]="icon" />
+              }
               {{ parent.name }}
             </button>
             <button
@@ -113,6 +143,9 @@
               [title]="`Search ${tagSearch(child)}`"
               (click)="searchTag(child)"
             >
+              @if (tagIcon(child.id); as icon) {
+                <kit-icon class="chip-icon" [name]="icon" />
+              }
               {{ child.name }}
             </button>
             <button

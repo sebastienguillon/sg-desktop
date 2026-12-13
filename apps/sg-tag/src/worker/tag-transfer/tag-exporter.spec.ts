@@ -1136,6 +1136,62 @@ describe('TagExporter', () => {
     await cleaning;
     expect(await entriesOf()).toHaveLength(1);
   });
+
+  it('exports tag types in the header and type keys on tag lines, and restores them intact', async () => {
+    const photo = library.addFile('photo.jpg', { fingerprint: PRINT });
+    const camera = library.tags.createTagType('Camera', 'film');
+    if (!camera.ok) {
+      throw new Error('Expected Camera type.');
+    }
+    const dateType = library.tags.listTagTypes().find((type) => type.kind === 'date')!;
+    const placeType = library.tags.listTagTypes().find((type) => type.key === 'place')!;
+    const y2000 = library.tags.createTag('2000-01', dateType.id);
+    const paris = library.tags.createTag('Paris', placeType.id);
+    const canon = library.tags.createTag('Canon', camera.tagType.id);
+    if (!y2000.ok || !paris.ok || !canon.ok) {
+      throw new Error('Expected typed tags.');
+    }
+    library.tags.attach([photo], [y2000.tag.id, paris.tag.id, canon.tag.id]);
+
+    expect(await exporter.export(destination, APP)).toMatchObject({
+      files: 1,
+      tags: 3,
+      definitions: 3,
+    });
+    const lines = await linesOf();
+    expect(lines[0]).toMatchObject({
+      tagTypes: [
+        { name: 'Camera', icon: 'film' },
+        { name: 'Date', icon: 'calendar' },
+        { name: 'Place', icon: 'map-pin' },
+      ],
+    });
+    expect(lines.slice(1, 4)).toEqual([
+      { tag: '2000-01', type: 'date' },
+      { tag: 'Canon', type: 'camera' },
+      { tag: 'Paris', type: 'place' },
+    ]);
+
+    // Remove the tags and custom type, then restore from the export.
+    library.tags.deleteTag(y2000.tag.id);
+    library.tags.deleteTag(paris.tag.id);
+    library.tags.deleteTag(canon.tag.id);
+    library.tags.deleteTagType(camera.tagType.id);
+
+    const restored = await restore([photo]);
+    expect(restored).toMatchObject({
+      assignments: 3,
+      files: 1,
+      definitions: { created: 3, aliases: 0, links: 0, typesCreated: 1, typed: 3, skipped: 0 },
+    });
+    const restoredCamera = library.tags.listTagTypes().find((type) => type.key === 'camera');
+    expect(restoredCamera).toMatchObject({ name: 'Camera', icon: 'film', tagCount: 1 });
+    expect(library.tags.list().map((tag) => [tag.name, tag.typeId])).toEqual([
+      ['2000-01', dateType.id],
+      ['Canon', restoredCamera?.id],
+      ['Paris', placeType.id],
+    ]);
+  });
 });
 
 /** A failure as the file system reports it. */

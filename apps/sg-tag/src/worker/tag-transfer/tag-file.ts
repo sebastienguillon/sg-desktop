@@ -1,9 +1,10 @@
 import { MAX_TAG_ALIASES, MAX_TAG_PARENTS, normalizeTagName, tagKey } from '@shared/tag-names';
+import { isTagTypeIcon, MAX_TAG_TYPES, normalizeTagTypeName, tagTypeFold } from '@shared/tag-types';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { FINGERPRINT_SCHEME } from '../indexer/fingerprint';
 import type { TaggedFileRow } from '../library/files-repository';
-import type { TagDefinition } from '../library/tags-repository';
+import type { TagDefinition, TagTypeDefinition } from '../library/tags-repository';
 import { Slicer } from './slices';
 
 export const TAG_FILE_FORMAT = 'sg-tag/tags';
@@ -167,6 +168,8 @@ export interface TagFileHeader {
    * may hold a run of combining marks far too long for NFC.
    */
   readonly roots: readonly string[];
+  /** Custom or referenced tag types (display name and optional icon); absent when none. */
+  readonly tagTypes?: readonly TagTypeDefinition[];
 }
 
 /** A file of a tags export, checked and normalized. */
@@ -218,6 +221,7 @@ export interface ParsedTagFile {
 
 /** The first line of a tags export. Each line writer returns its line, `\n` included. */
 export function headerLine(header: TagFileHeader & { readonly fingerprint: string }): string {
+  const tagTypes = header.tagTypes ?? [];
   return line({
     format: TAG_FILE_FORMAT,
     version: TAG_FILE_VERSION,
@@ -226,6 +230,7 @@ export function headerLine(header: TagFileHeader & { readonly fingerprint: strin
     platform: header.platform,
     fingerprint: header.fingerprint,
     roots: header.roots.map((path) => ({ path })),
+    ...(tagTypes.length > 0 ? { tagTypes } : {}),
   });
 }
 
@@ -248,15 +253,16 @@ export function entryLine(row: TaggedFileRow, rootIndex: number, tags: readonly 
 }
 
 /**
- * The line of a tag made or edited on purpose: its name, and its aliases and the names of its parent
- * tags when it has any.
+ * The line of a tag made or edited on purpose: its name, and its aliases, parent tags and tag type
+ * when it has any.
  */
 export function tagLine(definition: TagDefinition): string {
-  const { name, aliases, parents } = definition;
+  const { name, aliases, parents, type } = definition;
   return line({
     tag: name,
     ...(aliases.length > 0 ? { aliases } : {}),
     ...(parents.length > 0 ? { parents } : {}),
+    ...(type !== undefined && type !== null ? { type } : {}),
   });
 }
 
@@ -552,7 +558,11 @@ class TagFileParser {
     if (!this.ended) {
       throw new Error(INCOMPLETE);
     }
-    if (this.entries.length === 0 && this.definitions.length === 0) {
+    if (
+      this.entries.length === 0 &&
+      this.definitions.length === 0 &&
+      (this.header.header.tagTypes?.length ?? 0) === 0
+    ) {
       throw new Error(NOTHING_TO_READ);
     }
     return {
@@ -576,14 +586,22 @@ class TagFileParser {
       this.problem(read);
       return;
     }
-    const { definition, leftOut } = read;
-    this.definedNames += 1 + definition.aliases.length + definition.parents.length;
+    const { definition, leftOut, typeLeftOut } = read;
+    this.definedNames +=
+      1 +
+      definition.aliases.length +
+      definition.parents.length +
+      (definition.type !== undefined ? 1 : 0);
     if (this.definedNames > MAX_DEFINED_NAMES) {
       throw new Error(TOO_MANY_TAGS);
     }
     this.definitions.push(definition);
-    if (leftOut) {
+    if (leftOut && typeLeftOut) {
+      this.problem('an alias, a parent tag or a tag type was left out');
+    } else if (leftOut) {
       this.problem('an alias or a parent tag was left out');
+    } else if (typeLeftOut) {
+      this.problem('a tag type was left out');
     }
   }
 
@@ -753,15 +771,50 @@ function readHeader(value: Record<string, unknown> | null): ReadHeader {
     throw new Error(NOT_AN_EXPORT);
   }
   const { app, exportedAt, platform } = value;
+  const tagTypes = tagTypesOf(value['tagTypes']);
   return {
     header: {
       app: isText(app, MAX_APP_LENGTH) ? app : null,
       exportedAt: dateOf(exportedAt),
       platform: typeof platform === 'string' && PLATFORMS.has(platform) ? platform : null,
       roots,
+      ...(tagTypes.length > 0 ? { tagTypes } : {}),
     },
     sameScheme: value['fingerprint'] === FINGERPRINT_SCHEME,
   };
+}
+
+/**
+ * Valid tag type definitions listed in a header (`tagTypes`), each once by `tagTypeFold`, up to
+ * `MAX_TAG_TYPES`. Unknown or invalid entries are silently ignored so forward-compatible fields
+ * never reject a file.
+ */
+function tagTypesOf(value: unknown): TagTypeDefinition[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const types: TagTypeDefinition[] = [];
+  for (const item of value as unknown[]) {
+    if (types.length >= MAX_TAG_TYPES) {
+      break;
+    }
+    if (!isObject(item) || typeof item['name'] !== 'string') {
+      continue;
+    }
+    const check = normalizeTagTypeName(item['name']);
+    if (!check.ok) {
+      continue;
+    }
+    const fold = tagTypeFold(check.name);
+    if (seen.has(fold)) {
+      continue;
+    }
+    seen.add(fold);
+    const icon = isTagTypeIcon(item['icon']) ? item['icon'] : undefined;
+    types.push(icon !== undefined ? { name: check.name, icon } : { name: check.name });
+  }
+  return types;
 }
 
 /**
@@ -928,7 +981,10 @@ async function tagsOf(value: unknown, slicer: Slicer): Promise<LineTags | null> 
 async function definitionOf(
   value: Record<string, unknown>,
   slicer: Slicer,
-): Promise<{ readonly definition: TagDefinition; readonly leftOut: boolean } | string> {
+): Promise<
+  | { readonly definition: TagDefinition; readonly leftOut: boolean; readonly typeLeftOut: boolean }
+  | string
+> {
   const tag = value['tag'];
   const check = typeof tag === 'string' ? normalizeTagName(tag) : null;
   if (check?.ok !== true) {
@@ -937,9 +993,30 @@ async function definitionOf(
   const { name } = check;
   const aliases = await namesOf(value['aliases'], MAX_TAG_ALIASES, slicer, tagKey(name));
   const parents = await namesOf(value['parents'], MAX_TAG_PARENTS, slicer, null);
+  const rawType = value['type'];
+  let type: string | undefined;
+  let typeLeftOut = false;
+  if (rawType !== undefined && rawType !== null) {
+    if (typeof rawType !== 'string') {
+      typeLeftOut = true;
+    } else {
+      const typeCheck = normalizeTagTypeName(rawType);
+      if (typeCheck.ok) {
+        type = typeCheck.name;
+      } else if (typeCheck.problem !== 'empty') {
+        typeLeftOut = true;
+      }
+    }
+  }
   return {
-    definition: { name, aliases: aliases.names, parents: parents.names },
+    definition: {
+      name,
+      aliases: aliases.names,
+      parents: parents.names,
+      ...(type !== undefined ? { type } : {}),
+    },
     leftOut: aliases.leftOut || parents.leftOut,
+    typeLeftOut,
   };
 }
 

@@ -617,3 +617,119 @@ describe('SearchService, searching tags', () => {
     expect(found('fr')).toEqual(everyTag);
   });
 });
+
+describe('SearchService with tag types and dates', () => {
+  const ORDER: SortOrder = { field: 'name', direction: 'asc' };
+
+  it('filters by typed tags and partial/full ISO date ranges without parent links', () => {
+    const library = createTestLibrary();
+    const service = new SearchService(
+      library.db,
+      () => [],
+      () => library.tags.searchTagTypes(),
+    );
+    const byName = new Map<number, string>();
+    const add = (name: string): number => {
+      const id = library.addFile(`${name}.jpg`);
+      byName.set(id, name);
+      return id;
+    };
+    const found = (query: string): string[] =>
+      Array.from(service.search({ query, sort: ORDER }).ids)
+        .map((id) => byName.get(id) ?? '?')
+        .sort();
+
+    const dateType = library.tags.listTagTypes().find((type) => type.kind === 'date')!;
+    const personType = library.tags.listTagTypes().find((type) => type.key === 'person')!;
+    const placeType = library.tags.listTagTypes().find((type) => type.key === 'place')!;
+    const eventResult = library.tags.createTagType('Event');
+    if (!eventResult.ok) {
+      throw new Error('Expected Event tag type.');
+    }
+
+    const f1999 = add('1999');
+    const f2000 = add('2000');
+    const f2000Jan = add('2000-jan');
+    const f2000Jan15 = add('2000-jan-15');
+    const f2000Dec31 = add('2000-dec-31');
+    const f2001 = add('2001');
+    const fTrip2000 = add('trip-2000');
+    const fParis = add('paris');
+    const fFrance = add('france');
+    const fAna = add('ana');
+    const fWedding = add('wedding');
+
+    const createTyped = (name: string, typeId: number): number => {
+      const result = library.tags.createTag(name, typeId);
+      if (!result.ok) {
+        throw new Error(`Cannot create ${name}`);
+      }
+      return result.tag.id;
+    };
+
+    const t1999 = createTyped('1999', dateType.id);
+    const t2000 = createTyped('2000', dateType.id);
+    const t2000Jan = createTyped('2000-01', dateType.id);
+    const t2000Jan15 = createTyped('2000-01-15', dateType.id);
+    const t2000Dec31 = createTyped('2000-12-31', dateType.id);
+    const t2001 = createTyped('2001', dateType.id);
+    const tTrip2000 = library.addTag('Trip 2000', { parents: ['2000'] });
+
+    const tFrance = createTyped('France', placeType.id);
+    const tParis = library.addTag('Paris', { parents: ['France'] });
+    const tAna = createTyped('Ana', personType.id);
+    const tWedding = createTyped('Wedding', eventResult.tagType.id);
+    // Untyped tag with same-ish name test: `Lyon` has no type.
+    library.tags.addToFiles([f1999], ['Lyon']);
+
+    library.tags.attach([f1999], [t1999]);
+    library.tags.attach([f2000], [t2000]);
+    library.tags.attach([f2000Jan], [t2000Jan]);
+    library.tags.attach([f2000Jan15], [t2000Jan15]);
+    library.tags.attach([f2000Dec31], [t2000Dec31]);
+    library.tags.attach([f2001], [t2001]);
+    library.tags.attach([fTrip2000], [tTrip2000]);
+    library.tags.attach([fFrance], [tFrance]);
+    library.tags.attach([fParis], [tParis]);
+    library.tags.attach([fAna], [tAna]);
+    library.tags.attach([fWedding], [tWedding]);
+
+    // Date containment: `date:2000` finds year, month, day in 2000 and declared children of 2000.
+    expect(found('date:2000')).toEqual([
+      '2000',
+      '2000-dec-31',
+      '2000-jan',
+      '2000-jan-15',
+      'trip-2000',
+    ]);
+    // Month containment excludes coarse `2000` tag.
+    expect(found('date:2000-01')).toEqual(['2000-jan', '2000-jan-15']);
+    // Exact date finds only the exact `2000` tag itself.
+    expect(found('date:=2000')).toEqual(['2000']);
+    // Ranges and comparisons.
+    expect(found('date:2000..2001')).toEqual([
+      '2000',
+      '2000-dec-31',
+      '2000-jan',
+      '2000-jan-15',
+      '2001',
+      'trip-2000',
+    ]);
+    expect(found('date:2000-06..2001')).toEqual(['2000-dec-31', '2001']);
+    expect(found('date:>2000')).toEqual(['2001']);
+    expect(found('date:>=2000-12-31')).toEqual(['2000-dec-31', '2001']);
+    expect(found('date:<2000')).toEqual(['1999']);
+    expect(found('date:<=2000-01')).toEqual(['1999', '2000-jan', '2000-jan-15']);
+    expect(found('date:1999,2001')).toEqual(['1999', '2001']);
+    expect(found('date:2000 -date:2000-01')).toEqual(['2000', '2000-dec-31', 'trip-2000']);
+
+    // Typed text tags expand declared children and respect exact `=` and type boundary.
+    expect(found('place:France')).toEqual(['france', 'paris']);
+    expect(found('place:=France')).toEqual(['france']);
+    expect(found('person:France')).toEqual([]);
+    expect(found('place:Lyon')).toEqual([]);
+    expect(found('person:Ana')).toEqual(['ana']);
+    expect(found('event:Wedding')).toEqual(['wedding']);
+    expect(found('tag:2000')).toEqual(['2000', 'trip-2000']);
+  });
+});

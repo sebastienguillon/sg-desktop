@@ -1,4 +1,5 @@
 import { normalizeTagName, tagTerm } from '@shared/tag-names';
+import type { SearchTagType } from '@shared/tag-types';
 import { describe, expect, it, vi } from 'vitest';
 import { parseQuery, parseSize, parseSizeRange } from './query-parser';
 
@@ -256,6 +257,80 @@ describe('parseQuery', () => {
     // Not after something seen.
     expect(parseQuery('tag:a\u200B=b')).toEqual([
       { type: 'tag', names: [{ name: 'a\u200B=b', exact: false }], negated: false },
+    ]);
+  });
+
+  it('parses typed tag prefixes and date range clauses when tag types are known', () => {
+    const types: readonly SearchTagType[] = [
+      { id: 1, key: 'date', fold: 'date', kind: 'date' },
+      { id: 2, key: 'person', fold: 'person', kind: 'text' },
+      { id: 3, key: 'place', fold: 'place', kind: 'text' },
+      { id: 4, key: 'événement', fold: 'evenement', kind: 'text' },
+    ];
+
+    expect(parseQuery('person:Ana,"Jean Luc" -place:=France,Paris evenement:Noël', types)).toEqual([
+      {
+        type: 'typedTag',
+        typeId: 2,
+        names: [
+          { name: 'Ana', exact: false },
+          { name: 'Jean Luc', exact: false },
+        ],
+        negated: false,
+      },
+      {
+        type: 'typedTag',
+        typeId: 3,
+        names: [
+          { name: 'France', exact: true },
+          { name: 'Paris', exact: false },
+        ],
+        negated: true,
+      },
+      {
+        type: 'typedTag',
+        typeId: 4,
+        names: [{ name: 'Noël', exact: false }],
+        negated: false,
+      },
+    ]);
+
+    expect(parseQuery('date:2000,2002..2005 -date:=2000 date:>=2000-06 date:<2001', types)).toEqual(
+      [
+        {
+          type: 'dateTag',
+          typeId: 1,
+          items: [
+            { kind: 'range', min: 20000101, max: 20001231 },
+            { kind: 'range', min: 20020101, max: 20051231 },
+          ],
+          negated: false,
+        },
+        {
+          type: 'dateTag',
+          typeId: 1,
+          items: [{ kind: 'exact', start: 20000101, end: 20001231 }],
+          negated: true,
+        },
+        {
+          type: 'dateTag',
+          typeId: 1,
+          items: [{ kind: 'range', min: 20000601, max: null }],
+          negated: false,
+        },
+        {
+          type: 'dateTag',
+          typeId: 1,
+          items: [{ kind: 'range', min: null, max: 20010100 }],
+          negated: false,
+        },
+      ],
+    );
+
+    // Incomplete terms while typing are ignored; unknown prefixes stay free text.
+    expect(parseQuery('person: date: date:20 date:2000.. 12:30 "date:2000"', types)).toEqual([
+      { type: 'text', value: '12:30', negated: false },
+      { type: 'text', value: 'date:2000', negated: false },
     ]);
   });
 });

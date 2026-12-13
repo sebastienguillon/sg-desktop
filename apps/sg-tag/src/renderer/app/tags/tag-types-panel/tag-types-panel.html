@@ -1,0 +1,213 @@
+<section class="panel" [attr.aria-labelledby]="titleId">
+  <header class="header">
+    <h4 class="title" [id]="titleId">Tag types</h4>
+    <button
+      type="button"
+      class="icon-button small"
+      aria-label="Close tag types"
+      title="Close"
+      (click)="close()"
+    >
+      <kit-icon name="x" />
+    </button>
+  </header>
+
+  <ul class="type-list" aria-label="Tag types">
+    @for (tagType of tagTypes(); track tagType.id) {
+      <li class="type-item">
+        <div class="type-summary">
+          <span class="type-glyph">
+            @if (tagType.icon; as icon) {
+              <kit-icon [name]="icon" />
+            }
+          </span>
+          <span class="type-info">
+            <span class="type-name" [title]="tagType.name">{{ tagType.name }}</span>
+            <code class="type-prefix">{{ tagType.key }}:</code>
+          </span>
+          <span class="type-count">{{ tagCountLabel(tagType.tagCount) }}</span>
+          <div class="type-actions">
+            <button
+              #editTrigger
+              type="button"
+              class="icon-button small"
+              title="Edit"
+              [attr.aria-label]="`Edit tag type ${tagType.name}`"
+              [attr.aria-expanded]="editingId() === tagType.id"
+              (click)="toggleEdit(tagType, editTrigger)"
+            >
+              <kit-icon name="pencil" />
+            </button>
+            @if (tagType.kind !== 'date') {
+              <button
+                #deleteTrigger
+                type="button"
+                class="icon-button small"
+                title="Delete"
+                [attr.aria-label]="`Delete tag type ${tagType.name}`"
+                (click)="askDelete(tagType, deleteTrigger)"
+              >
+                <kit-icon name="trash" />
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (editingId() === tagType.id) {
+          <div class="type-edit">
+            @if (tagType.kind === 'date') {
+              <p class="hint">
+                Built-in date type: enforces YYYY, YYYY-MM or YYYY-MM-DD names and cannot be renamed
+                or deleted.
+              </p>
+            } @else {
+              <div class="rename-row">
+                <input
+                  #editNameField
+                  type="text"
+                  class="input rename-input"
+                  spellcheck="false"
+                  autocomplete="off"
+                  [attr.aria-label]="`Rename tag type ${tagType.name}`"
+                  [value]="editName()"
+                  [attr.aria-invalid]="editError() === null ? null : 'true'"
+                  [attr.aria-describedby]="editError() === null ? null : editErrorId"
+                  (input)="onEditNameInput($event)"
+                  (keydown)="onEditNameKeydown($event)"
+                />
+                <button
+                  type="button"
+                  class="button compact"
+                  [attr.aria-disabled]="savingEdit() ? 'true' : null"
+                  (click)="saveRename()"
+                >
+                  Save
+                </button>
+              </div>
+            }
+
+            <div class="icon-picker" role="group" [attr.aria-label]="`Icon for ${tagType.name}`">
+              <button
+                type="button"
+                class="icon-choice none-choice"
+                [attr.aria-pressed]="tagType.icon === null"
+                [attr.aria-disabled]="savingEdit() ? 'true' : null"
+                (click)="chooseEditIcon(tagType, null)"
+              >
+                None
+              </button>
+              @for (icon of icons; track icon) {
+                <button
+                  type="button"
+                  class="icon-choice"
+                  [attr.aria-label]="iconLabels[icon]"
+                  [title]="iconLabels[icon]"
+                  [attr.aria-pressed]="tagType.icon === icon"
+                  [attr.aria-disabled]="savingEdit() ? 'true' : null"
+                  (click)="chooseEditIcon(tagType, icon)"
+                >
+                  <kit-icon [name]="icon" />
+                </button>
+              }
+            </div>
+
+            @if (editError(); as message) {
+              <p class="hint error-text" role="alert" [id]="editErrorId">{{ message }}</p>
+            }
+          </div>
+        }
+
+        @if (deletingId() === tagType.id) {
+          <div
+            class="confirm"
+            [kitConfirm]="tagType.id"
+            [busy]="deleting()"
+            [returnFocusTo]="deleteOpener()"
+            (canceled)="cancelDelete()"
+          >
+            <p kitConfirmQuestion>{{ deleteQuestion() }}</p>
+            <div class="confirm-actions">
+              <button
+                type="button"
+                class="button"
+                kitConfirmCancel
+                [attr.aria-disabled]="deleting() ? 'true' : null"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="button danger"
+                [attr.aria-disabled]="deleting() ? 'true' : null"
+                (click)="confirmDelete()"
+              >
+                Delete tag type
+              </button>
+            </div>
+            @if (deleteError(); as message) {
+              <p class="hint error-text" role="alert">{{ message }}</p>
+            }
+          </div>
+        }
+      </li>
+    }
+  </ul>
+
+  <div class="create-section">
+    <h5>New tag type</h5>
+    <div class="create-row">
+      <input
+        #newNameField
+        type="text"
+        class="input create-input"
+        aria-label="New tag type name"
+        placeholder="Name (for example, Camera)"
+        spellcheck="false"
+        autocomplete="off"
+        [value]="newName()"
+        [attr.aria-invalid]="newError() === null ? null : 'true'"
+        [attr.aria-describedby]="newError() === null ? null : newErrorId"
+        (input)="onNewNameInput($event)"
+        (keydown)="onNewNameKeydown($event)"
+      />
+      <button
+        type="button"
+        class="button primary"
+        [attr.aria-disabled]="creating() ? 'true' : null"
+        (click)="createType()"
+      >
+        Add type
+      </button>
+    </div>
+    @if (newPrefix(); as prefix) {
+      <p class="hint">
+        Search prefix: <code>{{ prefix }}</code>
+      </p>
+    }
+    <div class="icon-picker" role="group" aria-label="Icon for the new tag type">
+      <button
+        type="button"
+        class="icon-choice none-choice"
+        [attr.aria-pressed]="newIcon() === null"
+        (click)="selectNewIcon(null)"
+      >
+        None
+      </button>
+      @for (icon of icons; track icon) {
+        <button
+          type="button"
+          class="icon-choice"
+          [attr.aria-label]="iconLabels[icon]"
+          [title]="iconLabels[icon]"
+          [attr.aria-pressed]="newIcon() === icon"
+          (click)="selectNewIcon(icon)"
+        >
+          <kit-icon [name]="icon" />
+        </button>
+      }
+    </div>
+    @if (newError(); as message) {
+      <p class="hint error-text" role="alert" [id]="newErrorId">{{ message }}</p>
+    }
+  </div>
+</section>

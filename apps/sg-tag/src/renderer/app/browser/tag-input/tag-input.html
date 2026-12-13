@@ -41,11 +41,16 @@
           (mousedown)="$event.preventDefault()"
           (click)="choose(row)"
         >
-          <span class="name"
-            ><span class="label">{{ row.label }}</span>
-            @if (row.note !== null) {
-              <span class="note">: {{ row.note }}</span>
+          <span class="row-main">
+            @if (row.icon; as icon) {
+              <kit-icon class="row-icon" [name]="icon" />
             }
+            <span class="name"
+              ><span class="label">{{ row.label }}</span>
+              @if (row.note !== null) {
+                <span class="note">: {{ row.note }}</span>
+              }
+            </span>
           </span>
           @if (row.count !== null) {
             <span class="count">{{ row.count }}</span>

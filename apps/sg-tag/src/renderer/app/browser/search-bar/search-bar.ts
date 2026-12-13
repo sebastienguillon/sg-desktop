@@ -1,7 +1,12 @@
 import type { ElementRef } from '@angular/core';
-import { Component, inject, output, viewChild } from '@angular/core';
+import { Component, computed, inject, output, viewChild } from '@angular/core';
 import { Icon } from '@sg/ui';
+import { DEFAULT_TAG_TYPES } from '@shared/tag-types';
 import { LibraryStore } from '../../core/library-store';
+import { TagTypesStore } from '../../core/tag-types-store';
+
+/** Maximum number of tag-type prefixes spelled out in the search syntax help popover. */
+const MAX_LISTED_TYPES = 6;
 
 /** Filters the grid on every keystroke; the syntax help lives in a native popover. */
 @Component({
@@ -12,12 +17,21 @@ import { LibraryStore } from '../../core/library-store';
 })
 export class SearchBar {
   private readonly store = inject(LibraryStore);
+  private readonly tagTypesStore = inject(TagTypesStore);
 
   /** ↓ or Enter: continue in the results. */
   readonly leave = output();
 
   private readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
   protected readonly query = this.store.query;
+  protected readonly typePrefixes = computed(() => {
+    const keys = this.tagTypesStore.loaded()
+      ? this.tagTypesStore.tagTypes().map((type) => `${type.key}:`)
+      : DEFAULT_TAG_TYPES.map((type) => `${type.key}:`);
+    return keys.length > MAX_LISTED_TYPES
+      ? `${keys.slice(0, MAX_LISTED_TYPES).join(', ')}, …`
+      : keys.join(', ');
+  });
 
   focus(): void {
     const input = this.input().nativeElement;

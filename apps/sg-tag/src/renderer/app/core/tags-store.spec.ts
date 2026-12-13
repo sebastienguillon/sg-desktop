@@ -9,9 +9,10 @@ const tag = (
   id: number,
   name: string,
   fileCount = 1,
-  more: Partial<Pick<Tag, 'aliases' | 'parentIds'>> = {},
+  more: Partial<Pick<Tag, 'typeId' | 'aliases' | 'parentIds'>> = {},
 ): Tag => ({
   id,
+  typeId: more.typeId ?? null,
   name,
   aliases: more.aliases ?? [],
   parentIds: more.parentIds ?? [],

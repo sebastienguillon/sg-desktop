@@ -28,6 +28,17 @@ const ORDER: Readonly<Record<SortOrder['field'], readonly string[]>> = {
  */
 const TAGS_NAMED = 'SELECT tag_id FROM tag_names WHERE fold IN (SELECT value FROM json_each(?))';
 
+/**
+ * The tags of one type (`type_id = ?`) that have a name or an alias among the folds bound as one
+ * JSON array (`jsonFolds`).
+ */
+const TYPED_TAGS_NAMED =
+  'SELECT tn.tag_id FROM tag_names tn JOIN tags t ON t.id = tn.tag_id ' +
+  'WHERE t.type_id = ? AND tn.fold IN (SELECT value FROM json_each(?))';
+
+/** Upper bound larger than any valid `YYYYMMDD` date integer (`9999-12-31`). */
+const MAX_DATE_INT = 99_999_999;
+
 /** The tags that have a name or an alias whose fold matches the pattern bound (`tagPattern`). */
 const TAGS_NAMED_LIKE = `SELECT tag_id FROM tag_names WHERE fold LIKE ? ESCAPE '\\'`;
 
@@ -61,6 +72,10 @@ function carries(tags: string): string {
 const TAGGED_OR_BELOW = carries(withTagsBelow(TAGS_NAMED));
 /** `tag:=Name`: the file carries a tag with one of the names bound, itself. */
 const TAGGED_EXACTLY = carries(TAGS_NAMED);
+/** `<type>:Name`: the file carries a tag of that type with one of the names bound, or below one. */
+const TYPED_TAGGED_OR_BELOW = carries(withTagsBelow(TYPED_TAGS_NAMED));
+/** `<type>:=Name`: the file carries a tag of that type with one of the names bound, itself. */
+const TYPED_TAGGED_EXACTLY = carries(TYPED_TAGS_NAMED);
 /** Free text: the file carries a tag whose name or alias contains the text, or a tag below one. */
 const TAGGED_LIKE = carries(withTagsBelow(TAGS_NAMED_LIKE));
 
@@ -120,6 +135,52 @@ export function compileQuery(
           sets.map((set) => jsonFolds(set.names)),
           clause.negated,
         );
+        break;
+      }
+      case 'typedTag': {
+        const sets = [
+          { sql: TYPED_TAGGED_OR_BELOW, names: clause.names.filter((name) => !name.exact) },
+          { sql: TYPED_TAGGED_EXACTLY, names: clause.names.filter((name) => name.exact) },
+        ].filter((set) => set.names.length > 0);
+        add(
+          `(${sets.map((set) => set.sql).join(' OR ')})`,
+          sets.flatMap((set) => [clause.typeId, jsonFolds(set.names)]),
+          clause.negated,
+        );
+        break;
+      }
+      case 'dateTag': {
+        const ranges = clause.items.filter((item) => item.kind === 'range');
+        const exacts = clause.items.filter((item) => item.kind === 'exact');
+        const conditions: string[] = [];
+        const values: number[] = [];
+        if (ranges.length > 0) {
+          const rangeSql = ranges.map(() => '(t.date_start >= ? AND t.date_end <= ?)').join(' OR ');
+          conditions.push(
+            carries(
+              withTagsBelow(
+                `SELECT t.id FROM tags t WHERE t.type_id = ? AND t.date_start IS NOT NULL AND (${rangeSql})`,
+              ),
+            ),
+          );
+          values.push(clause.typeId);
+          for (const range of ranges) {
+            values.push(range.min ?? 0, range.max ?? MAX_DATE_INT);
+          }
+        }
+        if (exacts.length > 0) {
+          const exactSql = exacts.map(() => '(t.date_start = ? AND t.date_end = ?)').join(' OR ');
+          conditions.push(
+            carries(
+              `SELECT t.id FROM tags t WHERE t.type_id = ? AND t.date_start IS NOT NULL AND (${exactSql})`,
+            ),
+          );
+          values.push(clause.typeId);
+          for (const exact of exacts) {
+            values.push(exact.start, exact.end);
+          }
+        }
+        add(`(${conditions.join(' OR ')})`, values, clause.negated);
         break;
       }
       case 'kind':

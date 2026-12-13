@@ -1,5 +1,6 @@
 import type { CatalogTextMatch } from '@shared/model';
 import { tagFold } from '@shared/tag-names';
+import type { SearchTagType } from '@shared/tag-types';
 import type { Statement } from 'better-sqlite3';
 import type { CatalogRow } from '../catalog/catalog-file';
 import type { CatalogLocator } from '../catalog/catalog-locator';
@@ -132,9 +133,13 @@ export class CatalogTextIndex {
 }
 
 /** Evidence for the selected file, with offset ranges from the same folded text FTS holds. */
-export function catalogRowMatches(row: CatalogRow, query: string): CatalogTextMatch[] {
+export function catalogRowMatches(
+  row: CatalogRow,
+  query: string,
+  tagTypes: readonly SearchTagType[] = [],
+): CatalogTextMatch[] {
   const terms = new Set(
-    parseQuery(query).flatMap((clause) =>
+    parseQuery(query, tagTypes).flatMap((clause) =>
       clause.type === 'text' && !clause.negated ? [fold(clause.value)] : [],
     ),
   );

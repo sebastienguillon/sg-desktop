@@ -1,4 +1,5 @@
 import type { SearchRequest, SearchResult } from '@shared/model';
+import type { SearchTagType } from '@shared/tag-types';
 import type { Statement } from 'better-sqlite3';
 import { performance } from 'node:perf_hooks';
 import type { Catalog } from '../catalog/catalog-file';
@@ -14,14 +15,20 @@ const STATEMENT_CACHE_SIZE = 64;
 export class SearchService {
   private readonly db: Db;
   private readonly offlineRootIds: () => readonly number[];
+  private readonly tagTypes: () => readonly SearchTagType[];
   private catalog?: CatalogTextIndex;
   private catalogQuery: (() => (term: string) => number[]) | null = null;
   /** Prepared statements by SQL text; a query's shape repeats a lot while typing. */
   private readonly statements = new Map<string, Statement<(string | number)[], number>>();
 
-  constructor(db: Db, offlineRootIds: () => readonly number[]) {
+  constructor(
+    db: Db,
+    offlineRootIds: () => readonly number[],
+    tagTypes: () => readonly SearchTagType[] = () => [],
+  ) {
     this.db = db;
     this.offlineRootIds = offlineRootIds;
+    this.tagTypes = tagTypes;
   }
 
   setCatalog(
@@ -39,7 +46,7 @@ export class SearchService {
 
   search(
     request: SearchRequest,
-    clauses: readonly Clause[] = parseQuery(request.query),
+    clauses: readonly Clause[] = parseQuery(request.query, this.tagTypes()),
   ): SearchResult {
     const started = performance.now();
     const find = this.catalogQuery?.();

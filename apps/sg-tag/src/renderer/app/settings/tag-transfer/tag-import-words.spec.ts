@@ -37,5 +37,11 @@ describe('importAdditions', () => {
     ).toBe('added 2 tags to 1 file, and added 3 aliases');
     expect(importAdditions({ ...nothing, newTags: 1 }, 'past', 'en-US')).toBe('created 1 new tag');
     expect(importAdditions({ ...nothing, favorites: 2 }, 'past', 'en-US')).toBe('starred 2 files');
+    expect(adds({ typesCreated: 1, typed: 2 })).toBe(
+      'creates 1 tag type, and adds 2 tag type assignments',
+    );
+    expect(importAdditions({ ...nothing, aliases: 1, links: 2, typed: 3 }, 'past', 'en-US')).toBe(
+      'added 1 alias, 2 parent tags and 3 tag type assignments',
+    );
   });
 });

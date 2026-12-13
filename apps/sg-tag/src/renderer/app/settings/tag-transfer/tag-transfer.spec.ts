@@ -25,6 +25,7 @@ const EXPORT_PATH = '/Users/seb/Documents/SG Tag tags 2026-10-19.jsonl';
 
 const tag = (id: number, name: string): Tag => ({
   id,
+  typeId: null,
   name,
   aliases: [],
   parentIds: [],
@@ -50,10 +51,14 @@ const noDefinitions: TagImportDefinitions = {
   created: 0,
   aliases: 0,
   links: 0,
+  typesCreated: 0,
+  typed: 0,
   skipped: 0,
   createdItems: [],
   aliasItems: [],
   linkItems: [],
+  createdTypeItems: [],
+  typeItems: [],
   knownAs: 0,
   knownAsItems: [],
   skippedItems: [],
@@ -109,6 +114,8 @@ const definitions: TagImportDefinitions = {
   created: 4,
   aliases: 2,
   links: 5,
+  typesCreated: 0,
+  typed: 0,
   skipped: 5,
   createdItems: ['France', 'Europe', 'To sort'],
   aliasItems: [
@@ -122,6 +129,8 @@ const definitions: TagImportDefinitions = {
     { tag: 'France', parent: 'Europe', newlyFound: null },
     { tag: 'Rome', parent: 'Europe', newlyFound: 0 },
   ],
+  createdTypeItems: [],
+  typeItems: [],
   knownAs: 1,
   knownAsItems: [{ exported: 'Paris', tag: 'Lutetia' }],
   skippedItems: [
@@ -143,6 +152,8 @@ const tagsOnlyPreview: TagImportPreview = {
   definitions: { ...noDefinitions, created: 1, links: 1 },
 };
 
+const noCounts = { created: 0, aliases: 0, links: 0, typesCreated: 0, typed: 0, skipped: 0 };
+
 const result: TagImportResult = {
   assignments: 3_410,
   files: 2_980,
@@ -150,7 +161,7 @@ const result: TagImportResult = {
   favorites: 0,
   skipped: 3,
   notFound: 112,
-  definitions: { created: 0, aliases: 0, links: 0, skipped: 0 },
+  definitions: noCounts,
 };
 
 const status = (tagTransfer: TagTransferProgress | null): IndexStatus => ({
@@ -853,7 +864,7 @@ describe('TagTransfer', () => {
       favorites: 0,
       skipped: 0,
       notFound: 0,
-      definitions: { created: 1, aliases: 0, links: 1, skipped: 0 },
+      definitions: { ...noCounts, created: 1, links: 1 },
     }));
     const planned = Promise.withResolvers<TagImportPreview>();
     openTagImport = () => Promise.resolve(tagsOnly);
@@ -921,7 +932,7 @@ describe('TagTransfer', () => {
       favorites: 0,
       skipped: 0,
       notFound: 0,
-      definitions: { created: 0, aliases: 2, links: 1, skipped: 0 },
+      definitions: { ...noCounts, aliases: 2, links: 1 },
     }));
     await openPreview(aliasesOnly);
     expect(text(host.querySelector('.summary'))).toBe(
@@ -1132,19 +1143,21 @@ describe('TagTransfer', () => {
       return text(host.querySelector('[role="status"]'));
     };
 
-    expect(await added({ definitions: { created: 4, aliases: 2, links: 1, skipped: 5 } })).toBe(
+    expect(
+      await added({ definitions: { ...noCounts, created: 4, aliases: 2, links: 1, skipped: 5 } }),
+    ).toBe(
       'Added 3,410 tags to 2,980 files, created 13 new tags, and added 2 aliases and 1 parent tag.',
     );
-    expect(
-      await added({ newTags: 0, definitions: { created: 0, aliases: 0, links: 3, skipped: 0 } }),
-    ).toBe('Added 3,410 tags to 2,980 files, and added 3 parent tags.');
+    expect(await added({ newTags: 0, definitions: { ...noCounts, links: 3 } })).toBe(
+      'Added 3,410 tags to 2,980 files, and added 3 parent tags.',
+    );
     expect(
       await added({
         assignments: 0,
         files: 0,
         newTags: 0,
         favorites: 0,
-        definitions: { created: 1, aliases: 1, links: 0, skipped: 0 },
+        definitions: { ...noCounts, created: 1, aliases: 1 },
       }),
     ).toBe('Created 1 new tag, and added 1 alias. No file got a new tag.');
     // Another window imported the same tags meanwhile.
@@ -1155,7 +1168,7 @@ describe('TagTransfer', () => {
           files: 0,
           newTags: 0,
           favorites: 0,
-          definitions: { created: 0, aliases: 0, links: 0, skipped: 0 },
+          definitions: noCounts,
         },
         tagsOnly,
       ),
@@ -1599,7 +1612,7 @@ describe('TagTransfer', () => {
         favorites: 0,
         skipped: 2,
         notFound: 3,
-        definitions: { created: 40, aliases: 0, links: 28, skipped: 0 },
+        definitions: { ...noCounts, created: 40, links: 28 },
       }));
       button('Import from catalog…')?.click();
       await render();

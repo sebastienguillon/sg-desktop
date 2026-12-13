@@ -54,6 +54,10 @@ export function describeTagEditError(
       return error.what === 'aliases'
         ? `A tag cannot have more than ${formatNumber(MAX_TAG_ALIASES, locale)} aliases.`
         : `A tag cannot have more than ${formatNumber(MAX_TAG_PARENTS, locale)} parent tags.`;
+    case 'typeNotFound':
+      return 'This tag type no longer exists.';
+    case 'invalidDate':
+      return 'A date tag must be a valid date: YYYY, YYYY-MM or YYYY-MM-DD.';
   }
 }
 

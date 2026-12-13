@@ -24,9 +24,13 @@ import type {
   TagImportResult,
   TagImportSource,
   TagMergePreview,
+  TagType,
+  TagTypeDeleteResult,
+  TagTypeEditResult,
   TagUsage,
 } from './model';
 import { MESSAGE_PREFIX, PRODUCT_NAME } from './product';
+import type { TagTypeIcon } from './tag-types';
 
 /** Served by the indexer worker to the renderer, over a MessagePort that bypasses the main process. */
 export interface LibraryApi {
@@ -35,6 +39,15 @@ export interface LibraryApi {
   readonly getDetails: (id: number) => FileDetails | null;
   readonly getSelectionTags: (ids: readonly number[]) => readonly TagUsage[];
   readonly listTags: () => readonly Tag[];
+  readonly listTagTypes: () => readonly TagType[];
+  /** Creates a custom text tag type with an optional curated icon. */
+  readonly createTagType: (name: string, icon?: TagTypeIcon | null) => TagTypeEditResult;
+  /** Renames a custom tag type; the built-in Date type cannot be renamed. */
+  readonly renameTagType: (id: number, name: string) => TagTypeEditResult;
+  /** Sets or clears a tag type's icon. */
+  readonly setTagTypeIcon: (id: number, icon: TagTypeIcon | null) => TagTypeEditResult;
+  /** Deletes a custom tag type, returning its tags to untyped; Date cannot be deleted. */
+  readonly deleteTagType: (id: number) => TagTypeDeleteResult;
   /**
    * Tags `fileIds` with each of `names`: a name or an alias is that of its tag, and an unknown name
    * makes a tag. Answers for each name, in order; a refused name tags nothing.
@@ -55,8 +68,13 @@ export interface LibraryApi {
    * whether they are favorites now.
    */
   readonly toggleFavorite: (fileIds: readonly number[]) => boolean;
-  /** Makes a tag that no file has yet. `taken` when the name is one of an existing tag. */
-  readonly createTag: (name: string) => TagEditResult;
+  /**
+   * Makes a tag that no file has yet, optionally with a tag type. `taken` when the name is one of
+   * an existing tag, `invalidDate` when the type is `date` and the name is not a valid ISO date.
+   */
+  readonly createTag: (name: string, typeId?: number | null) => TagEditResult;
+  /** Assigns a tag type to a tag, or clears it (`null`). */
+  readonly setTagType: (id: number, typeId: number | null) => TagEditResult;
   /**
    * Renames a tag. A change of letter case only, or of characters nobody sees, is a rename; one of
    * its own aliases becomes the name and the old name an alias; otherwise the old name stays as an

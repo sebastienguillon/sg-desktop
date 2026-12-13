@@ -8,6 +8,7 @@ import type {
   TagEditResult,
   TagMergePreview,
   TagRef,
+  TagType,
 } from '@shared/model';
 import { WorkerClient } from '../../core/worker-client';
 import { FakeWorkerClient, settle } from '../../testing/fake-worker-client';
@@ -15,6 +16,7 @@ import { TagEditor } from './tag-editor';
 
 const tag = (id: number, name: string, more: Partial<Tag> = {}): Tag => ({
   id,
+  typeId: null,
   name,
   aliases: [],
   parentIds: [],
@@ -660,5 +662,61 @@ describe('TagEditor', () => {
     await render();
     expect(document.activeElement).toBe(elsewhere);
     elsewhere.remove();
+  });
+
+  it('assigns and clears a tag type, shows icons on chips, and reverts selection on strict date refusal', async () => {
+    const types: readonly TagType[] = [
+      { id: 1, key: 'date', name: 'Date', icon: 'calendar', kind: 'date', tagCount: 0 },
+      { id: 3, key: 'place', name: 'Place', icon: 'map-pin', kind: 'text', tagCount: 1 },
+    ];
+    worker.respond('listTagTypes', () => types);
+    worker.respond('listTags', () => [
+      EUROPE,
+      FRANCE,
+      { ...ILE_DE_FRANCE, typeId: 3 },
+      LYON,
+      MONTMARTRE,
+      PARIS,
+      TOKYO,
+    ]);
+    worker.emit('tagsChanged', null);
+    await render();
+
+    const typeSelect = host.querySelector<HTMLSelectElement>('select.type-select')!;
+    expect(typeSelect.value).toBe('');
+    // Parent chip with Place type renders its icon and searches with `place:`.
+    const parentChip = host.querySelector<HTMLButtonElement>(
+      'ul[aria-label="Parent tags"] .chip-label',
+    )!;
+    expect(parentChip.querySelector('kit-icon use')?.getAttribute('href')).toBe('#icon-map-pin');
+    expect(parentChip.title).toBe('Search place:Île-de-France');
+    await click(parentChip);
+    expect(searches).toEqual(['place:Île-de-France']);
+
+    // Assigning Date to a non-date tag name is refused and keeps the select truthful.
+    worker.respond('setTagType', () => refused({ kind: 'invalidDate' }));
+    typeSelect.value = '1';
+    typeSelect.dispatchEvent(new Event('change'));
+    await render();
+    expect(worker.callsTo('setTagType')).toEqual([[PARIS.id, 1]]);
+    expect(alerts()).toEqual(['A date tag must be a valid date: YYYY, YYYY-MM or YYYY-MM-DD.']);
+    expect(typeSelect.value).toBe('');
+
+    // Assigning Place succeeds and shows its icon next to the Type selector.
+    worker.respond('setTagType', () => {
+      const typed = { ...PARIS, typeId: 3 };
+      library.set(PARIS.id, { ...PARIS_DETAILS, tag: typed });
+      return ok(typed);
+    });
+    typeSelect.value = '3';
+    typeSelect.dispatchEvent(new Event('change'));
+    await render();
+    worker.emit('tagsChanged', null);
+    await render();
+    expect(alerts()).toEqual([]);
+    expect(typeSelect.value).toBe('3');
+    expect(host.querySelector('.type-row kit-icon use')?.getAttribute('href')).toBe(
+      '#icon-map-pin',
+    );
   });
 });

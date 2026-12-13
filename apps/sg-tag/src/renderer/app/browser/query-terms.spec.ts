@@ -48,9 +48,23 @@ describe('query terms', () => {
     for (const query of ['"riot shield"', 'type:video -elephant', '"tag:Japan"', 'lens:canon']) {
       expect(holdsFreeText(query)).toBe(true);
     }
-    for (const query of ['', 'tags:food T:"New York"', 'EXT:mp4 -tag:draft', 'in:"My Photos"']) {
+    for (const query of [
+      '',
+      'tags:food T:"New York"',
+      'EXT:mp4 -tag:draft',
+      'in:"My Photos"',
+      'date:2000..2005',
+      'person:Ana -place:Paris',
+    ]) {
       expect(holdsFreeText(query)).toBe(false);
     }
+    // Custom tag type keys also suppress catalog free-text matching (ignoring accents and case).
+    const custom = new Set(['date', 'person', 'place', 'evenement']);
+    expect(holdsFreeText('Événement:Noël', custom)).toBe(false);
+    expect(holdsFreeText('evenement:Noël beach', custom)).toBe(true);
+    // And typed queries still refresh on `tagDefinitionsChanged`.
+    expect(holdsTagOrText('date:2000')).toBe(true);
+    expect(holdsTagOrText('person:Ana')).toBe(true);
   });
 
   it('removes every copy of a present term, whatever its case', () => {

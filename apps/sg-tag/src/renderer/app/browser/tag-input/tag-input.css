@@ -23,6 +23,7 @@
 
 button {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
@@ -40,7 +41,21 @@ button.active {
   background: var(--hover);
 }
 
+.row-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.row-icon {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

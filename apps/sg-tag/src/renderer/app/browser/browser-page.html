@@ -51,7 +51,7 @@
       [class.active]="untaggedOnly()"
       (click)="toggleUntagged()"
     >
-      <kit-icon name="tag" />
+      <kit-icon [name]="untaggedOnly() ? 'tag-off-filled' : 'tag-off'" />
     </button>
     <button
       type="button"
@@ -77,7 +77,7 @@
       <kit-icon name="panel" />
     </button>
     <a class="icon-button" routerLink="/tags" aria-label="Tags" title="Tags">
-      <kit-icon name="tag" />
+      <kit-icon name="tags" />
     </a>
     <a class="icon-button" routerLink="/settings" aria-label="Settings" title="Settings">
       <kit-icon name="settings" />

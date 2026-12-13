@@ -44,6 +44,8 @@
 .sidebar {
   flex: none;
   overflow-y: auto;
+  /* Reserve the vertical scrollbar space so long content or tag suggestions do not shift the pane. */
+  scrollbar-gutter: stable;
   /* The splitter lies over it. */
   border-left: 1px solid var(--border);
   background: var(--surface);

@@ -138,6 +138,12 @@ describe('BrowserPage', () => {
     expect(splitter().getAttribute('aria-valuenow')).toBe('420');
   });
 
+  it('reserves the details panel scrollbar gutter so vertical overflow does not shift its layout', () => {
+    const style = getComputedStyle(sidebar());
+    expect(style.overflowY).toBe('auto');
+    expect(style.scrollbarGutter).toBe('stable');
+  });
+
   it('resizes the details panel from its handle, and keeps the width', async () => {
     await pressOnSplitter('ArrowLeft');
     expect(sidebar().style.width).toBe('316px');

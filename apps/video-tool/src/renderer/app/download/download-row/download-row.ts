@@ -12,8 +12,9 @@ interface Detail {
 }
 
 /**
- * A download of the list: its title (the link until yt-dlp says), where it stands, and what can be
- * done with it. Only rendered again when its item changes, not when another one makes progress.
+ * A download of the list: its title (the link until yt-dlp says), where it stands, what Video Tool
+ * changed by itself to get it through, and what can be done with it. Only rendered again when its
+ * item changes, not when another one makes progress.
  */
 @Component({
   selector: 'app-download-row',

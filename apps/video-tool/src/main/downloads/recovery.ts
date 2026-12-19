@@ -1,0 +1,248 @@
+/**
+ * What Video Tool does by itself when yt-dlp fails in a way it recognizes: which failures those
+ * are, how a download is run again for each, and what the download list says about it.
+ *
+ * Failures are recognized from the error yt-dlp ends on (see `ytDlpErrorSummary`), by a few words
+ * that its messages have kept from one version to the next, never by a whole message: yt-dlp
+ * rewords them, and an error not recognized is only shown as it is, as before.
+ */
+import { cookiesReadable } from '@shared/download';
+import type { CookiesBrowser, DownloadRecovery } from '@shared/model';
+import { BROWSER_NAMES } from '@shared/model';
+
+/**
+ * Why yt-dlp could not read a browser's cookies:
+ * - `locked`: the browser is open and keeps other programs out of its cookie file, as Chrome and
+ *   the browsers made from it do on Windows;
+ * - `encrypted`: they are encrypted with a key yt-dlp cannot get: the browser's own on Windows
+ *   (Chrome's app-bound encryption), a keyring that does not answer on Linux;
+ * - `missing`: yt-dlp found no cookies for that browser, which is not installed or was never used;
+ * - `unreadable`: anything else.
+ */
+export type CookiesIssue = 'locked' | 'encrypted' | 'missing' | 'unreadable';
+
+/** A failure of yt-dlp, as far as Video Tool recognizes it. `message`: what yt-dlp said. */
+export type DownloadFailure =
+  | {
+      readonly kind: 'cookies';
+      readonly browser: CookiesBrowser;
+      readonly issue: CookiesIssue;
+      readonly message: string;
+    }
+  /** YouTube asks to sign in "to confirm you're not a bot": it does to a whole network address. */
+  | { readonly kind: 'bot-check'; readonly message: string }
+  | { readonly kind: 'other'; readonly message: string };
+
+/**
+ * How yt-dlp starts an error about a site: `[youtube] abc: …`, `[youtube:tab] …`, with the site
+ * (`youtube`) and what follows the video's id. Errors from before any site is asked (the cookies,
+ * the options) start otherwise.
+ */
+const SITE_ERROR = /^\[([\w-]+)(?::[\w-]+)*\] (?:\S+: )?(.*)$/s;
+/**
+ * YouTube's own words, which yt-dlp passes on: "Sign in to confirm you're not a bot". Only their
+ * last one: the apostrophe is a typographic one, which a Windows console may damage, and YouTube
+ * rewords the rest.
+ */
+const BOT_CHECK = /\b(?:ro)?bot\b/i;
+/** Every error yt-dlp raises while it loads a browser's cookies names one of these. */
+const COOKIES = /cookie|dpapi|keyring|kwallet/i;
+/** "Could not copy Chrome cookie database": yt-dlp says Chrome for every browser made from it. */
+const LOCKED = /could not copy/i;
+/** "Failed to decrypt with DPAPI", "failed to read from keyring". */
+const ENCRYPTED = /dpapi|decrypt|keyring|kwallet/i;
+/** "could not find chrome cookies database in …", "custom safari cookies database not found". */
+const MISSING = /could not find|not found/i;
+
+/**
+ * What kind of failure `message` is, the error yt-dlp ended on. `cookiesFrom`: the browser whose
+ * cookies that run was reading, `null` when it read none.
+ */
+export function classifyFailure(
+  message: string,
+  cookiesFrom: CookiesBrowser | null,
+): DownloadFailure {
+  const [, site = null, said = ''] = SITE_ERROR.exec(message) ?? [];
+  // Not in the video's id, which may hold any word.
+  if (site === 'youtube' && BOT_CHECK.test(said)) {
+    return { kind: 'bot-check', message };
+  }
+  // The cookies are read before any site is asked: an error that names a site is not about them,
+  // even when it tells to pass some.
+  if (cookiesFrom !== null && site === null && COOKIES.test(message)) {
+    return { kind: 'cookies', browser: cookiesFrom, issue: cookiesIssue(message), message };
+  }
+  return { kind: 'other', message };
+}
+
+function cookiesIssue(message: string): CookiesIssue {
+  if (LOCKED.test(message)) {
+    return 'locked';
+  }
+  if (ENCRYPTED.test(message)) {
+    return 'encrypted';
+  }
+  return MISSING.test(message) ? 'missing' : 'unreadable';
+}
+
+/** A way to run a download again, and what the download list says of it. */
+export interface RecoveryPlan {
+  readonly recovery: DownloadRecovery;
+  /** What is changed, and why: shown while the download runs again, and once it is saved. */
+  readonly note: string;
+}
+
+/**
+ * How to run a download again after `failure`; `null` when Video Tool knows no other way, or has
+ * tried it already (`applied`): each way is tried once, so a download runs three times at most.
+ */
+export function recoveryFor(
+  failure: DownloadFailure,
+  applied: readonly DownloadRecovery[],
+): RecoveryPlan | null {
+  const plan = planFor(failure);
+  return plan === null || applied.includes(plan.recovery) ? null : plan;
+}
+
+function planFor(failure: DownloadFailure): RecoveryPlan | null {
+  switch (failure.kind) {
+    case 'cookies': {
+      const browser = BROWSER_NAMES[failure.browser];
+      return {
+        recovery: 'no-cookies',
+        note:
+          failure.issue === 'unreadable'
+            ? `Without ${browser}’s cookies, which yt-dlp could not read.`
+            : `Without ${browser}’s cookies: ${cookiesReason(failure)}.`,
+      };
+    }
+    case 'bot-check':
+      return {
+        recovery: 'embedded-player',
+        note: 'As YouTube’s embedded player, because YouTube asked to sign in: the quality may be lower.',
+      };
+    case 'other':
+      return null;
+  }
+}
+
+/**
+ * Why a download failed, for the download list. `failures`: how each of its runs ended, in order.
+ * A single failure that Video Tool does not recognize is told in yt-dlp's words. Otherwise the
+ * message names what each run met, then what the user can do, in the app's own terms.
+ * `cookiesFrom`: the browser chosen in Cookies, `null` for none.
+ */
+export function failureMessage(
+  failures: readonly DownloadFailure[],
+  cookiesFrom: CookiesBrowser | null,
+  platform: NodeJS.Platform,
+): string {
+  const [first] = failures;
+  if (first === undefined) {
+    return 'yt-dlp failed.';
+  }
+  if (failures.length === 1 && first.kind === 'other') {
+    return first.message;
+  }
+  const outcomes = failures.map((failure, index) => outcome(failure, failures[index - 1]));
+  return [...outcomes, advice(failures, cookiesFrom, platform)].join(' ');
+}
+
+/** How a run ended, in a sentence; `previous`: the failure it was run again after, if any. */
+function outcome(failure: DownloadFailure, previous: DownloadFailure | undefined): string {
+  switch (failure.kind) {
+    case 'cookies':
+      return `Cannot read ${BROWSER_NAMES[failure.browser]}’s cookies: ${cookiesReason(failure)}.`;
+    case 'bot-check':
+      if (previous === undefined) {
+        return 'Cannot download from YouTube without signing in: it asks to confirm that you are not a bot.';
+      }
+      return previous.kind === 'cookies'
+        ? 'Without them, YouTube asks to sign in to confirm that you are not a bot.'
+        : 'Its embedded player is asked the same.';
+    case 'other': {
+      const said = sentence(withoutCookiesHint(failure.message));
+      if (previous === undefined) {
+        return said;
+      }
+      return `${previous.kind === 'cookies' ? 'Without them' : 'As its embedded player'}: ${said}`;
+    }
+  }
+}
+
+/** What follows "… cookies: ", without its period. */
+function cookiesReason(failure: Extract<DownloadFailure, { kind: 'cookies' }>): string {
+  const browser = BROWSER_NAMES[failure.browser];
+  switch (failure.issue) {
+    case 'locked':
+      return `${browser} keeps them locked while it is open`;
+    case 'encrypted':
+      return `${browser} encrypts them in a way yt-dlp cannot read`;
+    case 'missing':
+      return 'yt-dlp found none';
+    case 'unreadable':
+      return withoutPeriod(failure.message);
+  }
+}
+
+/**
+ * What the user can do about `failures`. About the cookies first, which they chose to pass. For
+ * YouTube's check, which is on the network address and lifts after a while: waiting, another
+ * network, or an account's cookies.
+ */
+function advice(
+  failures: readonly DownloadFailure[],
+  cookiesFrom: CookiesBrowser | null,
+  platform: NodeJS.Platform,
+): string {
+  const cookies = failures.find((failure) => failure.kind === 'cookies');
+  if (cookies !== undefined) {
+    return cookiesAdvice(cookies, platform);
+  }
+  const later = 'Try again later, or on another network';
+  if (cookiesFrom !== null) {
+    return `${later}, or sign in to YouTube in ${BROWSER_NAMES[cookiesFrom]}.`;
+  }
+  // On Windows, Firefox is the browser whose cookies yt-dlp reads, open or not.
+  return platform === 'win32'
+    ? `${later}, or choose Firefox in Cookies once signed in to YouTube there.`
+    : `${later}, or choose in Cookies a browser signed in to YouTube.`;
+}
+
+function cookiesAdvice(
+  failure: Extract<DownloadFailure, { kind: 'cookies' }>,
+  platform: NodeJS.Platform,
+): string {
+  const browser = BROWSER_NAMES[failure.browser];
+  if (failure.issue === 'missing') {
+    return 'Choose in Cookies a browser you use.';
+  }
+  if (failure.browser === 'firefox') {
+    return 'Choose another browser in Cookies.';
+  }
+  if (failure.issue !== 'locked') {
+    return 'Choose Firefox in Cookies.';
+  }
+  // Closing the browser is not enough for those that also encrypt their cookies for themselves.
+  return cookiesReadable(failure.browser, platform)
+    ? `Close ${browser}, or choose Firefox in Cookies.`
+    : `Choose Firefox in Cookies: on Windows, ${browser} also encrypts its cookies in a way yt-dlp cannot read, even once it is closed.`;
+}
+
+/**
+ * yt-dlp's words without what it adds to errors that ask to sign in: "Use --cookies-from-browser
+ * or --cookies for the authentication. See …", its own options and its wiki, where the message
+ * goes on with what to do in Video Tool.
+ */
+function withoutCookiesHint(message: string): string {
+  return message.replace(/\s*Use --cookies-from-browser\b.*$/s, '');
+}
+
+/** `text`, ending as a sentence does. */
+function sentence(text: string): string {
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
+}
+
+function withoutPeriod(text: string): string {
+  return text.replace(/\.$/, '');
+}

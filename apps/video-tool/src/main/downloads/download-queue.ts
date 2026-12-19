@@ -4,12 +4,15 @@ import { downloadArgs } from '@shared/download';
 import type {
   DownloadItem,
   DownloadOptions,
+  DownloadRecovery,
   DownloadState,
   DownloadStateKind,
 } from '@shared/model';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { CanceledError } from '../media/runner';
+import type { DownloadFailure } from './recovery';
+import { classifyFailure, failureMessage, recoveryFor } from './recovery';
 import type { YtDlpWorkspace } from './yt-dlp';
 import type { YtDlpEvent } from './yt-dlp-runner';
 import { machineArgs, runYtDlp, YtDlpError } from './yt-dlp-runner';
@@ -23,6 +26,15 @@ const YT_DLP_MISSING =
   'yt-dlp was not found: download it in Settings, or install it, then look again.';
 const FINISHED: readonly DownloadStateKind[] = ['done', 'failed', 'canceled'];
 const RETRYABLE: readonly DownloadStateKind[] = ['failed', 'canceled'];
+/** A run of yt-dlp is starting: nothing is known of it yet. */
+const STARTING: DownloadState = {
+  kind: 'running',
+  phase: 'starting',
+  progress: null,
+  speed: null,
+  etaSec: null,
+  entry: null,
+};
 
 export interface DownloadQueueOptions {
   /** The yt-dlp to run, asked when a download starts (it may have been installed since); `null` when none. */
@@ -40,13 +52,15 @@ export interface DownloadQueueOptions {
   readonly workspace?: YtDlpWorkspace;
   /** Replaced in tests. */
   readonly run?: typeof runYtDlp;
+  /** The system, for what a failure tells the user to do; this one otherwise. */
+  readonly platform?: NodeJS.Platform;
 }
 
 interface Entry {
   item: DownloadItem;
   /** As `add` was given them: a retry downloads the same way. */
   readonly options: DownloadOptions;
-  /** What its run saved so far, in order. */
+  /** What its runs saved so far, in order. */
   files: readonly string[];
   removed: boolean;
 }
@@ -60,12 +74,15 @@ interface Run {
 
 /**
  * The download list and its downloads, which run one at a time, in the order they were queued,
- * each in one yt-dlp run (a playlist downloads all its videos in it). The list lives as long as the
- * app runs; the renderer sees it through `onChange`.
+ * each in one yt-dlp run (a playlist downloads all its videos in it). When that run fails in a way
+ * Video Tool recognizes, the download is run again by itself, otherwise (see `recovery.ts`), up to
+ * three runs in all. The list lives as long as the app runs; the renderer sees it through
+ * `onChange`.
  */
 export class DownloadQueue {
   private readonly options: DownloadQueueOptions;
   private readonly runYtDlp: typeof runYtDlp;
+  private readonly platform: NodeJS.Platform;
   private entries: Entry[] = [];
   private readonly byId = new Map<string, Entry>();
   /** Ids of queued downloads, in the order they run. */
@@ -80,6 +97,7 @@ export class DownloadQueue {
   constructor(options: DownloadQueueOptions) {
     this.options = options;
     this.runYtDlp = options.run ?? runYtDlp;
+    this.platform = options.platform ?? process.platform;
   }
 
   list(): readonly DownloadItem[] {
@@ -89,7 +107,14 @@ export class DownloadQueue {
   /** `url` already normalized, `folder` resolved and existing. Starts it when nothing runs. */
   add(url: string, options: DownloadOptions, folder: string): DownloadItem {
     const entry: Entry = {
-      item: { id: randomUUID(), url, folder, title: null, state: { kind: 'queued' } },
+      item: {
+        id: randomUUID(),
+        url,
+        folder,
+        title: null,
+        notes: [],
+        state: { kind: 'queued' },
+      },
       options,
       files: [],
       removed: false,
@@ -133,7 +158,7 @@ export class DownloadQueue {
     for (const entry of this.entries) {
       if (targets.has(entry.item.id) && RETRYABLE.includes(entry.item.state.kind)) {
         entry.files = [];
-        entry.item = { ...entry.item, state: { kind: 'queued' } };
+        entry.item = { ...entry.item, notes: [], state: { kind: 'queued' } };
         this.pending.push(entry.item.id);
         changed = true;
       }
@@ -239,17 +264,7 @@ export class DownloadQueue {
       }
       const run: Run = { entry, controller: new AbortController(), killNow: null };
       this.running = run;
-      entry.item = {
-        ...entry.item,
-        state: {
-          kind: 'running',
-          phase: 'starting',
-          progress: null,
-          speed: null,
-          etaSec: null,
-          entry: null,
-        },
-      };
+      entry.item = { ...entry.item, state: STARTING };
       this.emitSoon();
       this.track(
         this.process(run, ytDlp).finally(() => {
@@ -261,35 +276,84 @@ export class DownloadQueue {
   }
 
   private async process(run: Run, ytDlp: string): Promise<void> {
+    const { entry } = run;
+    const state = await this.download(run, ytDlp);
+    if (state.kind === 'done' || state.kind === 'failed') {
+      entry.files = state.files;
+    }
+    // One that failed tells what was tried in its message instead.
+    const notes = state.kind === 'done' ? entry.item.notes : [];
+    this.update(entry, { ...entry.item, notes, state });
+  }
+
+  /**
+   * Runs yt-dlp for an entry: as it was asked first, then again for each failure Video Tool knows
+   * another way around, each way once (see `recoveryFor`). The entry's notes say what was changed
+   * while the next run goes. Resolves to where the download stands in the end: when its last run
+   * fails too, the message tells how each run ended.
+   */
+  private async download(run: Run, ytDlp: string): Promise<DownloadState> {
+    const { entry, controller } = run;
+    const recoveries: DownloadRecovery[] = [];
+    const failures: DownloadFailure[] = [];
+    for (;;) {
+      try {
+        const { files } = await this.attempt(run, ytDlp, recoveries);
+        return { kind: 'done', files: merged(entry.files, files) };
+      } catch (error) {
+        if (!(error instanceof YtDlpError) || controller.signal.aborted) {
+          return stateAfter(error, controller.signal, entry.files);
+        }
+        entry.files = merged(entry.files, error.files);
+        // A run without the cookies cannot fail for them.
+        const cookiesFrom = recoveries.includes('no-cookies') ? null : entry.options.cookiesFrom;
+        const failure = classifyFailure(error.message, cookiesFrom);
+        failures.push(failure);
+        const plan = recoveryFor(failure, recoveries);
+        if (plan === null) {
+          const message = failureMessage(failures, entry.options.cookiesFrom, this.platform);
+          return { kind: 'failed', message, files: entry.files };
+        }
+        log.info(`yt-dlp failed (${failure.message}): running it again, ${plan.recovery}.`);
+        recoveries.push(plan.recovery);
+        this.update(entry, {
+          ...entry.item,
+          notes: [...entry.item.notes, plan.note],
+          state: STARTING,
+        });
+      }
+    }
+  }
+
+  /** One run of yt-dlp for an entry, with its options but for `recoveries` (see `downloadArgs`). */
+  private attempt(
+    run: Run,
+    ytDlp: string,
+    recoveries: readonly DownloadRecovery[],
+  ): ReturnType<typeof runYtDlp> {
     const { entry, controller } = run;
     const { url, folder } = entry.item;
     const ffmpegDir =
       typeof this.options.ffmpegDir === 'function'
         ? this.options.ffmpegDir()
         : this.options.ffmpegDir;
-    const args = [...machineArgs(ffmpegDir), ...downloadArgs(entry.options, folder, path.sep), url];
-    let state: DownloadState;
-    try {
-      const { files } = await this.runYtDlp(ytDlp, args, {
-        signal: controller.signal,
-        onEvent: (event) => {
-          this.event(entry, event);
-        },
-        onKillNow: (killNow) => {
-          run.killNow = killNow;
-        },
-        ...(this.options.workspace === undefined
-          ? {}
-          : { cwd: this.options.workspace.cwd, env: this.options.workspace.env }),
-      });
-      state = { kind: 'done', files };
-    } catch (error) {
-      state = stateAfter(error, controller.signal, entry.files);
-    }
-    if (state.kind === 'done' || state.kind === 'failed') {
-      entry.files = state.files;
-    }
-    this.update(entry, { ...entry.item, state });
+    const args = [
+      ...machineArgs(ffmpegDir),
+      ...downloadArgs(entry.options, folder, path.sep, recoveries),
+      url,
+    ];
+    return this.runYtDlp(ytDlp, args, {
+      signal: controller.signal,
+      onEvent: (event) => {
+        this.event(entry, event);
+      },
+      onKillNow: (killNow) => {
+        run.killNow = killNow;
+      },
+      ...(this.options.workspace === undefined
+        ? {}
+        : { cwd: this.options.workspace.cwd, env: this.options.workspace.env }),
+    });
   }
 
   /** What yt-dlp says, on the running download's item. */
@@ -397,6 +461,12 @@ function fractionOf(event: Extract<YtDlpEvent, { type: 'progress' }>): number | 
     return event.status === 'finished' ? 1 : null;
   }
   return Math.min(1, Math.max(0, downloadedBytes / totalBytes));
+}
+
+/** `files`, then those of `more` that are not among them: what several runs saved, once each. */
+function merged(files: readonly string[], more: readonly string[]): readonly string[] {
+  const added = more.filter((file) => !files.includes(file));
+  return added.length === 0 ? files : [...files, ...added];
 }
 
 /** Where a download stands after its run threw; `files`: what it saved before. */

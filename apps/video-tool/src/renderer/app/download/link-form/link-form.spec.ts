@@ -250,7 +250,14 @@ describe('LinkForm', () => {
     const added = Promise.withResolvers<undefined>();
     desktop.respond('addDownload', async (url) => {
       await added.promise;
-      return { id: '1', url, folder: 'C:\\Videos', title: null, state: { kind: 'queued' } };
+      return {
+        id: '1',
+        url,
+        folder: 'C:\\Videos',
+        title: null,
+        notes: [],
+        state: { kind: 'queued' },
+      };
     });
     await type('https://vimeo.com/76979871');
     await pressEnter();

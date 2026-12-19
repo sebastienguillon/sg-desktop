@@ -108,4 +108,36 @@ describe('BrowserSection', () => {
     await choose(cookies(), '');
     expect(settings.download().cookiesFrom).toBeNull();
   });
+
+  it('warns when yt-dlp cannot read the cookies of the browser chosen on this system', async () => {
+    await mount();
+    const cookiesIssue = (): string => text(host.querySelector('#download-cookies-issue'));
+    expect(text(host.querySelector('#download-cookies-description'))).toBe(
+      'For videos you must be signed in to see. The browser may need to be closed first.',
+    );
+    expect(cookiesIssue()).toBe('');
+    expect(cookies().getAttribute('aria-describedby')).toBe('download-cookies-description');
+
+    await choose(cookies(), 'chrome');
+    expect(cookiesIssue()).toBe('On Windows, yt-dlp cannot read Chrome’s cookies: choose Firefox.');
+    expect(host.querySelector('#download-cookies-issue')?.classList).toContain('warning-text');
+    expect(cookies().getAttribute('aria-describedby')).toBe(
+      'download-cookies-description download-cookies-issue',
+    );
+
+    await choose(cookies(), 'firefox');
+    expect(cookiesIssue()).toBe('');
+    // Closed first, as the description says.
+    await choose(cookies(), 'vivaldi');
+    expect(cookiesIssue()).toBe('');
+  });
+
+  it('reads Chrome’s cookies elsewhere than on Windows', async () => {
+    desktop.platform = 'darwin';
+    await mount();
+    await choose(cookies(), 'chrome');
+    expect(host.querySelector('#download-cookies-issue')).toBeNull();
+    await choose(cookies(), 'safari');
+    expect(host.querySelector('#download-cookies-issue')).toBeNull();
+  });
 });

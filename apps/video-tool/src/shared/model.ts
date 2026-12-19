@@ -188,6 +188,27 @@ export const COOKIES_BROWSERS: readonly CookiesBrowser[] = [
   'chromium',
 ];
 
+/** The browsers by their names, for impersonation and for cookies alike. */
+export const BROWSER_NAMES: Readonly<Record<ImpersonateTarget | CookiesBrowser, string>> = {
+  chrome: 'Chrome',
+  edge: 'Edge',
+  firefox: 'Firefox',
+  safari: 'Safari',
+  brave: 'Brave',
+  opera: 'Opera',
+  vivaldi: 'Vivaldi',
+  chromium: 'Chromium',
+};
+
+/**
+ * How Video Tool runs a download again by itself, each at most once per download, when yt-dlp
+ * fails in a way it recognizes (see `downloadArgs` for what each changes in the command):
+ * - `no-cookies`: without the browser's cookies, when yt-dlp cannot read them;
+ * - `embedded-player`: as YouTube's embedded player, which YouTube still answers when it asks
+ *   the other players to sign in to confirm they are not a bot.
+ */
+export type DownloadRecovery = 'no-cookies' | 'embedded-player';
+
 /** yt-dlp's own default file name: the title, then the extension. */
 export const DEFAULT_OUTPUT_TEMPLATE = '%(title)s.%(ext)s';
 
@@ -398,6 +419,12 @@ export interface DownloadItem {
   readonly folder: string;
   /** Of the video being downloaded, or last downloaded; `null` until yt-dlp says. */
   readonly title: string | null;
+  /**
+   * What Video Tool changed by itself to get this download through, after yt-dlp failed as it was
+   * asked to run (see `DownloadRecovery`): a sentence each, in order. None for a download that runs
+   * as asked, and none once it failed: its message then says what was tried.
+   */
+  readonly notes: readonly string[];
   readonly state: DownloadState;
 }
 

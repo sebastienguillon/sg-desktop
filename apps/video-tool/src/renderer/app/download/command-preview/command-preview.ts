@@ -1,6 +1,14 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { Icon, ipcErrorMessage } from '@sg/ui';
-import { downloadArgs, normalizeUrl, pathSeparator, quoteArg } from '@shared/download';
+import {
+  commandLine,
+  downloadArgs,
+  EMBEDDED_PLAYER_ARGS,
+  normalizeUrl,
+  pathSeparator,
+  quoteArg,
+} from '@shared/download';
+import { BROWSER_NAMES } from '@shared/model';
 import { createLogger } from '@sg/electron-kit/shared';
 import { DESKTOP } from '../../core/desktop';
 import { DownloadsStore } from '../../core/downloads-store';
@@ -14,7 +22,9 @@ const COPIED_MS = 2_000;
 
 /**
  * The yt-dlp command the options make, for the link typed, to read or to run elsewhere: without
- * the options Video Tool adds to follow the progress.
+ * the options Video Tool adds to follow the progress. Under it, how Video Tool changes that command
+ * when it runs a download again by itself (see `DownloadRecovery`), so that what is shown stays
+ * what runs.
  */
 @Component({
   selector: 'app-command-preview',
@@ -47,6 +57,21 @@ export class CommandPreview {
     ];
   });
   protected readonly command = computed(() => this.words().join(' '));
+  /** What a download run again as YouTube's embedded player adds to the command. */
+  protected readonly embeddedPlayer = commandLine(EMBEDDED_PLAYER_ARGS, this.desktop.platform);
+  /**
+   * What a download run again without the cookies leaves out of the command, and whose they are;
+   * `null` when the command reads none.
+   */
+  protected readonly cookies = computed(() => {
+    const { cookiesFrom } = this.settings.download();
+    return cookiesFrom === null
+      ? null
+      : {
+          browser: BROWSER_NAMES[cookiesFrom],
+          option: commandLine(['--cookies-from-browser', cookiesFrom], this.desktop.platform),
+        };
+  });
   protected readonly copied = signal(false);
   protected readonly failure = signal<string | null>(null);
 

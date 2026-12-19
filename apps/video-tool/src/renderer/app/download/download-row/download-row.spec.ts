@@ -155,6 +155,46 @@ describe('DownloadRow', () => {
     ]);
   });
 
+  it('says what Video Tool changed by itself to get the download through', async () => {
+    const notes = [
+      'Without Chrome’s cookies: Chrome keeps them locked while it is open.',
+      'As YouTube’s embedded player, because YouTube asked to sign in: the quality may be lower.',
+    ];
+    const shown = (): string[] => [...host.querySelectorAll('.text > .note')].map(text);
+    await show(inState({ kind: 'queued' }));
+    expect(shown()).toEqual([]);
+
+    // While it runs again, under the link.
+    await show(
+      downloadItem('zoo', {
+        title: 'Me at the zoo',
+        notes,
+        state: running({ phase: 'starting', progress: null, speed: null, etaSec: null }),
+      }),
+    );
+    expect(status()).toBe('Starting…');
+    expect([...host.querySelectorAll('.text > span')].map(text)).toEqual([
+      'Me at the zoo',
+      URL,
+      ...notes,
+    ]);
+
+    // And once saved, under the file.
+    await show(
+      downloadItem('zoo', {
+        title: 'Me at the zoo',
+        notes: notes.slice(1),
+        state: { kind: 'done', files: [`${VIDEOS}\\Me at the zoo.mp4`] },
+      }),
+    );
+    expect(status()).toBe('Saved');
+    expect([...host.querySelectorAll('.text > span')].map(text)).toEqual([
+      'Me at the zoo',
+      'Me at the zoo.mp4',
+      notes[1],
+    ]);
+  });
+
   it('downloads a failed or canceled one again', async () => {
     await show(inState({ kind: 'canceled' }));
     expect(status()).toBe('Canceled');

@@ -50,6 +50,17 @@
       <span class="status"><kit-icon name="ban" /> Canceled</span>
     }
   }
+  @if (state.kind === 'failed' || state.kind === 'canceled') {
+    <button
+      type="button"
+      class="button compact"
+      title="Download again, with the options it had when it was added"
+      [attr.aria-label]="`Retry ${name()}`"
+      (click)="retry()"
+    >
+      <kit-icon name="rotate-ccw" /> Retry
+    </button>
+  }
 </div>
 
 <div class="actions">
@@ -73,17 +84,6 @@
       (click)="reveal()"
     >
       <kit-icon name="folder-open" />
-    </button>
-  }
-  @if (state.kind === 'failed' || state.kind === 'canceled') {
-    <button
-      type="button"
-      class="icon-button small"
-      title="Retry"
-      [attr.aria-label]="`Retry ${name()}`"
-      (click)="retry()"
-    >
-      <kit-icon name="rotate-ccw" />
     </button>
   }
   @if (state.kind === 'queued' || state.kind === 'running') {

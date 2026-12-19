@@ -39,11 +39,15 @@ describe('DownloadRow', () => {
     ...overrides,
   });
   const status = (): string => text(host.querySelector('.state .status'));
-  /** The labels of the action buttons, in order. */
+  /** The labels of the buttons at the end of the row, in order. */
   const actions = (): (string | null)[] =>
     [...host.querySelectorAll('.actions button')].map((button) =>
       button.getAttribute('aria-label'),
     );
+  /** Every Retry of the row: one, beside where the download stands, or none. */
+  const retries = (): HTMLButtonElement[] => [
+    ...host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Retry"]'),
+  ];
   const button = (label: string): HTMLButtonElement | null =>
     host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
   const bar = (): Element | null => host.querySelector('[role="progressbar"]');
@@ -140,7 +144,7 @@ describe('DownloadRow', () => {
     await show(inState({ kind: 'failed', message: 'Video unavailable.', files: [] }));
     expect(status()).toBe('Failed');
     expect(text(host.querySelector('.message.error-text'))).toBe('Video unavailable.');
-    expect(actions()).toEqual(['Retry Me at the zoo', 'Remove Me at the zoo from the list']);
+    expect(actions()).toEqual(['Remove Me at the zoo from the list']);
 
     await show(
       inState({
@@ -155,15 +159,48 @@ describe('DownloadRow', () => {
     ]);
   });
 
+  it('offers Retry by name beside Failed or Canceled, and nowhere else in the row', async () => {
+    for (const state of [
+      { kind: 'failed', message: 'Video unavailable.', files: [] },
+      { kind: 'canceled' },
+    ] as const) {
+      await show(inState(state));
+      const [retry, ...others] = retries();
+      expect(others).toEqual([]);
+      expect(text(retry)).toBe('Retry');
+      expect(retry?.getAttribute('aria-label')).toBe('Retry Me at the zoo');
+      expect(retry?.getAttribute('title')).toBe(
+        'Download again, with the options it had when it was added',
+      );
+      expect(retry?.previousElementSibling).toBe(host.querySelector('.state .status'));
+    }
+  });
+
+  it('offers no Retry while a download waits or runs, nor once it is done', async () => {
+    for (const state of [
+      { kind: 'queued' },
+      running(),
+      { kind: 'done', files: [`${VIDEOS}\\Me at the zoo.mp4`] },
+      { kind: 'done', files: [] },
+    ] as const) {
+      await show(inState(state));
+      expect(retries()).toEqual([]);
+    }
+  });
+
   it('downloads a failed or canceled one again', async () => {
     await show(inState({ kind: 'canceled' }));
     expect(status()).toBe('Canceled');
-    expect(actions()).toEqual(['Retry Me at the zoo', 'Remove Me at the zoo from the list']);
+    expect(actions()).toEqual(['Remove Me at the zoo from the list']);
     let focusRequests = 0;
     fixture.componentInstance.rowFocusRequested.subscribe(() => focusRequests++);
     button('Retry Me at the zoo')?.click();
     expect(desktop.callsTo('retryDownloads')).toEqual([[['zoo']]]);
     expect(focusRequests).toBe(1);
+
+    await show(inState({ kind: 'failed', message: 'Video unavailable.', files: [] }));
+    button('Retry Me at the zoo')?.click();
+    expect(desktop.callsTo('retryDownloads')).toEqual([[['zoo']], [['zoo']]]);
   });
 
   it('leaves its removal to the list', async () => {

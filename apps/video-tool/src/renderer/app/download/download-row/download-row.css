@@ -40,7 +40,15 @@
   user-select: text;
 }
 
+/*
+ * Where it stands, then what that calls for: Retry is beside Failed or Canceled, where the row is
+ * read, and goes under them when a zoomed window leaves the two no room.
+ */
 .state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   min-width: 0;
 }
 
@@ -60,7 +68,9 @@
 /* The bar on top, its figures under it, both from the left: the bar never moves. */
 .running {
   display: grid;
+  flex: 1;
   gap: 5px;
+  min-width: 0;
 }
 
 .running .status {

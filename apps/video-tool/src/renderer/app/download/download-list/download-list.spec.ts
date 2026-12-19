@@ -121,13 +121,19 @@ describe('DownloadList', () => {
     expect(document.activeElement).toBe(rows()[1]);
   });
 
-  it('gives the focus to the row when its Retry button goes', () => {
+  it('gives the focus to the row when its Retry button goes', async () => {
     const retry = host.querySelector<HTMLButtonElement>(
       'button[aria-label="Retry https://www.youtube.com/watch?v=c"]',
     );
+    expect(text(retry)).toBe('Retry');
     retry?.focus();
     retry?.click();
     expect(desktop.callsTo('retryDownloads')).toEqual([[['c']]]);
+    expect(document.activeElement).toBe(rows()[2]);
+
+    // Queued again, the row has no Retry left: the focus is still on it.
+    await emit([...desktop.downloads.slice(0, 2), downloadItem('c')]);
+    expect(host.querySelector('button[aria-label^="Retry"]')).toBeNull();
     expect(document.activeElement).toBe(rows()[2]);
   });
 

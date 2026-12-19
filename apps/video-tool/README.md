@@ -197,8 +197,9 @@ is not an `http:` or `https:` link is refused. Any site yt-dlp supports works.
 Downloads run one at a time, in the order they were added. Each one shows its title once yt-dlp
 knows it, its progress, speed and the time left, then the file it saved, which opens in its default
 app or shows in Explorer, Finder or the file manager. A playlist is one download, its videos one
-after the other (`Video 3 of 12`). Cancel or remove a download at any time, and run a failed or
-canceled one again, with the options it had. The list lasts as long as the app runs.
+after the other (`Video 3 of 12`). Cancel or remove a download at any time. One that failed or was
+canceled has **Retry** beside its status: it runs again with the options it had when it was added,
+not with the ones shown now. The list lasts as long as the app runs.
 
 The options, under the link, are kept from one session to the next; Hide folds them away under
 their command. With their defaults, the command is the plain one, with your Videos folder:

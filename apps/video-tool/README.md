@@ -221,11 +221,12 @@ yt-dlp --impersonate chrome -o "%USERPROFILE%\Videos\%(title)s.%(ext)s" <URL>
 | File name                        | `%(title)s.%(ext)s` | The rest of `-o`: a yt-dlp [output template](https://github.com/yt-dlp/yt-dlp#output-template), which may name subfolders, but neither a full path nor `..`                                                                                                                           |
 
 The Command box shows the command for the link typed, ready to copy. Video Tool adds options of its
-own, to follow the progress (`--progress-template`, `--print`, `--newline`…), and points yt-dlp to
-the ffmpeg it found (`--ffmpeg-location`), which yt-dlp needs to merge a video with its audio, to
-convert and to embed: without it, the Download tool says so, as downloads may then be of lower
-quality. A `%` or a `$` in the folder is written so that yt-dlp keeps it as it is (`%%`,
-`%(dollar|$)s`), rather than reading a template field or an environment variable in it.
+own, to follow the progress (`--progress-template`, `--print`, `--newline`…) and to get what yt-dlp
+says in UTF-8 (`--encoding utf-8`), and points yt-dlp to the ffmpeg it found (`--ffmpeg-location`),
+which yt-dlp needs to merge a video with its audio, to convert and to embed: without it, the
+Download tool says so, as downloads may then be of lower quality. A `%` or a `$` in the folder is
+written so that yt-dlp keeps it as it is (`%%`, `%(dollar|$)s`), rather than reading a template
+field or an environment variable in it.
 Impersonation needs a yt-dlp built with curl_cffi, as its release executables are (Video Tool's own
 copy included): Settings lists the browsers this one can pass for, and Download says when it cannot
 pass for the one chosen. Reading a browser's cookies may fail while the browser is open, or for
@@ -442,7 +443,10 @@ Renderer (Angular 22)  ──window.videoTool──▶  Main process (Electron)
   lines it asks yt-dlp to print (progress, titles, the files saved), and deletes what a download
   that does not finish was writing. It finds yt-dlp at launch, in the background, and asks GitHub
   for its latest release, or downloads it, only when the user asks, as it asks ffmpeg.org for the
-  latest FFmpeg release, through Electron's `net.fetch`, which follows the system's proxy.
+  latest FFmpeg release, through Electron's `net.fetch`, which follows the system's proxy. On
+  Windows it also reads the system's ANSI code page in the registry at launch, in the background
+  (`reg query`): what yt-dlp does not write in UTF-8, such as an option its Python refuses, is read
+  in it.
 - **Preload** (`src/preload`): exposes the typed bridge as `window.videoTool`; the renderer is
   sandboxed, without Node.js.
 - **Renderer** (`src/renderer`): standalone components, signals, zoneless, OnPush (the v22

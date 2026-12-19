@@ -157,6 +157,23 @@ describe('DownloadQueue', () => {
     ]);
   });
 
+  it('gives each run the encoding of what yt-dlp does not write in UTF-8, asked when it starts', async () => {
+    // Read in the background: not known yet when the first download starts.
+    let encoding: string | null = null;
+    const { queue, runs } = createQueue({ fallbackEncoding: () => encoding });
+    queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    queue.add(URLS[1]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    expect(runs[0]?.options.fallbackEncoding).toBeNull();
+    encoding = 'windows-1252';
+    runs[0]?.finish([]);
+    await settle();
+    expect(runs[1]?.options.fallbackEncoding).toBe('windows-1252');
+    // Without the option, there is none.
+    const plain = createQueue();
+    plain.queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    expect(plain.runs[0]?.options.fallbackEncoding).toBeNull();
+  });
+
   it('follows what yt-dlp says on the item', async () => {
     const { queue, runs } = createQueue();
     const { id } = queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);

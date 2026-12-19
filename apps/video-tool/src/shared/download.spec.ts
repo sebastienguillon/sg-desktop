@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   commandLine,
+  cookiesReadable,
   downloadArgs,
   downloadOptionsIssue,
+  EMBEDDED_PLAYER_ARGS,
   normalizeUrl,
   outputTemplate,
   pathSeparator,
   quoteArg,
 } from './download';
 import type { DownloadOptions } from './model';
-import { DEFAULT_DOWNLOAD_OPTIONS } from './model';
+import { COOKIES_BROWSERS, DEFAULT_DOWNLOAD_OPTIONS } from './model';
 
 const VIDEOS = 'C:\\Users\\x\\Videos';
 const TEMPLATE = '%(title)s.%(ext)s';
@@ -173,6 +175,53 @@ describe('downloadArgs', () => {
       '--embed-metadata',
       ...['-o', `${VIDEOS}\\${TEMPLATE}`],
     ]);
+  });
+
+  it('leaves the cookies out, or asks as YouTube’s embedded player, for a download run again', () => {
+    const chosen = options({ embedMetadata: true, cookiesFrom: 'chrome' });
+    const output = ['-o', `${VIDEOS}\\${TEMPLATE}`];
+    expect(downloadArgs(chosen, VIDEOS, '\\', [])).toEqual(downloadArgs(chosen, VIDEOS, '\\'));
+    expect(downloadArgs(chosen, VIDEOS, '\\', ['no-cookies'])).toEqual([
+      ...['--impersonate', 'chrome'],
+      '--embed-metadata',
+      ...output,
+    ]);
+    expect(downloadArgs(chosen, VIDEOS, '\\', ['embedded-player'])).toEqual([
+      ...['--impersonate', 'chrome'],
+      '--embed-metadata',
+      ...['--cookies-from-browser', 'chrome'],
+      ...['--extractor-args', 'youtube:player_client=web_embedded'],
+      ...output,
+    ]);
+    expect(downloadArgs(chosen, VIDEOS, '\\', ['no-cookies', 'embedded-player'])).toEqual([
+      ...['--impersonate', 'chrome'],
+      '--embed-metadata',
+      ...EMBEDDED_PLAYER_ARGS,
+      ...output,
+    ]);
+    // Without cookies, there are none to leave out.
+    expect(downloadArgs(DEFAULT_DOWNLOAD_OPTIONS, VIDEOS, '\\', ['no-cookies'])).toEqual(
+      downloadArgs(DEFAULT_DOWNLOAD_OPTIONS, VIDEOS, '\\'),
+    );
+  });
+});
+
+describe('cookiesReadable', () => {
+  it('tells the browsers whose cookies yt-dlp cannot read on Windows, open or closed', () => {
+    const readable = (platform: string) =>
+      COOKIES_BROWSERS.filter((browser) => cookiesReadable(browser, platform));
+    expect(readable('win32')).toEqual(['firefox', 'opera', 'vivaldi', 'chromium']);
+    expect(readable('linux')).toEqual([
+      'chrome',
+      'edge',
+      'firefox',
+      'brave',
+      'opera',
+      'vivaldi',
+      'chromium',
+    ]);
+    // Safari's, on macOS only.
+    expect(readable('darwin')).toEqual(COOKIES_BROWSERS);
   });
 });
 

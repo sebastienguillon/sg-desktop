@@ -214,14 +214,15 @@ yt-dlp --impersonate chrome -o "%USERPROFILE%\Videos\%(title)s.%(ext)s" <URL>
 | Format                           | Original            | MP4: `-S vcodec:h264,res,acodec:aac --merge-output-format mp4 --remux-video mp4`: H.264 and AAC, which play almost everywhere, even when a sharper video exists in another codec. With a height, H.264 within it when there is some, else the best within it: `-f "bv*[vcodec~='^(avc | h264)'][height<=?<height>]+ba/b[vcodec~='^(avc | h264)'][height<=?<height>]/bv*+ba/b" -S res:<height>,vcodec:h264,acodec:aac`. MKV: `--merge-output-format mkv --remux-video mkv`, the best there is, as it is |
 | Format, for the audio only       | Original            | `--audio-format mp3`, `m4a` or `opus`                                                                                                                                                                                                                                                 |
 | Impersonate a browser            | On, Chrome          | `--impersonate chrome`, `edge`, `firefox` or `safari`, which some sites require                                                                                                                                                                                                       |
-| Cookies                          | None                | `--cookies-from-browser <browser>`, for videos you must be signed in to see                                                                                                                                                                                                           |
+| Cookies                          | None                | `--cookies-from-browser <browser>`, for videos you must be signed in to see; left out of a download run again because they cannot be read                                                                                                                                             |
 | Only the video, not its playlist | Off                 | `--no-playlist`, for a link to a video that also names its playlist                                                                                                                                                                                                                   |
 | Subtitles                        | None                | In the video: `--embed-subs --sub-langs <languages>`. As separate files: `--write-subs --sub-langs <languages>`. Languages: `en.*` unless others are typed. The uploader's subtitles: captions made automatically are left out                                                        |
 | Embed metadata                   | Off                 | `--embed-metadata`: title, date, description and chapters, in the file                                                                                                                                                                                                                |
 | File name                        | `%(title)s.%(ext)s` | The rest of `-o`: a yt-dlp [output template](https://github.com/yt-dlp/yt-dlp#output-template), which may name subfolders, but neither a full path nor `..`                                                                                                                           |
 
 The Command box shows the command for the link typed, ready to copy. Video Tool adds options of its
-own, to follow the progress (`--progress-template`, `--print`, `--newline`…), and points yt-dlp to
+own, to follow the progress (`--progress-template`, `--print`, `--newline`…) and to note what a
+download saved (`--download-archive`), and points yt-dlp to
 the ffmpeg it found (`--ffmpeg-location`), which yt-dlp needs to merge a video with its audio, to
 convert and to embed: without it, the Download tool says so, as downloads may then be of lower
 quality. A `%` or a `$` in the folder is written so that yt-dlp keeps it as it is (`%%`,
@@ -229,8 +230,38 @@ quality. A `%` or a `$` in the folder is written so that yt-dlp keeps it as it i
 Impersonation needs a yt-dlp built with curl_cffi, as its release executables are (Video Tool's own
 copy included): Settings lists the browsers this one can pass for, and Download says when it cannot
 pass for the one chosen. Reading a browser's cookies may fail while the browser is open, or for
-browsers that encrypt them in ways yt-dlp cannot read; closing the browser, or choosing Firefox,
-helps.
+browsers that encrypt them in ways yt-dlp cannot read: see
+[What Video Tool tries by itself](#what-video-tool-tries-by-itself).
+
+### What Video Tool tries by itself
+
+When yt-dlp fails in one of the two ways below, Video Tool runs the download again by itself, once
+for each, so three times at most. The download says what was changed, while it runs again and once
+it is saved, and the Command box says how the command changes.
+
+- **yt-dlp cannot read the browser's cookies.** The download runs again without
+  `--cookies-from-browser`, which is enough for a video that needs no sign-in. On Windows, Chrome
+  and the browsers made from it keep their cookies locked while they are open, and Chrome, Edge and
+  Brave also encrypt them with a key of their own, which yt-dlp cannot read even once they are
+  closed: Cookies says so when one of them is chosen. Firefox's cookies are read whether it is open
+  or not, and Safari's on macOS only.
+- **YouTube asks to "sign in to confirm you're not a bot".** It may answer the players yt-dlp
+  passes for that way, for every video asked from a network address, whatever the version of
+  yt-dlp, the browser impersonated and the JavaScript runtime; the check may lift after a while,
+  minutes or days by what users of yt-dlp report. The download runs again with
+  `--extractor-args youtube:player_client=web_embedded`: as the player of videos shown on other
+  sites, which YouTube still answered in December 2026, with up to 1080p in H.264, but not for a
+  video whose owner turned embedding off.
+
+A playlist run again leaves out the videos its earlier run saved: Video Tool has yt-dlp note
+them (`--download-archive`, in a file of its `yt-dlp-work` folder that lasts as long as the
+download), since the embedded player may give them another format, and so another name.
+
+When the last run fails too, the download says how each run ended and what can be done: try again
+later or on another network, close the browser, or choose Firefox in Cookies once signed in to
+YouTube there. Cookies of a browser that is not signed in change nothing, and yt-dlp warns that
+YouTube may block an account used this way. Retry starts over with the options the download had,
+its cookies included. Any other failure is told in yt-dlp's words, and nothing runs again.
 
 yt-dlp names the files. A video already saved under the same name is not downloaded again: the
 download ends as saved, with that file. Nothing already there is written over (`--no-overwrites`,

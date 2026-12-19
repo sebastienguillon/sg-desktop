@@ -2,7 +2,7 @@
  * The yt-dlp command of the download tool, shared by the renderer (which shows it) and the main
  * process (which runs it, adding options of its own to follow the progress).
  */
-import type { DownloadOptions } from './model';
+import type { CookiesBrowser, DownloadOptions, DownloadRecovery } from './model';
 
 /** Longer links are not links someone typed or pasted. */
 const MAX_URL_LENGTH = 4096;
@@ -80,14 +80,47 @@ export function outputTemplate(folder: string, template: string, separator: Path
 }
 
 /**
+ * Chrome and the browsers made from it that, on Windows, encrypt their cookies with a key only the
+ * browser itself is given (app-bound encryption), besides keeping them locked while they are open,
+ * as all of them do there.
+ */
+const APP_BOUND: readonly CookiesBrowser[] = ['chrome', 'edge', 'brave'];
+
+/**
+ * Whether yt-dlp can read the cookies of `browser` on `platform` at all. Not Safari's but on macOS.
+ * Not those of Chrome, Edge and Brave on Windows, open or closed (yt-dlp's issues 7271 and 10927,
+ * both still open in December 2026); the other browsers made from Chrome only need to be closed
+ * there, and Firefox does not.
+ */
+export function cookiesReadable(browser: CookiesBrowser, platform: string): boolean {
+  if (browser === 'safari') {
+    return platform === 'darwin';
+  }
+  return !(platform === 'win32' && APP_BOUND.includes(browser));
+}
+
+/**
+ * What makes yt-dlp ask YouTube as its embedded player does, the one of videos shown on other
+ * sites (see `DownloadRecovery`). Other sites ignore it.
+ */
+export const EMBEDDED_PLAYER_ARGS: readonly string[] = [
+  '--extractor-args',
+  'youtube:player_client=web_embedded',
+];
+
+/**
  * The arguments of the yt-dlp command for `options`, as someone would type them: without the program
  * and the link, nor the options the app adds to follow the progress. The defaults give
  * `--impersonate chrome -o <folder>/%(title)s.%(ext)s`.
+ *
+ * `recoveries` are the ways Video Tool runs a download again by itself: `no-cookies` leaves
+ * `--cookies-from-browser` out, `embedded-player` adds `EMBEDDED_PLAYER_ARGS`.
  */
 export function downloadArgs(
   options: DownloadOptions,
   folder: string,
   separator: PathSeparator,
+  recoveries: readonly DownloadRecovery[] = [],
 ): string[] {
   const args: string[] = [];
   if (options.impersonate) {
@@ -140,8 +173,11 @@ export function downloadArgs(
   if (options.embedMetadata) {
     args.push('--embed-metadata');
   }
-  if (options.cookiesFrom !== null) {
+  if (options.cookiesFrom !== null && !recoveries.includes('no-cookies')) {
     args.push('--cookies-from-browser', options.cookiesFrom);
+  }
+  if (recoveries.includes('embedded-player')) {
+    args.push(...EMBEDDED_PLAYER_ARGS);
   }
   args.push('-o', outputTemplate(folder, options.template, separator));
   return args;

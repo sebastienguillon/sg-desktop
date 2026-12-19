@@ -45,6 +45,36 @@ describe('CommandPreview', () => {
     );
   });
 
+  it('says how the command changes when Video Tool runs a download again by itself', async () => {
+    await mount();
+    const retries = (): string => text(host.querySelector('.retries'));
+    const options = (): string[] => [...host.querySelectorAll('.retries code')].map(text);
+    expect(retries()).toBe(
+      'If YouTube asks to sign in to confirm that you are not a bot, Video Tool runs the command again with --extractor-args youtube:player_client=web_embedded.',
+    );
+    expect(options()).toEqual(['--extractor-args youtube:player_client=web_embedded']);
+
+    // Cookies are left out only of a command that reads some.
+    settings.updateDownload({ cookiesFrom: 'chrome' });
+    await render();
+    expect(retries()).toBe(
+      'If YouTube asks to sign in to confirm that you are not a bot, Video Tool runs the command again with --extractor-args youtube:player_client=web_embedded. If it cannot read Chrome’s cookies, it runs the command again without --cookies-from-browser chrome.',
+    );
+    expect(options()).toEqual([
+      '--extractor-args youtube:player_client=web_embedded',
+      '--cookies-from-browser chrome',
+    ]);
+  });
+
+  it('keeps saying it when the command could not be copied', async () => {
+    desktop.respond('copyText', () => Promise.reject(new Error('Too long.')));
+    await mount();
+    copyButton().click();
+    await render();
+    expect(text(host.querySelector('[role="alert"]'))).toBe('Cannot copy the command: Too long.');
+    expect(text(host.querySelector('.retries'))).toMatch(/^If YouTube asks to sign in /);
+  });
+
   it('follows the options and the link typed', async () => {
     await mount();
     settings.updateDownload({

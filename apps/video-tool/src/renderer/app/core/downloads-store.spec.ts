@@ -80,6 +80,23 @@ describe('DownloadsStore', () => {
     ]);
     expect(store.items()).not.toBe(list);
     expect(store.items()[0]).toBe(a);
+
+    // A note on a download that runs again is a change of its own.
+    const [, again] = store.items();
+    const note = 'Without Chrome’s cookies: Chrome keeps them locked while it is open.';
+    const noted = { ...running(0.2), entry: { index: 4, count: 12 } };
+    desktop.emitDownloads([
+      downloadItem('a', { state: saved }),
+      downloadItem('b', { notes: [note], state: noted }),
+    ]);
+    expect(store.items()[1]).not.toBe(again);
+    expect(store.items()[1]?.notes).toEqual([note]);
+    const withNote = store.items();
+    desktop.emitDownloads([
+      downloadItem('a', { state: saved }),
+      downloadItem('b', { notes: [note], state: noted }),
+    ]);
+    expect(store.items()).toBe(withNote);
   });
 
   it('tells busy downloads from finished ones', async () => {

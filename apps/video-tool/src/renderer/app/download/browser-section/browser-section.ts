@@ -1,10 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
 import { Icon } from '@sg/ui';
 import type { CookiesBrowser, ImpersonateTarget } from '@shared/model';
+import { DESKTOP } from '../../core/desktop';
 import { SettingsStore } from '../../core/settings-store';
 import { YtDlpStore } from '../../core/yt-dlp-store';
 import {
   COOKIES_CHOICES,
+  cookiesIssue,
   IMPERSONATE_CHOICES,
   impersonationIssue,
   selectedValue,
@@ -23,12 +25,15 @@ import {
 export class BrowserSection {
   private readonly settings = inject(SettingsStore);
   private readonly ytDlp = inject(YtDlpStore);
+  private readonly platform = inject(DESKTOP).platform;
 
   protected readonly targets = IMPERSONATE_CHOICES;
   protected readonly browsers = COOKIES_CHOICES;
   protected readonly options = this.settings.download;
   /** The yt-dlp found cannot pass for the browser chosen. */
   protected readonly issue = computed(() => impersonationIssue(this.options(), this.ytDlp.found()));
+  /** yt-dlp cannot read the cookies of the browser chosen, on this system. */
+  protected readonly cookiesIssue = computed(() => cookiesIssue(this.options(), this.platform));
 
   protected setImpersonate(event: Event): void {
     this.settings.updateDownload({ impersonate: (event.target as HTMLInputElement).checked });

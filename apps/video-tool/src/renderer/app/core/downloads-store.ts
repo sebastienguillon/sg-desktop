@@ -171,7 +171,11 @@ function reconcile(
 
 function sameItem(a: DownloadItem, b: DownloadItem): boolean {
   return (
-    a.url === b.url && a.folder === b.folder && a.title === b.title && sameState(a.state, b.state)
+    a.url === b.url &&
+    a.folder === b.folder &&
+    a.title === b.title &&
+    sameTexts(a.notes, b.notes) &&
+    sameState(a.state, b.state)
   );
 }
 
@@ -191,12 +195,13 @@ function sameState(a: DownloadState, b: DownloadState): boolean {
         a.entry?.count === b.entry?.count
       );
     case 'done':
-      return b.kind === 'done' && sameFiles(a.files, b.files);
+      return b.kind === 'done' && sameTexts(a.files, b.files);
     case 'failed':
-      return b.kind === 'failed' && a.message === b.message && sameFiles(a.files, b.files);
+      return b.kind === 'failed' && a.message === b.message && sameTexts(a.files, b.files);
   }
 }
 
-function sameFiles(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((file, index) => file === b[index]);
+/** The same paths, or the same notes, in the same order. */
+function sameTexts(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((text, index) => text === b[index]);
 }

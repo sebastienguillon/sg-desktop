@@ -22,4 +22,12 @@
   } @else {
     <p class="hint">Video Tool adds options to follow the progress.</p>
   }
+  <p class="hint retries">
+    If YouTube asks to sign in to confirm that you are not a bot, Video Tool runs the command again
+    with <code>{{ embeddedPlayer }}</code>.
+    @if (cookies(); as cookies) {
+      If it cannot read {{ cookies.browser }}’s cookies, it runs the command again without
+      <code>{{ cookies.option }}</code>.
+    }
+  </p>
 </section>

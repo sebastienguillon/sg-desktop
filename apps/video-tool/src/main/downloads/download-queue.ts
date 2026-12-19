@@ -9,6 +9,7 @@ import type {
   DownloadStateKind,
 } from '@shared/model';
 import { randomUUID } from 'node:crypto';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { CanceledError } from '../media/runner';
 import type { DownloadFailure } from './recovery';
@@ -68,6 +69,13 @@ interface Entry {
 interface Run {
   readonly entry: Entry;
   readonly controller: AbortController;
+  /**
+   * Where yt-dlp notes the videos this download saved (`--download-archive`), from one of its runs
+   * to the next: run again, it leaves them out, whatever name and format it would now give them.
+   * The name of a file of its own in yt-dlp's working folder, where yt-dlp runs: a name alone holds
+   * nothing yt-dlp would expand, as it does a `%VAR%` in a path. `null` without that folder.
+   */
+  readonly archive: string | null;
   /** Kills yt-dlp and deletes its partial files synchronously while it runs (see `abortNow`). */
   killNow: (() => void) | null;
 }
@@ -262,7 +270,12 @@ export class DownloadQueue {
         });
         continue;
       }
-      const run: Run = { entry, controller: new AbortController(), killNow: null };
+      const run: Run = {
+        entry,
+        controller: new AbortController(),
+        archive: this.options.workspace === undefined ? null : `saved-${randomUUID()}.txt`,
+        killNow: null,
+      };
       this.running = run;
       entry.item = { ...entry.item, state: STARTING };
       this.emitSoon();
@@ -278,6 +291,14 @@ export class DownloadQueue {
   private async process(run: Run, ytDlp: string): Promise<void> {
     const { entry } = run;
     const state = await this.download(run, ytDlp);
+    const workDir = this.options.workspace?.cwd;
+    if (run.archive !== null && workDir !== undefined) {
+      const archive = path.join(workDir, run.archive);
+      // Left behind, it is deleted with the rest of the working folder at the next launch.
+      void rm(archive, { force: true }).catch((error: unknown) => {
+        log.warn(`Cannot delete ${archive}:`, errorMessage(error));
+      });
+    }
     if (state.kind === 'done' || state.kind === 'failed') {
       entry.files = state.files;
     }
@@ -325,7 +346,10 @@ export class DownloadQueue {
     }
   }
 
-  /** One run of yt-dlp for an entry, with its options but for `recoveries` (see `downloadArgs`). */
+  /**
+   * One run of yt-dlp for an entry, with its options but for `recoveries` (see `downloadArgs`), and
+   * the archive of what its earlier runs saved.
+   */
   private attempt(
     run: Run,
     ytDlp: string,
@@ -339,6 +363,7 @@ export class DownloadQueue {
         : this.options.ffmpegDir;
     const args = [
       ...machineArgs(ffmpegDir),
+      ...(run.archive === null ? [] : ['--download-archive', run.archive]),
       ...downloadArgs(entry.options, folder, path.sep, recoveries),
       url,
     ];

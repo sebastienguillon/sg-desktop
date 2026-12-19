@@ -29,28 +29,54 @@ export type DownloadFailure =
       readonly issue: CookiesIssue;
       readonly message: string;
     }
-  /** YouTube asks to sign in "to confirm you're not a bot": it does to a whole network address. */
+  /**
+   * YouTube asks to sign in "to confirm you're not a bot": by yt-dlp's reports, it answers so to a
+   * whole network address, for a while.
+   */
   | { readonly kind: 'bot-check'; readonly message: string }
   | { readonly kind: 'other'; readonly message: string };
 
 /**
- * How yt-dlp starts an error about a site: `[youtube] abc: …`, `[youtube:tab] …`, with the site
- * (`youtube`) and what follows the video's id. Errors from before any site is asked (the cookies,
- * the options) start otherwise.
+ * How yt-dlp starts an error about a site: `[youtube] abc: …`, `[youtube:tab] …`,
+ * `[nfl.com:plus:replay] …`, with the site (`youtube`) and what follows the video's id. Errors
+ * from before any site is asked (the cookies, the options) start otherwise, and so do the
+ * system's own (`[Errno 13] …`, `[WinError 32] …`, which hold a space).
  */
-const SITE_ERROR = /^\[([\w-]+)(?::[\w-]+)*\] (?:\S+: )?(.*)$/s;
+const SITE_ERROR = /^\[([^\]\s:]+)(?::[^\]\s]+)*\] (?:\S+: )?(.*)$/s;
 /**
  * YouTube's own words, which yt-dlp passes on: "Sign in to confirm you're not a bot". Only their
  * last one: the apostrophe is a typographic one, which a Windows console may damage, and YouTube
  * rewords the rest.
  */
 const BOT_CHECK = /\b(?:ro)?bot\b/i;
-/** Every error yt-dlp raises while it loads a browser's cookies names one of these. */
-const COOKIES = /cookie|dpapi|keyring|kwallet/i;
+/** What yt-dlp quotes in an error, a path or a name: it may hold any word. */
+const QUOTED = /'[^']*'|"[^"]*"/g;
+/**
+ * What yt-dlp's errors say while it loads a browser's cookies, quoted paths aside: their database
+ * ("Could not copy Chrome cookie database", "could not find firefox cookies database in …"), what
+ * encrypts them (DPAPI and Chrome's "Local State" on Windows, a keyring on Linux), the system
+ * ("unsupported platform: win32", for Safari's anywhere but on macOS), or SQLite's own words for a
+ * database it cannot read.
+ */
+const COOKIES =
+  /cookies? database|dpapi|keyring|kwallet|secretstorage|local state|^invalid key|^unsupported platform|^(?:database is locked|unable to open database file|database disk image is malformed|file is not a database)/i;
+/**
+ * The system's own error about the file of a browser's cookies, which yt-dlp passes on as it is
+ * ("[Errno 1] Operation not permitted: '…/Cookies.binarycookies'", for Safari's without Full Disk
+ * Access): `Cookies`, `cookies.sqlite` or `Cookies.binarycookies`.
+ */
+const COOKIES_FILE =
+  /^\[(?:Errno|WinError) \d+\].*[\\/]cookies(?:\.sqlite|\.binarycookies)?['"]\s*$/is;
+/**
+ * yt-dlp's errors about the link, or about the files it writes, which end on a link or a path,
+ * quoted or not: never about the cookies, whatever word that link or that path holds.
+ */
+const NOT_COOKIES =
+  /^(?:unsupported url|unable to (?:open for writing|write data|download video data|rename file|create directory)|cannot write|(?:post|pre)processing:)/i;
 /** "Could not copy Chrome cookie database": yt-dlp says Chrome for every browser made from it. */
 const LOCKED = /could not copy/i;
-/** "Failed to decrypt with DPAPI", "failed to read from keyring". */
-const ENCRYPTED = /dpapi|decrypt|keyring|kwallet/i;
+/** "Failed to decrypt with DPAPI", "failed to read from keyring", "no encrypted key in Local State". */
+const ENCRYPTED = /dpapi|keyring|kwallet|secretstorage|local state|^invalid key/i;
 /** "could not find chrome cookies database in …", "custom safari cookies database not found". */
 const MISSING = /could not find|not found/i;
 
@@ -69,20 +95,25 @@ export function classifyFailure(
   }
   // The cookies are read before any site is asked: an error that names a site is not about them,
   // even when it tells to pass some.
-  if (cookiesFrom !== null && site === null && COOKIES.test(message)) {
-    return { kind: 'cookies', browser: cookiesFrom, issue: cookiesIssue(message), message };
+  if (cookiesFrom !== null && site === null && !NOT_COOKIES.test(message)) {
+    // Not in a path it quotes, as the one of the video it could not write.
+    const plain = message.replace(QUOTED, '');
+    if (COOKIES.test(plain) || COOKIES_FILE.test(message)) {
+      return { kind: 'cookies', browser: cookiesFrom, issue: cookiesIssue(plain), message };
+    }
   }
   return { kind: 'other', message };
 }
 
-function cookiesIssue(message: string): CookiesIssue {
-  if (LOCKED.test(message)) {
+/** Why, from yt-dlp's words without what they quote. */
+function cookiesIssue(plain: string): CookiesIssue {
+  if (LOCKED.test(plain)) {
     return 'locked';
   }
-  if (ENCRYPTED.test(message)) {
+  if (ENCRYPTED.test(plain)) {
     return 'encrypted';
   }
-  return MISSING.test(message) ? 'missing' : 'unreadable';
+  return MISSING.test(plain) ? 'missing' : 'unreadable';
 }
 
 /** A way to run a download again, and what the download list says of it. */
@@ -161,7 +192,7 @@ function outcome(failure: DownloadFailure, previous: DownloadFailure | undefined
         ? 'Without them, YouTube asks to sign in to confirm that you are not a bot.'
         : 'Its embedded player is asked the same.';
     case 'other': {
-      const said = sentence(withoutCookiesHint(failure.message));
+      const said = sentence(withoutAdvice(failure.message));
       if (previous === undefined) {
         return said;
       }
@@ -181,14 +212,14 @@ function cookiesReason(failure: Extract<DownloadFailure, { kind: 'cookies' }>): 
     case 'missing':
       return 'yt-dlp found none';
     case 'unreadable':
-      return withoutPeriod(failure.message);
+      return withoutPeriod(withoutAdvice(failure.message));
   }
 }
 
 /**
  * What the user can do about `failures`. About the cookies first, which they chose to pass. For
- * YouTube's check, which is on the network address and lifts after a while: waiting, another
- * network, or an account's cookies.
+ * YouTube's check, which by yt-dlp's reports is on the network address and lifts after a while:
+ * waiting, another network, or an account's cookies.
  */
 function advice(
   failures: readonly DownloadFailure[],
@@ -230,12 +261,18 @@ function cookiesAdvice(
 }
 
 /**
- * yt-dlp's words without what it adds to errors that ask to sign in: "Use --cookies-from-browser
- * or --cookies for the authentication. See …", its own options and its wiki, where the message
- * goes on with what to do in Video Tool.
+ * What yt-dlp ends its errors with, for someone at its command line: its options to sign in
+ * ("Use --cookies-from-browser or --cookies for the authentication. See …", "Use --cookies,
+ * --cookies-from-browser, --username and --password… to provide account credentials"), a page of
+ * its wiki or of its issues ("See  https://…  for more info"), or where to report a bug ("; please
+ * report this issue on  https://…"). Up to the end of the message.
  */
-function withoutCookiesHint(message: string): string {
-  return message.replace(/\s*Use --cookies-from-browser\b.*$/s, '');
+const ADVICE =
+  /\s*(?:;\s*please report this issue\b|Use --(?:cookies|username)\b|(?:Also s|S)ee\s+https?:\/\/|For more information, refer to\s+https?:\/\/).*$/s;
+
+/** yt-dlp's words without that advice: the message goes on with what to do in Video Tool. */
+function withoutAdvice(message: string): string {
+  return message.replace(ADVICE, '');
 }
 
 /** `text`, ending as a sentence does. */

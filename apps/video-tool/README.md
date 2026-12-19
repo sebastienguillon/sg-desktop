@@ -221,7 +221,8 @@ yt-dlp --impersonate chrome -o "%USERPROFILE%\Videos\%(title)s.%(ext)s" <URL>
 | File name                        | `%(title)s.%(ext)s` | The rest of `-o`: a yt-dlp [output template](https://github.com/yt-dlp/yt-dlp#output-template), which may name subfolders, but neither a full path nor `..`                                                                                                                           |
 
 The Command box shows the command for the link typed, ready to copy. Video Tool adds options of its
-own, to follow the progress (`--progress-template`, `--print`, `--newline`…), and points yt-dlp to
+own, to follow the progress (`--progress-template`, `--print`, `--newline`…) and to note what a
+download saved (`--download-archive`), and points yt-dlp to
 the ffmpeg it found (`--ffmpeg-location`), which yt-dlp needs to merge a video with its audio, to
 convert and to embed: without it, the Download tool says so, as downloads may then be of lower
 quality. A `%` or a `$` in the folder is written so that yt-dlp keeps it as it is (`%%`,
@@ -244,12 +245,17 @@ it is saved, and the Command box says how the command changes.
   Brave also encrypt them with a key of their own, which yt-dlp cannot read even once they are
   closed: Cookies says so when one of them is chosen. Firefox's cookies are read whether it is open
   or not, and Safari's on macOS only.
-- **YouTube asks to "sign in to confirm you're not a bot".** It refuses a whole network address
-  that way, for every video, whatever the options and the version of yt-dlp, until it lifts the
-  check, minutes or days later. The download runs again with
+- **YouTube asks to "sign in to confirm you're not a bot".** It may answer the players yt-dlp
+  passes for that way, for every video asked from a network address, whatever the version of
+  yt-dlp, the browser impersonated and the JavaScript runtime; the check may lift after a while,
+  minutes or days by what users of yt-dlp report. The download runs again with
   `--extractor-args youtube:player_client=web_embedded`: as the player of videos shown on other
   sites, which YouTube still answered in December 2026, with up to 1080p in H.264, but not for a
   video whose owner turned embedding off.
+
+A playlist run again leaves out the videos its earlier run saved: Video Tool has yt-dlp note
+them (`--download-archive`, in a file of its `yt-dlp-work` folder that lasts as long as the
+download), since the embedded player may give them another format, and so another name.
 
 When the last run fails too, the download says how each run ended and what can be done: try again
 later or on another network, close the browser, or choose Firefox in Cookies once signed in to

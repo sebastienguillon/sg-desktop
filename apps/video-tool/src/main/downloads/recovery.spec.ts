@@ -74,9 +74,23 @@ describe('classifyFailure', () => {
       'cookies',
     );
     expect(classifyFailure(SAFARI, 'safari')).toEqual(cookies('safari', 'unreadable', SAFARI));
-    expect(classifyFailure('failed to load cookies', 'firefox')).toEqual(
-      cookies('firefox', 'unreadable', 'failed to load cookies'),
+  });
+
+  it('recognizes the errors of the cookies that do not name them', () => {
+    // Safari's, anywhere but on macOS.
+    expect(classifyFailure('unsupported platform: win32', 'safari')).toEqual(
+      cookies('safari', 'unreadable', 'unsupported platform: win32'),
     );
+    // What Chrome encrypts its cookies with, on Windows and on Linux.
+    for (const message of [
+      'could not find local state file',
+      'no encrypted key in Local State',
+      'invalid key',
+      'secretstorage not available as the `secretstorage` module is not installed',
+      'kwallet-query command not found. KWallet and kwallet-query must be installed',
+    ]) {
+      expect(classifyFailure(message, 'chrome')).toEqual(cookies('chrome', 'encrypted', message));
+    }
   });
 
   it('takes for cookies neither a site that asks for some, nor a run that read none', () => {
@@ -84,6 +98,37 @@ describe('classifyFailure', () => {
     expect(classifyFailure(AGE, 'firefox')).toEqual(other(AGE));
     expect(classifyFailure(LOCKED, null)).toEqual(other(LOCKED));
     expect(classifyFailure('Postprocessing: ffmpeg not found', 'chrome').kind).toBe('other');
+    // Sites whose name holds a dot ask the same way.
+    const registered = `[nfl.com:plus:replay] 123: This video is only available for registered users. ${HINT}`;
+    expect(classifyFailure(registered, 'firefox')).toEqual(other(registered));
+    expect(classifyFailure(`[bbc.co.uk] b0: Sign in to prove you are not a bot`, null).kind).toBe(
+      'other',
+    );
+  });
+
+  it('takes for cookies no error about a file whose name or folder holds the word', () => {
+    for (const message of [
+      "unable to open for writing: [Errno 2] No such file or directory: 'C:\\Videos\\Cookie database recipes.f137.mp4.part'",
+      'Unable to rename file: [WinError 32] The process cannot access the file: "E:\\Cookies\\clip.mp4.part" -> "E:\\Cookies\\clip.mp4"',
+      "[Errno 28] No space left on device: '/home/x/Videos/keyring unboxing.webm'",
+      'Postprocessing: Error opening input files: Invalid data found when processing input',
+      'unable to download video data: HTTP Error 403: Forbidden',
+      // Neither a path nor a link that yt-dlp does not quote.
+      'Cannot write video subtitles file C:\\Videos\\Cookie database recipes.en.vtt',
+      'Unsupported URL: https://example.com/the cookie database',
+      "unable to open for writing: [Errno 13] Permission denied: 'E:\\Saved\\Cookies'",
+    ]) {
+      expect(classifyFailure(message, 'firefox')).toEqual(other(message));
+    }
+    // The system's own error about the cookies ends on their path.
+    const denied = "[Errno 13] Permission denied: '/home/x/.config/google-chrome/Default/Cookies'";
+    expect(classifyFailure(denied, 'chrome')).toEqual(cookies('chrome', 'unreadable', denied));
+    const sqlite =
+      "[Errno 13] Permission denied: '/home/x/.mozilla/firefox/a.default/cookies.sqlite'";
+    expect(classifyFailure(sqlite, 'firefox').kind).toBe('cookies');
+    expect(classifyFailure('database is locked', 'firefox')).toEqual(
+      cookies('firefox', 'unreadable', 'database is locked'),
+    );
   });
 });
 
@@ -174,12 +219,21 @@ describe('failureMessage', () => {
     );
     expect(
       failureMessage(
-        [cookies('firefox', 'unreadable', 'failed to load cookies.'), other(EMBEDDING)],
+        [cookies('firefox', 'unreadable', 'database disk image is malformed.'), other(EMBEDDING)],
         'firefox',
         'win32',
       ),
     ).toMatch(
-      /^Cannot read Firefox’s cookies: failed to load cookies\. .* Choose another browser in Cookies\.$/,
+      /^Cannot read Firefox’s cookies: database disk image is malformed\. .* Choose another browser in Cookies\.$/,
+    );
+    expect(
+      failureMessage(
+        [cookies('safari', 'unreadable', 'unsupported platform: win32'), other(EMBEDDING)],
+        'safari',
+        'win32',
+      ),
+    ).toMatch(
+      /^Cannot read Safari’s cookies: unsupported platform: win32\. .* Choose Firefox in Cookies\.$/,
     );
   });
 
@@ -191,15 +245,34 @@ describe('failureMessage', () => {
     );
   });
 
-  it('never sends to a web page, and starts with Cannot', () => {
+  it('starts with Cannot, and leaves out what yt-dlp advises at its own command line', () => {
+    // What yt-dlp ends on for an error it did not expect, and for one of its known issues.
+    const bug =
+      '[youtube] zoo: Unable to extract initial player response; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U';
+    const known =
+      '[youtube] zoo: Some formats are missing. See  https://github.com/yt-dlp/yt-dlp/issues/12482  for more info';
+    // How yt-dlp tells to sign in on a site that also takes a password.
+    const account =
+      '[vimeo] 76979871: This video is only available for registered users. Use --cookies, --cookies-from-browser, --username and --password, --netrc-cmd, or --netrc (vimeo) to provide account credentials. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies';
     const messages = [
       failureMessage([botCheck, other(AGE)], null, 'win32'),
+      failureMessage([botCheck, other(bug)], null, 'win32'),
+      failureMessage([cookies('chrome', 'locked'), botCheck, other(known)], 'chrome', 'win32'),
       failureMessage([cookies('chrome', 'locked'), botCheck, botCheck], 'chrome', 'win32'),
       failureMessage([cookies('edge', 'encrypted', ENCRYPTED), other(AGE)], 'edge', 'win32'),
+      failureMessage([cookies('opera', 'unreadable', ENCRYPTED), other(AGE)], 'opera', 'win32'),
+      failureMessage([cookies('chrome', 'locked'), other(account)], 'chrome', 'win32'),
     ];
     for (const message of messages) {
       expect(message).toMatch(/^Cannot /);
-      expect(message).not.toMatch(/https?:|github|--cookies|\uFFFD/);
+      expect(message).not.toMatch(/https?:|github|--cookies|--username|yt-dlp -U|\uFFFD/);
     }
+    expect(messages[6]).toMatch(
+      / Without them: \[vimeo\] 76979871: This video is only available for registered users\. Choose Firefox /,
+    );
+    expect(messages[1]).toBe(
+      'Cannot download from YouTube without signing in: it asks to confirm that you are not a bot. As its embedded player: [youtube] zoo: Unable to extract initial player response. Try again later, or on another network, or choose Firefox in Cookies once signed in to YouTube there.',
+    );
+    expect(messages[5]).toMatch(/^Cannot read Opera’s cookies: Failed to decrypt with DPAPI\. /);
   });
 });

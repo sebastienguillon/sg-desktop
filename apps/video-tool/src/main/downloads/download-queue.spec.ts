@@ -365,6 +365,45 @@ describe('DownloadQueue', () => {
     expect(runs[3]?.args).toEqual(runs[0]?.args);
   });
 
+  it('has yt-dlp note what a download saved, so that its next run does not save it again', async () => {
+    const workDir = path.resolve('yt-dlp-work');
+    const { queue, runs } = createQueue({ workspace: { cwd: workDir, env: { TEMP: workDir } } });
+    const archiveOf = (index: number): string => {
+      const args = runs[index]?.args ?? [];
+      return args[args.indexOf('--download-archive') + 1] ?? '';
+    };
+    const { id } = queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    queue.add(URLS[1]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    // A name alone: yt-dlp runs in its working folder.
+    const archive = archiveOf(0);
+    expect(archive).toMatch(/^saved-[\w-]+\.txt$/);
+    expect(runs[0]?.args).toEqual([
+      ...machineArgs(FFMPEG_DIR),
+      ...['--download-archive', archive],
+      ...downloadArgs(DEFAULT_DOWNLOAD_OPTIONS, FOLDER, path.sep),
+      URLS[0],
+    ]);
+    expect(runs[0]?.options).toMatchObject({ cwd: workDir, env: { TEMP: workDir } });
+    // The first videos of a playlist are saved, then the check comes.
+    const first = path.join(FOLDER, '1.webm');
+    runs[0]?.emit({ type: 'file', path: first });
+    runs[0]?.fail(new YtDlpError(BOT_CHECK, [first]));
+    await settle();
+    // The same archive: yt-dlp leaves those out, which the embedded player would save as MP4.
+    expect(archiveOf(1)).toBe(archive);
+    const second = path.join(FOLDER, '2.mp4');
+    runs[1]?.finish([second]);
+    await settle();
+    expect(queue.list()[0]?.state).toEqual({ kind: 'done', files: [first, second] });
+    // Another download, and the same one asked for again, start from nothing.
+    expect(archiveOf(2)).not.toBe(archive);
+    runs[2]?.fail(new YtDlpError('Nope.', []));
+    await settle();
+    queue.retry([id, queue.list()[1]!.id]);
+    expect(archiveOf(3)).not.toBe(archiveOf(2));
+    expect(archiveOf(3)).not.toBe(archive);
+  });
+
   it('tries the embedded player once: a check that comes again fails the download', async () => {
     const { queue, runs } = createQueue({ platform: 'linux' });
     queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);

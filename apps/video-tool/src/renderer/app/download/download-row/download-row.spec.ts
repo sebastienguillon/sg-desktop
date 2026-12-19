@@ -159,6 +159,21 @@ describe('DownloadRow', () => {
     ]);
   });
 
+  it('downloads a failed or canceled one again', async () => {
+    await show(inState({ kind: 'canceled' }));
+    expect(status()).toBe('Canceled');
+    expect(actions()).toEqual(['Remove Me at the zoo from the list']);
+    let focusRequests = 0;
+    fixture.componentInstance.rowFocusRequested.subscribe(() => focusRequests++);
+    button('Retry Me at the zoo')?.click();
+    expect(desktop.callsTo('retryDownloads')).toEqual([[['zoo']]]);
+    expect(focusRequests).toBe(1);
+
+    await show(inState({ kind: 'failed', message: 'Video unavailable.', files: [] }));
+    button('Retry Me at the zoo')?.click();
+    expect(desktop.callsTo('retryDownloads')).toEqual([[['zoo']], [['zoo']]]);
+  });
+
   it('offers Retry by name beside Failed or Canceled, and nowhere else in the row', async () => {
     for (const state of [
       { kind: 'failed', message: 'Video unavailable.', files: [] },
@@ -186,21 +201,6 @@ describe('DownloadRow', () => {
       await show(inState(state));
       expect(retries()).toEqual([]);
     }
-  });
-
-  it('downloads a failed or canceled one again', async () => {
-    await show(inState({ kind: 'canceled' }));
-    expect(status()).toBe('Canceled');
-    expect(actions()).toEqual(['Remove Me at the zoo from the list']);
-    let focusRequests = 0;
-    fixture.componentInstance.rowFocusRequested.subscribe(() => focusRequests++);
-    button('Retry Me at the zoo')?.click();
-    expect(desktop.callsTo('retryDownloads')).toEqual([[['zoo']]]);
-    expect(focusRequests).toBe(1);
-
-    await show(inState({ kind: 'failed', message: 'Video unavailable.', files: [] }));
-    button('Retry Me at the zoo')?.click();
-    expect(desktop.callsTo('retryDownloads')).toEqual([[['zoo']], [['zoo']]]);
   });
 
   it('leaves its removal to the list', async () => {

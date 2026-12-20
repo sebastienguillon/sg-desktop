@@ -40,6 +40,14 @@
   user-select: text;
 }
 
+/* What Video Tool changed by itself to get the download through: read whole, on as many lines. */
+.note {
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .state {
   /*
    * Where it stands, then what that calls for: Retry is beside Failed or Canceled, where the row

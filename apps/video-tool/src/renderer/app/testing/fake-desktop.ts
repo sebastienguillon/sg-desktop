@@ -70,6 +70,7 @@ export function downloadItem(id: string, overrides: Partial<DownloadItem> = {}):
     url: `https://www.youtube.com/watch?v=${id}`,
     folder: environment.videosDir,
     title: null,
+    notes: [],
     state: { kind: 'queued' },
     ...overrides,
   };

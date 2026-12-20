@@ -21,6 +21,11 @@
   color: var(--success);
 }
 
+/* The options of a download run again, after what the command is given every time. */
+.retries {
+  margin-top: 2px;
+}
+
 .command {
   display: block;
   margin-bottom: 4px;

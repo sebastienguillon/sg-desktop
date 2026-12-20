@@ -1,15 +1,15 @@
+import { cookiesReadable } from '@shared/download';
 import type {
   AudioFormat,
-  CookiesBrowser,
   DownloadOptions,
   DownloadQuality,
-  ImpersonateTarget,
   SubtitleMode,
   VideoContainer,
   YtDlpInfo,
 } from '@shared/model';
 import {
   AUDIO_FORMATS,
+  BROWSER_NAMES,
   COOKIES_BROWSERS,
   DOWNLOAD_QUALITIES,
   IMPERSONATE_TARGETS,
@@ -22,18 +22,6 @@ export interface Choice<T extends string> {
   readonly value: T;
   readonly label: string;
 }
-
-/** The browsers by their names, for impersonation and for cookies alike. */
-export const BROWSER_NAMES: Readonly<Record<ImpersonateTarget | CookiesBrowser, string>> = {
-  chrome: 'Chrome',
-  edge: 'Edge',
-  firefox: 'Firefox',
-  safari: 'Safari',
-  brave: 'Brave',
-  opera: 'Opera',
-  vivaldi: 'Vivaldi',
-  chromium: 'Chromium',
-};
 
 const QUALITY_LABELS: Readonly<Record<DownloadQuality, string>> = {
   best: 'Best available',
@@ -77,6 +65,20 @@ export const AUDIO_FORMAT_CHOICES = choices(AUDIO_FORMATS, AUDIO_FORMAT_LABELS);
 export const SUBTITLE_CHOICES = choices(SUBTITLE_MODES, SUBTITLE_LABELS);
 export const IMPERSONATE_CHOICES = choices(IMPERSONATE_TARGETS, BROWSER_NAMES);
 export const COOKIES_CHOICES = choices(COOKIES_BROWSERS, BROWSER_NAMES);
+
+/**
+ * Why yt-dlp cannot read the cookies of the browser chosen on this system, open or closed; `null`
+ * when it can, or when none is chosen (see `cookiesReadable`).
+ */
+export function cookiesIssue(options: DownloadOptions, platform: string): string | null {
+  const { cookiesFrom } = options;
+  if (cookiesFrom === null || cookiesReadable(cookiesFrom, platform)) {
+    return null;
+  }
+  return cookiesFrom === 'safari'
+    ? 'yt-dlp reads Safari’s cookies on macOS only: choose another browser.'
+    : `On Windows, yt-dlp cannot read ${BROWSER_NAMES[cookiesFrom]}’s cookies: choose Firefox.`;
+}
 
 /** The value of the option chosen in the `<select>` an event comes from. */
 export function selectedValue(event: Event): string {

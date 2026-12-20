@@ -39,7 +39,11 @@
     <select
       id="download-cookies"
       class="select"
-      aria-describedby="download-cookies-description"
+      [attr.aria-describedby]="
+        cookiesIssue() === null
+          ? 'download-cookies-description'
+          : 'download-cookies-description download-cookies-issue'
+      "
       (change)="setCookies($event)"
     >
       <option value="" [selected]="options().cookiesFrom === null">None</option>
@@ -52,5 +56,10 @@
     <p id="download-cookies-description" class="hint">
       For videos you must be signed in to see. The browser may need to be closed first.
     </p>
+    @if (cookiesIssue(); as message) {
+      <p id="download-cookies-issue" class="hint warning-text issue">
+        <kit-icon name="alert" /> {{ message }}
+      </p>
+    }
   </div>
 </section>

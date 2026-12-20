@@ -128,7 +128,10 @@ explains, few options, the command shown rather than hidden, and nothing left ha
   (they fold away under their command), then the download list; the options are kept across
   restarts; the defaults make `yt-dlp --impersonate chrome -o "<Videos>/%(title)s.%(ext)s" <URL>`,
   and the command is shown, ready to copy. One download at a time, with title, progress, speed and
-  time left, cancel and retry; the list lasts for the session. A download that does not finish
+  time left, cancel and retry; the list lasts for the session. A download that fails because
+  yt-dlp cannot read the browser's cookies, or because YouTube asks to confirm it is not a bot,
+  runs again by itself (without the cookies; as YouTube's embedded player), says so, and when that
+  fails too says how each run ended and what to do. A download that does not finish
   deletes what it was writing (`.part` files, fragments, formats waiting to be merged), never a file
   that was there before or a video it saved. Quitting during downloads asks first, as for runs.
 - Settings: yt-dlp's version, where it is and whether it is the app's own copy, the browsers it can

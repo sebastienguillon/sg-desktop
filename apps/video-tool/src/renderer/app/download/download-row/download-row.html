@@ -5,6 +5,9 @@
   @if (detail(); as line) {
     <span class="detail" [title]="line.title">{{ line.text }}</span>
   }
+  @for (note of current.notes; track $index) {
+    <span class="note">{{ note }}</span>
+  }
   @if (state.kind === 'failed') {
     <span class="message error-text">{{ state.message }}</span>
   }

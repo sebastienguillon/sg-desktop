@@ -1,18 +1,37 @@
 import { downloadArgs } from '@shared/download';
-import type { DownloadItem, DownloadOptions } from '@shared/model';
+import type { DownloadItem, DownloadOptions, DownloadRecovery } from '@shared/model';
 import { DEFAULT_DOWNLOAD_OPTIONS } from '@shared/model';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanceledError } from '../media/runner';
 import type { DownloadQueueOptions } from './download-queue';
 import { DownloadQueue } from './download-queue';
+import type { FakeStep } from './testing/fake-yt-dlp';
+import { FAKE_STEPS_VARIABLE } from './testing/fake-yt-dlp';
 import type { YtDlpEvent, YtDlpRunOptions, YtDlpRunResult } from './yt-dlp-runner';
-import { machineArgs, YtDlpError } from './yt-dlp-runner';
+import { machineArgs, runYtDlp, YtDlpError } from './yt-dlp-runner';
 
 const YT_DLP = path.resolve('bin', 'yt-dlp');
 const FFMPEG_DIR = path.resolve('ffmpeg', 'bin');
 const FOLDER = path.resolve('Videos');
 const URLS = ['a', 'b', 'c'].map((id) => `https://example.com/watch?v=${id}`);
+const FAKE = fileURLToPath(new URL('testing/fake-yt-dlp.ts', import.meta.url));
+
+/**
+ * YouTube's check as yt-dlp 2026.11.23 ends on it, with what it adds for its own options, and its
+ * typographic apostrophe whole, as yt-dlp writes it once asked for UTF-8 (see `machineArgs`).
+ */
+const BOT_CHECK =
+  '[youtube] a: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies';
+/** What yt-dlp ends on when the browser is open, whichever browser made from Chrome it is. */
+const COOKIES_LOCKED =
+  'Could not copy Chrome cookie database. See  https://github.com/yt-dlp/yt-dlp/issues/7271  for more info';
+const NOT_EMBEDDABLE =
+  '[youtube] a: Video unavailable. Playback on other websites has been disabled by the video owner';
+const WITHOUT_COOKIES = 'Without Chrome’s cookies: Chrome keeps them locked while it is open.';
+const AS_EMBEDDED_PLAYER =
+  'As YouTube’s embedded player, because YouTube asked to sign in: the quality may be lower.';
 
 interface FakeRun {
   readonly file: string;
@@ -55,6 +74,7 @@ function createQueue(options: Partial<DownloadQueueOptions> = {}) {
     ytDlp: () => YT_DLP,
     ffmpegDir: FFMPEG_DIR,
     run: control.run,
+    platform: 'win32',
     ...options,
     onChange: (items) => {
       changes.push(items);
@@ -105,7 +125,13 @@ describe('DownloadQueue', () => {
       queue.add(URLS[1]!, mp4, path.join(FOLDER, 'Other')),
       queue.add(URLS[2]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER),
     ];
-    expect(items[0]).toMatchObject({ url: URLS[0], folder: FOLDER, title: null, state: RUNNING });
+    expect(items[0]).toMatchObject({
+      url: URLS[0],
+      folder: FOLDER,
+      title: null,
+      notes: [],
+      state: RUNNING,
+    });
     expect(items[1]).toMatchObject({ url: URLS[1], state: { kind: 'queued' } });
     expect(kinds(queue.list())).toEqual(['running', 'queued', 'queued']);
     expect(queue.busy()).toBe(true);
@@ -165,9 +191,16 @@ describe('DownloadQueue', () => {
     queue.add(URLS[1]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
     expect(runs[0]?.options.fallbackEncoding).toBeNull();
     encoding = 'windows-1252';
-    runs[0]?.finish([]);
+    // The same download, run again by itself, asks again: it is known by then.
+    runs[0]?.fail(new YtDlpError(BOT_CHECK, []));
     await settle();
+    expect(runs[1]?.args).toContain(URLS[0]);
     expect(runs[1]?.options.fallbackEncoding).toBe('windows-1252');
+    runs[1]?.finish([]);
+    await settle();
+    // And so does the next download.
+    expect(runs[2]?.args).toContain(URLS[1]);
+    expect(runs[2]?.options.fallbackEncoding).toBe('windows-1252');
     // Without the option, there is none.
     const plain = createQueue();
     plain.queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
@@ -250,6 +283,226 @@ describe('DownloadQueue', () => {
       { kind: 'failed', message: 'Something went wrong: Boom', files: [saved] },
     ]);
     expect(queue.firstFile(queue.list()[0]!.id)).toBe(saved);
+    // Neither is a failure Video Tool knows a way around: each ran once.
+    expect(runs).toHaveLength(2);
+    expect(queue.list().map((item) => item.notes)).toEqual([[], []]);
+  });
+
+  it('runs a download again as YouTube’s embedded player when YouTube asks to confirm it is not a bot', async () => {
+    const { queue, runs } = createQueue();
+    const item = () => queue.list()[0];
+    queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    queue.add(URLS[1]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    runs[0]?.emit({ type: 'info', title: 'First', index: null, count: null });
+    runs[0]?.emit(progress({ downloadedBytes: 1, totalBytes: 2 }));
+    runs[0]?.fail(new YtDlpError(BOT_CHECK, []));
+    await settle();
+    // The same download goes on, before the next one, and says what changed.
+    expect(runs).toHaveLength(2);
+    expect(kinds(queue.list())).toEqual(['running', 'queued']);
+    expect(item()).toMatchObject({ title: 'First', notes: [AS_EMBEDDED_PLAYER], state: RUNNING });
+    expect(runs[1]?.args).toEqual([
+      ...machineArgs(FFMPEG_DIR),
+      ...downloadArgs(DEFAULT_DOWNLOAD_OPTIONS, FOLDER, path.sep, ['embedded-player']),
+      URLS[0],
+    ]);
+    expect(runs[1]?.args).toContain('youtube:player_client=web_embedded');
+    const saved = path.join(FOLDER, 'First.mp4');
+    runs[1]?.emit(progress({ downloadedBytes: 1, totalBytes: 4 }));
+    expect(item()?.state).toMatchObject({ phase: 'downloading', progress: 0.25 });
+    runs[1]?.finish([saved]);
+    await settle();
+    expect(item()).toMatchObject({
+      notes: [AS_EMBEDDED_PLAYER],
+      state: { kind: 'done', files: [saved] },
+    });
+    // The next download runs as asked: the check may be over.
+    expect(runs).toHaveLength(3);
+    expect(runs[2]?.args).toEqual([
+      ...machineArgs(FFMPEG_DIR),
+      ...downloadArgs(DEFAULT_DOWNLOAD_OPTIONS, FOLDER, path.sep),
+      URLS[1],
+    ]);
+  });
+
+  it('leaves out the cookies yt-dlp cannot read, then goes around the bot check too', async () => {
+    const { queue, runs } = createQueue();
+    const chrome: DownloadOptions = { ...DEFAULT_DOWNLOAD_OPTIONS, cookiesFrom: 'chrome' };
+    const item = () => queue.list()[0];
+    const args = (...recoveries: DownloadRecovery[]) => [
+      ...machineArgs(FFMPEG_DIR),
+      ...downloadArgs(chrome, FOLDER, path.sep, recoveries),
+      URLS[0],
+    ];
+    queue.add(URLS[0]!, chrome, FOLDER);
+    expect(runs[0]?.args).toEqual(args());
+    expect(runs[0]?.args).toContain('--cookies-from-browser');
+    runs[0]?.fail(new YtDlpError(COOKIES_LOCKED, []));
+    await settle();
+    expect(item()).toMatchObject({ notes: [WITHOUT_COOKIES], state: RUNNING });
+    expect(runs[1]?.args).toEqual(args('no-cookies'));
+    expect(runs[1]?.args).not.toContain('--cookies-from-browser');
+    runs[1]?.fail(new YtDlpError(BOT_CHECK, []));
+    await settle();
+    expect(item()).toMatchObject({ notes: [WITHOUT_COOKIES, AS_EMBEDDED_PLAYER], state: RUNNING });
+    expect(runs[2]?.args).toEqual(args('no-cookies', 'embedded-player'));
+    const saved = path.join(FOLDER, 'a.mp4');
+    runs[2]?.finish([saved]);
+    await settle();
+    expect(runs).toHaveLength(3);
+    expect(item()).toMatchObject({
+      notes: [WITHOUT_COOKIES, AS_EMBEDDED_PLAYER],
+      state: { kind: 'done', files: [saved] },
+    });
+  });
+
+  it('says how each run ended once the last one fails too, keeping what they saved', async () => {
+    const { queue, runs } = createQueue();
+    const chrome: DownloadOptions = { ...DEFAULT_DOWNLOAD_OPTIONS, cookiesFrom: 'chrome' };
+    const [first, second] = ['1.mp4', '2.mp4'].map((name) => path.join(FOLDER, name));
+    const { id } = queue.add(URLS[0]!, chrome, FOLDER);
+    runs[0]?.fail(new YtDlpError(COOKIES_LOCKED, []));
+    await settle();
+    // A playlist: its first video is saved before the check comes.
+    runs[1]?.emit({ type: 'file', path: first! });
+    runs[1]?.fail(new YtDlpError(BOT_CHECK, [first!]));
+    await settle();
+    // yt-dlp names a video already there again, then saves the next one.
+    runs[2]?.emit({ type: 'file', path: first! });
+    runs[2]?.emit({ type: 'file', path: second! });
+    runs[2]?.fail(new YtDlpError(NOT_EMBEDDABLE, [first!, second!]));
+    await settle();
+    expect(runs).toHaveLength(3);
+    expect(queue.list()[0]).toMatchObject({
+      notes: [],
+      state: {
+        kind: 'failed',
+        message:
+          'Cannot read Chrome’s cookies: Chrome keeps them locked while it is open. Without them, YouTube asks to sign in to confirm that you are not a bot. As its embedded player: [youtube] a: Video unavailable. Playback on other websites has been disabled by the video owner. Choose Firefox in Cookies: on Windows, Chrome also encrypts its cookies in a way yt-dlp cannot read, even once it is closed.',
+        files: [first, second],
+      },
+    });
+    expect(queue.firstFile(id)).toBe(first);
+    // Retry starts over, as the download was asked: Chrome may be closed by now.
+    queue.retry([id]);
+    expect(queue.list()[0]).toMatchObject({ notes: [], state: RUNNING });
+    expect(runs[3]?.args).toEqual(runs[0]?.args);
+  });
+
+  it('has yt-dlp note what a download saved, so that its next run does not save it again', async () => {
+    const workDir = path.resolve('yt-dlp-work');
+    const { queue, runs } = createQueue({ workspace: { cwd: workDir, env: { TEMP: workDir } } });
+    const archiveOf = (index: number): string => {
+      const args = runs[index]?.args ?? [];
+      return args[args.indexOf('--download-archive') + 1] ?? '';
+    };
+    const { id } = queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    queue.add(URLS[1]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    // A name alone: yt-dlp runs in its working folder.
+    const archive = archiveOf(0);
+    expect(archive).toMatch(/^saved-[\w-]+\.txt$/);
+    expect(runs[0]?.args).toEqual([
+      ...machineArgs(FFMPEG_DIR),
+      ...['--download-archive', archive],
+      ...downloadArgs(DEFAULT_DOWNLOAD_OPTIONS, FOLDER, path.sep),
+      URLS[0],
+    ]);
+    expect(runs[0]?.options).toMatchObject({ cwd: workDir, env: { TEMP: workDir } });
+    // The first videos of a playlist are saved, then the check comes.
+    const first = path.join(FOLDER, '1.webm');
+    runs[0]?.emit({ type: 'file', path: first });
+    runs[0]?.fail(new YtDlpError(BOT_CHECK, [first]));
+    await settle();
+    // The same archive: yt-dlp leaves those out, which the embedded player would save as MP4.
+    expect(archiveOf(1)).toBe(archive);
+    const second = path.join(FOLDER, '2.mp4');
+    runs[1]?.finish([second]);
+    await settle();
+    expect(queue.list()[0]?.state).toEqual({ kind: 'done', files: [first, second] });
+    // Another download, and the same one asked for again, start from nothing.
+    expect(archiveOf(2)).not.toBe(archive);
+    runs[2]?.fail(new YtDlpError('Nope.', []));
+    await settle();
+    queue.retry([id, queue.list()[1]!.id]);
+    expect(archiveOf(3)).not.toBe(archiveOf(2));
+    expect(archiveOf(3)).not.toBe(archive);
+  });
+
+  it('tries the embedded player once: a check that comes again fails the download', async () => {
+    const { queue, runs } = createQueue({ platform: 'linux' });
+    queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    runs[0]?.fail(new YtDlpError(BOT_CHECK, []));
+    await settle();
+    runs[1]?.fail(new YtDlpError(BOT_CHECK, []));
+    await settle();
+    expect(runs).toHaveLength(2);
+    expect(queue.list()[0]?.state).toEqual({
+      kind: 'failed',
+      message:
+        'Cannot download from YouTube without signing in: it asks to confirm that you are not a bot. Its embedded player is asked the same. Try again later, or on another network, or choose in Cookies a browser signed in to YouTube.',
+      files: [],
+    });
+  });
+
+  it('runs nothing again for a download canceled or removed meanwhile', async () => {
+    const { queue, runs } = createQueue();
+    queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    queue.add(URLS[1]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    runs[0]?.fail(new YtDlpError(BOT_CHECK, []));
+    await settle();
+    expect(queue.list()[0]?.notes).toEqual([AS_EMBEDDED_PLAYER]);
+    // Canceled while it runs again: no note is left on it.
+    queue.cancel([queue.list()[0]!.id]);
+    await settle();
+    expect(queue.list()[0]).toMatchObject({ notes: [], state: { kind: 'canceled' } });
+    // yt-dlp ends on the check just as the next download is removed.
+    runs[2]?.fail(new YtDlpError(BOT_CHECK, []));
+    queue.remove([queue.list()[1]!.id]);
+    await settle();
+    expect(runs).toHaveLength(3);
+    expect(queue.busy()).toBe(false);
+  });
+
+  it('recognizes the bot check in what yt-dlp prints, and saves the video as the embedded player', async () => {
+    const saved = path.join(FOLDER, 'Me at the zoo.mp4');
+    const steps = (args: readonly string[]): FakeStep[] =>
+      args.includes('--extractor-args')
+        ? [
+            { out: '[video-tool] info {"id": "a", "title": "Me at the zoo"}' },
+            { out: `[video-tool] file ${JSON.stringify({ path: saved, subtitles: [] })}` },
+          ]
+        : [
+            { err: 'WARNING: [youtube] No title found in player responses' },
+            { err: `ERROR: ${BOT_CHECK}` },
+            { exit: 1 },
+          ];
+    const commands: (readonly string[])[] = [];
+    // The real runner, on a stand-in for yt-dlp that fails as it does when YouTube checks.
+    const { queue } = createQueue({
+      run: (_, args, options) => {
+        commands.push(args);
+        return runYtDlp(process.execPath, [FAKE, ...args], {
+          ...options,
+          env: { ...options.env, [FAKE_STEPS_VARIABLE]: JSON.stringify(steps(args)) },
+        });
+      },
+    });
+    queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
+    await vi.waitFor(
+      () => {
+        expect(kinds(queue.list())).toEqual(['done']);
+      },
+      { timeout: 20_000 },
+    );
+    expect(queue.list()[0]).toMatchObject({
+      title: 'Me at the zoo',
+      notes: [AS_EMBEDDED_PLAYER],
+      state: { kind: 'done', files: [saved] },
+    });
+    expect(commands.map((args) => args.includes('youtube:player_client=web_embedded'))).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it('fails downloads while yt-dlp is missing, asking for it at each start', async () => {

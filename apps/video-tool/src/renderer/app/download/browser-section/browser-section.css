@@ -9,7 +9,7 @@
   margin: 4px 0 0 21px;
 }
 
-/* Why the browser cannot be impersonated, after a warning icon. */
+/* Why the browser cannot be impersonated, or its cookies read, after a warning icon. */
 .issue {
   display: flex;
   gap: 6px;

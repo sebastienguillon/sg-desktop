@@ -32,6 +32,7 @@ import { Indexer } from './indexer/indexer';
 import type { ChangeSet } from './indexer/reconciler';
 import { Reconciler } from './indexer/reconciler';
 import { FileDeleter } from './library/file-deleter';
+import { prepareDrag } from './library/file-drag';
 import { FilesRepository } from './library/files-repository';
 import type { RootRecord } from './library/roots-repository';
 import { RootsRepository } from './library/roots-repository';
@@ -289,6 +290,12 @@ export class Library {
     thumbnail: (id) => this.thumbnails.thumbnail(id),
     storeThumbnail: (id, png) => this.thumbnails.storeSystemThumbnail(id, png),
     resolvePath: (id) => this.files.pathOf(id),
+    prepareDrag: (ids, primaryId) =>
+      prepareDrag(ids, primaryId, {
+        files: this.files,
+        isOnline: (rootId) => this.indexer.isOnline(rootId),
+        thumbnailPath: (id) => this.thumbnails.pathFor(id),
+      }),
     videoPath: (id) => this.files.videoPathOf(id),
     prepareTrash: async (id) => {
       const filePath = await this.trash.prepare(id);

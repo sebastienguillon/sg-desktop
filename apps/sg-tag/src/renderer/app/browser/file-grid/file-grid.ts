@@ -69,6 +69,7 @@ export class FileGrid {
   private readonly width = signal(0);
   private readonly height = signal(0);
   private readonly firstRow = signal(0);
+  private dragFromStar = false;
 
   protected readonly gap = GAP;
   protected readonly padding = PADDING;
@@ -168,7 +169,12 @@ export class FileGrid {
     this.store.scrollAnchor = row * this.layout().columns;
   }
 
+  protected onMouseDown(event: MouseEvent): void {
+    this.dragFromStar = isStar(event.target);
+  }
+
   protected onClick(event: MouseEvent): void {
+    this.dragFromStar = false;
     const index = tileIndex(event.target);
     // The star of a tile adds that file to the favorites, or takes it out: the selection stays.
     if (index !== null && isStar(event.target)) {
@@ -209,6 +215,28 @@ export class FileGrid {
     }
     this.viewport().elementRef.nativeElement.focus();
     this.contextMenuRequested.emit();
+  }
+
+  protected onDragStart(event: DragEvent): void {
+    const fromStar = this.dragFromStar || isStar(event.target);
+    this.dragFromStar = false;
+    const index = tileIndex(event.target);
+    if (index === null) {
+      return;
+    }
+    event.preventDefault();
+    if (fromStar) {
+      return;
+    }
+    const id = this.ids()[index];
+    const file = id === undefined ? undefined : this.store.summary(id);
+    if (id === undefined || file === undefined || file.offline) {
+      return;
+    }
+    if (!this.selection().has(id)) {
+      this.store.select(index, 'replace');
+    }
+    this.store.dragFiles([...this.selection()], id);
   }
 
   protected onKeydown(event: KeyboardEvent): void {

@@ -231,12 +231,20 @@ export interface WorkerSmokeReport {
   readonly watched: boolean;
 }
 
+/** Indexed files resolved on disk for a native OS drag, with an optional PNG preview icon. */
+export interface PreparedDrag {
+  readonly paths: readonly string[];
+  readonly iconPng: Uint8Array | null;
+}
+
 /** Served by the worker to the main process, over the utility process' parent port. */
 export interface WorkerHostApi {
   readonly thumbnail: (id: number) => ThumbnailSource;
   /** Stores a thumbnail rendered by the OS (PNG bytes), or records that none could be made. */
   readonly storeThumbnail: (id: number, png: Uint8Array | null) => string | null;
   readonly resolvePath: (id: number) => string | null;
+  /** Resolves online, existing files among `ids` for a native OS drag, plus a small PNG icon if cached. */
+  readonly prepareDrag: (ids: readonly number[], primaryId?: number) => PreparedDrag;
   /** Path of an indexed video that is on disk, for streaming to the renderer; `null` otherwise. */
   readonly videoPath: (id: number) => string | null;
   /**

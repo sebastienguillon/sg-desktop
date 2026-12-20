@@ -147,6 +147,7 @@ export const fakeDesktop: DesktopBridge = {
   revealFile: () => Promise.resolve(),
   trashFile: () => Promise.resolve(),
   trashFiles: () => Promise.resolve({ trashed: [], forgotten: [], skippedOffline: 0, failed: [] }),
+  dragFiles: () => Promise.resolve(),
   showFileContextMenu: () => Promise.resolve(null),
   exportTags: () => Promise.resolve(null),
   openTagImport: () => Promise.resolve(null),

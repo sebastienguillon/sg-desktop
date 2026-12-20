@@ -23,6 +23,7 @@ const electron = vi.hoisted(() => {
     app: {
       getPath: vi.fn((name: string) => path.resolve(`/home/alex/${name}`)),
       getVersion: vi.fn(() => '2026.12.0'),
+      getFileIcon: vi.fn(() => Promise.resolve({ isEmpty: (): boolean => false })),
     },
     BrowserWindow: {
       fromWebContents: vi.fn(() => null),
@@ -47,6 +48,9 @@ const electron = vi.hoisted(() => {
         }),
       })),
     },
+    nativeImage: {
+      createFromBuffer: vi.fn(() => ({ isEmpty: (): boolean => false })),
+    },
     net: {
       fetch: vi.fn(),
     },
@@ -64,6 +68,7 @@ vi.mock('electron', () => ({
   dialog: electron.dialog,
   ipcMain: electron.ipcMain,
   Menu: electron.Menu,
+  nativeImage: electron.nativeImage,
   net: electron.net,
   shell: electron.shell,
 }));
@@ -73,7 +78,10 @@ const DATA_DIR = path.resolve('/home/alex/data');
 
 function eventFrom(url: string | null): IpcMainInvokeEvent {
   return {
-    sender: {} as WebContents,
+    sender: {
+      isDestroyed: () => false,
+      startDrag: vi.fn(),
+    } as unknown as WebContents,
     senderFrame: url === null ? null : { url },
   } as unknown as IpcMainInvokeEvent;
 }
@@ -169,6 +177,7 @@ describe('registerIpc', () => {
       IpcChannel.revealFile,
       IpcChannel.trashFile,
       IpcChannel.trashFiles,
+      IpcChannel.dragFiles,
       IpcChannel.showFileContextMenu,
       IpcChannel.exportTags,
       IpcChannel.openTagImport,
@@ -209,7 +218,34 @@ describe('registerIpc', () => {
       await expect(invoke(channel, `${ORIGIN}/`, 0), channel).rejects.toThrow('Invalid id.');
       await expect(invoke(channel, `${ORIGIN}/`, -5), channel).rejects.toThrow('Invalid id.');
     }
+    await expect(invoke(IpcChannel.dragFiles, `${ORIGIN}/`, [])).rejects.toThrow('Invalid ids.');
+    await expect(invoke(IpcChannel.dragFiles, `${ORIGIN}/`, [1], 0)).rejects.toThrow('Invalid id.');
     expect(worker.call).not.toHaveBeenCalled();
+  });
+
+  it('starts a native file drag for trusted senders with validated ids', async () => {
+    const handler = electron.handles.get(IpcChannel.dragFiles);
+    expect(handler).toBeDefined();
+    const startDrag = vi.fn();
+    const fakeIcon = { isEmpty: () => false };
+    electron.nativeImage.createFromBuffer.mockReturnValueOnce(fakeIcon);
+    const event = {
+      sender: { isDestroyed: () => false, startDrag } as unknown as WebContents,
+      senderFrame: { url: `${ORIGIN}/` },
+    } as unknown as IpcMainInvokeEvent;
+    worker.call.mockResolvedValueOnce({
+      paths: ['/media/photos/a.jpg', '/media/photos/b.jpg'],
+      iconPng: new Uint8Array([1, 2, 3]),
+    });
+
+    await handler?.(event, [7, 8], 8);
+
+    expect(worker.call).toHaveBeenCalledWith('prepareDrag', [7, 8], 8);
+    expect(startDrag).toHaveBeenCalledWith({
+      file: '/media/photos/a.jpg',
+      files: ['/media/photos/a.jpg', '/media/photos/b.jpg'],
+      icon: fakeIcon,
+    });
   });
 
   it('picks a folder, opens and reveals files, and trashes duplicates for trusted senders', async () => {

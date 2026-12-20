@@ -20,6 +20,8 @@ export interface DesktopBridge {
   readonly trashFile: (id: number) => Promise<void>;
   /** Moves arbitrary selected files to the Trash / Recycle Bin and removes missing entries. */
   readonly trashFiles: (ids: readonly number[]) => Promise<TrashFilesResult>;
+  /** Starts a native OS file drag for `ids`, using `primaryId` (or the first) as the drag icon. */
+  readonly dragFiles: (ids: readonly number[], primaryId?: number) => Promise<void>;
   /** Shows the native context menu for the selected files and returns the chosen action, if any. */
   readonly showFileContextMenu: (
     request: FileContextMenuRequest,
@@ -54,6 +56,7 @@ export const IpcChannel = {
   revealFile: 'shell:reveal-file',
   trashFile: 'shell:trash-file',
   trashFiles: 'shell:trash-files',
+  dragFiles: 'shell:drag-files',
   showFileContextMenu: 'menu:file-context',
   exportTags: 'tags:export',
   openTagImport: 'tags:open-import',

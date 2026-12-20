@@ -333,4 +333,16 @@ describe('LibraryStore', () => {
     });
     await expect(store.trash(1)).rejects.toThrow(/^No identical copy\.$/);
   });
+
+  it('forwards non-empty file drags to the desktop bridge and ignores empty drags', async () => {
+    const dragFiles = vi.fn<DesktopBridge['dragFiles']>(() => Promise.resolve());
+    const { store } = setup({ ...fakeDesktop, dragFiles });
+
+    store.dragFiles([]);
+    expect(dragFiles).not.toHaveBeenCalled();
+
+    store.dragFiles([4, 5], 5);
+    expect(dragFiles).toHaveBeenCalledWith([4, 5], 5);
+    await settle();
+  });
 });

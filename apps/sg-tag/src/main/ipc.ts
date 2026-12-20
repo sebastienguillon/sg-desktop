@@ -9,6 +9,7 @@ import type { IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, shell } from 'electron';
 import path from 'node:path';
 import { latestFfmpegRelease } from './ffmpeg-release';
+import { createFileDragHandler } from './file-drag';
 import { exportFileName, exportTags, TAGS_EXPORT_FILTER } from './tag-transfer';
 import { trashFile, trashFiles } from './trash';
 
@@ -156,6 +157,7 @@ export function registerIpc(
 
   const ownerOf = (event: IpcMainInvokeEvent): BrowserWindow | null =>
     BrowserWindow.fromWebContents(event.sender);
+  const startFileDrag = createFileDragHandler(worker);
 
   // Where the tags dialogs open next, remembered for this session only.
   let exportFolder: string | undefined;
@@ -206,6 +208,12 @@ export function registerIpc(
   handle('trashFiles', async (_event, ids) =>
     trashFiles(worker, parseFileIds(ids), (filePath) => shell.trashItem(filePath)),
   );
+
+  handle('dragFiles', (event, rawIds, rawPrimaryId) => {
+    const ids = parseFileIds(rawIds);
+    const primaryId = rawPrimaryId === undefined ? undefined : parseFileId(rawPrimaryId);
+    return startFileDrag(event.sender, ids, primaryId);
+  });
 
   handle('showFileContextMenu', async (event, rawRequest) => {
     const request = parseContextMenuRequest(rawRequest);

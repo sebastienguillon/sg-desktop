@@ -116,4 +116,28 @@ describe('FileTile', () => {
     await fixture.whenStable();
     expect(host.querySelector('img')?.classList).toContain('loaded');
   });
+
+  it('marks online tiles draggable and keeps offline or unloaded tiles non-draggable', async () => {
+    const file = signal<FileSummary | undefined>(undefined);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: LibraryStore, useValue: { summary: () => file(), thumbnailRetry: () => 0 } },
+      ],
+    });
+    const fixture = TestBed.createComponent(FileTile);
+    fixture.componentRef.setInput('fileId', 7);
+    fixture.componentRef.setInput('index', 0);
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.getAttribute('draggable')).toBe('false');
+
+    file.set(video);
+    await fixture.whenStable();
+    expect(host.getAttribute('draggable')).toBe('false');
+
+    file.set({ ...video, offline: false });
+    await fixture.whenStable();
+    expect(host.getAttribute('draggable')).toBe('true');
+  });
 });

@@ -59,7 +59,9 @@ Four commitments define SG Tag, and future work must not trade any of them away:
 ## Capabilities and Constraints
 
 - Thumbnail grid with adjustable tile size, sorted by date modified, name or size; each tile shows
-  the file type, and a star when the file is a favorite.
+  the file type, and a star when the file is a favorite. Dragging a tile (or an already-selected
+  tile in a multi-file selection) starts a native file drag for the online files on disk, so they
+  can be dropped into web forms, browsers or other apps without modifying or moving the originals.
 - Favorites: a file is starred or not. The star on a tile (shown on hover) or on the details
   panel's preview, or `F` for the selection, adds files to the favorites or takes them out (`F`
   takes the star only when every selected file has it). `is:favorite`, or the star in the toolbar,

@@ -52,8 +52,8 @@ export interface DownloadQueueOptions {
   /** Where yt-dlp runs, and with what (see `ytDlpEnvironment`); the app's own otherwise. */
   readonly workspace?: YtDlpWorkspace;
   /**
-   * The encoding of what yt-dlp does not write in UTF-8 (see `systemEncoding`), asked when a
-   * download starts; `null` when there is none, or it is not known yet.
+   * The encoding of what yt-dlp does not write in UTF-8 (see `systemEncoding`), asked when each
+   * run of a download starts; `null` when there is none, or it is not known yet.
    */
   readonly fallbackEncoding?: () => string | null;
   /** Replaced in tests. */

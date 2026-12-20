@@ -7,8 +7,9 @@ import { classifyFailure, failureMessage, recoveryFor } from './recovery';
 const HINT =
   'Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/…';
 /**
- * YouTube's check, as yt-dlp 2026.11.23 ends on it and as it reaches Video Tool today: cut at 300
- * characters, its apostrophe damaged by the Windows console.
+ * YouTube's check as yt-dlp 2026.11.23 ends on it, cut at 300 characters, with U+FFFD for its
+ * typographic apostrophe: what a line gives when it is not read in the encoding it was written in,
+ * as this one was before yt-dlp was asked for UTF-8.
  */
 const BOT_CHECK = `[youtube] zoo: Sign in to confirm you\uFFFDre not a bot. This helps protect our community. ${HINT}`;
 /** yt-dlp says Chrome for every browser made from it. */

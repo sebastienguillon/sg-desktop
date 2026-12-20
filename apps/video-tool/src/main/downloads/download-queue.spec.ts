@@ -19,11 +19,11 @@ const URLS = ['a', 'b', 'c'].map((id) => `https://example.com/watch?v=${id}`);
 const FAKE = fileURLToPath(new URL('testing/fake-yt-dlp.ts', import.meta.url));
 
 /**
- * YouTube's check as yt-dlp 2026.11.23 ends on it, with what it adds for its own options, and as
- * it reaches Video Tool today: the apostrophe damaged by the Windows console.
+ * YouTube's check as yt-dlp 2026.11.23 ends on it, with what it adds for its own options, and its
+ * typographic apostrophe whole, as yt-dlp writes it once asked for UTF-8 (see `machineArgs`).
  */
 const BOT_CHECK =
-  '[youtube] a: Sign in to confirm you\uFFFDre not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies';
+  '[youtube] a: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies';
 /** What yt-dlp ends on when the browser is open, whichever browser made from Chrome it is. */
 const COOKIES_LOCKED =
   'Could not copy Chrome cookie database. See  https://github.com/yt-dlp/yt-dlp/issues/7271  for more info';
@@ -191,9 +191,16 @@ describe('DownloadQueue', () => {
     queue.add(URLS[1]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);
     expect(runs[0]?.options.fallbackEncoding).toBeNull();
     encoding = 'windows-1252';
-    runs[0]?.finish([]);
+    // The same download, run again by itself, asks again: it is known by then.
+    runs[0]?.fail(new YtDlpError(BOT_CHECK, []));
     await settle();
+    expect(runs[1]?.args).toContain(URLS[0]);
     expect(runs[1]?.options.fallbackEncoding).toBe('windows-1252');
+    runs[1]?.finish([]);
+    await settle();
+    // And so does the next download.
+    expect(runs[2]?.args).toContain(URLS[1]);
+    expect(runs[2]?.options.fallbackEncoding).toBe('windows-1252');
     // Without the option, there is none.
     const plain = createQueue();
     plain.queue.add(URLS[0]!, DEFAULT_DOWNLOAD_OPTIONS, FOLDER);

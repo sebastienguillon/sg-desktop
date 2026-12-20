@@ -45,8 +45,8 @@ export type DownloadFailure =
 const SITE_ERROR = /^\[([^\]\s:]+)(?::[^\]\s]+)*\] (?:\S+: )?(.*)$/s;
 /**
  * YouTube's own words, which yt-dlp passes on: "Sign in to confirm you're not a bot". Only their
- * last one: the apostrophe is a typographic one, which a Windows console may damage, and YouTube
- * rewords the rest.
+ * last one: YouTube rewords the rest, and the apostrophe is a typographic one, which comes as
+ * U+FFFD when a line is not read in the encoding it was written in.
  */
 const BOT_CHECK = /\b(?:ro)?bot\b/i;
 /** What yt-dlp quotes in an error, a path or a name: it may hold any word. */

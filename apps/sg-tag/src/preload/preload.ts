@@ -33,6 +33,10 @@ const bridge: DesktopBridge = {
   revealFile: (id) => ipcRenderer.invoke(IpcChannel.revealFile, id) as Promise<void>,
   trashFile: (id) => ipcRenderer.invoke(IpcChannel.trashFile, id) as Promise<void>,
   trashFiles: (ids) => ipcRenderer.invoke(IpcChannel.trashFiles, ids) as Promise<TrashFilesResult>,
+  dragFiles: (ids, primaryId) =>
+    (primaryId === undefined
+      ? ipcRenderer.invoke(IpcChannel.dragFiles, ids)
+      : ipcRenderer.invoke(IpcChannel.dragFiles, ids, primaryId)) as Promise<void>,
   showFileContextMenu: (request: FileContextMenuRequest) =>
     ipcRenderer.invoke(
       IpcChannel.showFileContextMenu,

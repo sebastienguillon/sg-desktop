@@ -112,6 +112,14 @@ export interface DeleteTarget {
   readonly tagged: boolean;
 }
 
+/** Present file row resolved for a native OS drag. */
+export interface DragTarget {
+  readonly id: number;
+  readonly rootId: number;
+  readonly path: string;
+  readonly thumbState: ThumbState;
+}
+
 /** Another present file with the same content hash. */
 export interface CopyRecord {
   readonly id: number;
@@ -334,6 +342,10 @@ function prepareStatements(db: Db) {
              EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = f.id) AS tagged
       FROM files f
       WHERE f.id IN (SELECT value FROM json_each(?))`),
+    dragTargets: db.prepare<[string], DragTargetRow>(`
+      SELECT id, root_id AS rootId, path, thumb_state AS thumbState
+      FROM files
+      WHERE missing_since IS NULL AND id IN (SELECT value FROM json_each(?))`),
     missingBySize: db.prepare<[number], MissingCandidate>(`
       SELECT id, path, file_id AS fileId, mtime_ms AS mtimeMs, fingerprint,
              missing_since AS missingSince
@@ -590,6 +602,14 @@ export class FilesRepository {
       return [];
     }
     return this.statements.deleteTargets.all(jsonIds(ids)).map(toDeleteTarget);
+  }
+
+  /** Present files among `ids` with their paths and thumbnail state, for native drag-out. */
+  dragTargets(ids: readonly number[]): DragTarget[] {
+    if (ids.length === 0) {
+      return [];
+    }
+    return this.statements.dragTargets.all(jsonIds(ids)).map(toDragTarget);
   }
 
   /**
@@ -885,6 +905,13 @@ interface ThumbInfoRow {
   missing: number;
 }
 
+interface DragTargetRow {
+  id: number;
+  rootId: number;
+  path: string;
+  thumbState: number;
+}
+
 function toParams(record: FileRecord): FileRecordParams {
   return { ...record };
 }
@@ -940,6 +967,15 @@ function toDeleteTarget(row: DeleteTargetRow): DeleteTarget {
     missing: row.missing === 1,
     favorite: row.favorite === 1,
     tagged: row.tagged === 1,
+  };
+}
+
+function toDragTarget(row: DragTargetRow): DragTarget {
+  return {
+    id: row.id,
+    rootId: row.rootId,
+    path: row.path,
+    thumbState: row.thumbState as ThumbState,
   };
 }
 

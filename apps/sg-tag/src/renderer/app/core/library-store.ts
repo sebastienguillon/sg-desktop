@@ -287,6 +287,16 @@ export class LibraryStore {
     });
   }
 
+  /** Starts a native OS drag for `ids` so the user can drop them into another app or web form. */
+  dragFiles(ids: readonly number[], primaryId?: number): void {
+    if (ids.length === 0) {
+      return;
+    }
+    this.desktop.dragFiles(ids, primaryId).catch((error: unknown) => {
+      log.warn('Cannot drag files:', error);
+    });
+  }
+
   /** Moves a file that has an identical copy to the Trash; rejects with a readable message. */
   async trash(id: number): Promise<void> {
     try {

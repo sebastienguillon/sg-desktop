@@ -1,5 +1,6 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
+import type { DesktopBridge } from '@shared/desktop-api';
 import type { FileSummary } from '@shared/model';
 import { DESKTOP } from '../../core/desktop';
 import { LibraryStore } from '../../core/library-store';
@@ -7,7 +8,7 @@ import { WorkerClient } from '../../core/worker-client';
 import { FakeWorkerClient, fakeDesktop, settle } from '../../testing/fake-worker-client';
 import { FileGrid } from './file-grid';
 
-function summary(id: number): FileSummary {
+function summary(id: number, overrides: Partial<FileSummary> = {}): FileSummary {
   return {
     id,
     name: `file-${id}.jpg`,
@@ -20,6 +21,7 @@ function summary(id: number): FileSummary {
     durationMs: null,
     offline: false,
     favorite: false,
+    ...overrides,
   };
 }
 
@@ -27,13 +29,18 @@ describe('FileGrid', () => {
   let fixture: ComponentFixture<FileGrid>;
   let host: HTMLElement;
   let store: LibraryStore;
+  let dragFilesSpy: ReturnType<typeof vi.fn<DesktopBridge['dragFiles']>>;
 
   const render = async (): Promise<void> => {
     await settle();
     await fixture.whenStable();
   };
 
-  const setup = async (platform: string, ids = [10, 11, 12, 13, 14, 15, 16, 17]): Promise<void> => {
+  const setup = async (
+    platform: string,
+    ids = [10, 11, 12, 13, 14, 15, 16, 17],
+    offlineIds: ReadonlySet<number> = new Set(),
+  ): Promise<void> => {
     Object.defineProperty(Element.prototype, 'scrollTo', {
       configurable: true,
       value(this: Element, to: ScrollToOptions) {
@@ -59,11 +66,22 @@ describe('FileGrid', () => {
     );
     const worker = new FakeWorkerClient();
     worker.respond('search', () => ({ ids: Int32Array.from(ids), elapsedMs: 1 }));
-    worker.respond('getFiles', (requested) => requested.map((id) => summary(id)));
+    worker.respond('getFiles', (requested) =>
+      requested.map((id) => summary(id, { offline: offlineIds.has(id) })),
+    );
+    dragFilesSpy = vi.fn<DesktopBridge['dragFiles']>(() => Promise.resolve());
     TestBed.configureTestingModule({
       providers: [
         { provide: WorkerClient, useValue: worker },
-        { provide: DESKTOP, useValue: { ...fakeDesktop, platform } },
+        {
+          provide: DESKTOP,
+          useValue: {
+            ...fakeDesktop,
+            platform,
+            dragFiles: (dragIds: readonly number[], primaryId?: number) =>
+              dragFilesSpy(dragIds, primaryId),
+          },
+        },
       ],
     });
     store = TestBed.inject(LibraryStore);
@@ -259,5 +277,53 @@ describe('FileGrid', () => {
     await render();
     expect(emptyMenu.defaultPrevented).toBe(false);
     expect(menus).toBe(2);
+  });
+
+  it('starts a native drag for a single unselected tile or the whole multi-selection, skipping offline tiles and the favorite star', async () => {
+    await setup('win32', [10, 11, 12, 13, 14], new Set([13]));
+    const drag = (target: Element): Event => {
+      const event = new Event('dragstart', { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event;
+    };
+
+    // Dragging an unselected online tile selects it and starts a native drag for it.
+    await clickTile(0);
+    await clickTile(1, { ctrlKey: true });
+    expect(selected()).toEqual([10, 11]);
+
+    const singleDrag = drag(tile(2));
+    await render();
+    expect(singleDrag.defaultPrevented).toBe(true);
+    expect(selected()).toEqual([12]);
+    expect(dragFilesSpy).toHaveBeenLastCalledWith([12], 12);
+
+    // Dragging an already-selected tile preserves the multi-selection and drags every selected file.
+    await clickTile(4, { ctrlKey: true });
+    expect(selected()).toEqual([12, 14]);
+    const multiDrag = drag(tile(4));
+    await render();
+    expect(multiDrag.defaultPrevented).toBe(true);
+    expect(selected()).toEqual([12, 14]);
+    expect(dragFilesSpy).toHaveBeenLastCalledWith([12, 14], 14);
+    expect(dragFilesSpy).toHaveBeenCalledTimes(2);
+
+    // Dragging an offline tile prevents the default browser drag and starts nothing.
+    const offlineDrag = drag(tile(3));
+    expect(offlineDrag.defaultPrevented).toBe(true);
+    expect(dragFilesSpy).toHaveBeenCalledTimes(2);
+
+    // Dragging starting on the favorite star cancels drag without altering selection.
+    const star = tile(0).querySelector<HTMLElement>('[data-favorite]')!;
+    star.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    const starDrag = drag(tile(0));
+    expect(starDrag.defaultPrevented).toBe(true);
+    expect(selected()).toEqual([12, 14]);
+    expect(dragFilesSpy).toHaveBeenCalledTimes(2);
+
+    // Dragging empty grid space starts nothing.
+    const emptyDrag = drag(viewport());
+    expect(emptyDrag.defaultPrevented).toBe(false);
+    expect(dragFilesSpy).toHaveBeenCalledTimes(2);
   });
 });

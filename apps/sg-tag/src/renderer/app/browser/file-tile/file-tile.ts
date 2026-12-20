@@ -12,6 +12,7 @@ import { LibraryStore } from '../../core/library-store';
     role: 'option',
     '[id]': 'domId()',
     '[attr.data-index]': 'index()',
+    '[attr.draggable]': "draggable() ? 'true' : 'false'",
     '[attr.aria-selected]': 'selected()',
     '[attr.aria-label]': 'label()',
     '[class.selected]': 'selected()',
@@ -28,6 +29,10 @@ export class FileTile {
   readonly focused = input(false);
 
   protected readonly file = computed(() => this.store.summary(this.fileId()));
+  protected readonly draggable = computed(() => {
+    const file = this.file();
+    return file !== undefined && !file.offline;
+  });
   protected readonly domId = computed(() => `file-${this.fileId()}`);
   protected readonly label = computed(() => {
     const file = this.file();

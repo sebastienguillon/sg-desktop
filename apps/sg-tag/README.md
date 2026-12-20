@@ -8,7 +8,8 @@
 Tag and retrieve the images and videos on your computer, fast. macOS, Windows and Linux.
 
 - Indexes every image and video below the library folders you choose, and keeps the index live.
-- Virtualized thumbnail grid with adjustable size; the type of each file is shown on its tile.
+- Virtualized thumbnail grid with adjustable size; the type of each file is shown on its tile. Drag
+  a tile or a multi-file selection out of the grid into web forms, browsers or other apps.
 - Videos play in the details panel when Chromium can decode them (H.264, VP9, AV1, and HEVC where
   the platform decodes it); Open hands any other format to the system player.
 - Search names, folders, tags and text from the chosen classification catalog as you type.

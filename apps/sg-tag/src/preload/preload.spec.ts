@@ -77,6 +77,12 @@ describe('preload', () => {
     await bridge.trashFiles([12, 13]);
     expect(electron.ipcRenderer.invoke).toHaveBeenCalledWith(IpcChannel.trashFiles, [12, 13]);
 
+    await bridge.dragFiles([12]);
+    expect(electron.ipcRenderer.invoke).toHaveBeenCalledWith(IpcChannel.dragFiles, [12]);
+
+    await bridge.dragFiles([12, 13], 13);
+    expect(electron.ipcRenderer.invoke).toHaveBeenCalledWith(IpcChannel.dragFiles, [12, 13], 13);
+
     const menuRequest = {
       count: 2,
       canOpen: false,

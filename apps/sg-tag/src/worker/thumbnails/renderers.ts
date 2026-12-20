@@ -72,6 +72,21 @@ export async function encodeThumbnail(png: Uint8Array, target: string): Promise<
   await sharp(png).webp(WEBP).toFile(target);
 }
 
+/** Max edge in pixels for native drag-out preview icons. */
+const DRAG_ICON_EDGE = 96;
+
+/** Scales a cached WebP thumbnail into a small PNG for Electron's `startDrag` icon. */
+export async function renderDragIcon(
+  thumbnailPath: string,
+  edge = DRAG_ICON_EDGE,
+): Promise<Uint8Array> {
+  const png = await sharp(thumbnailPath, { failOn: 'none' })
+    .resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true })
+    .png({ compressionLevel: 1 })
+    .toBuffer();
+  return new Uint8Array(png);
+}
+
 async function extractFrame(
   ffmpeg: string,
   source: string,

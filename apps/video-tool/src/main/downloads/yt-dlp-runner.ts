@@ -6,6 +6,7 @@ import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { errorCode, removeFile, removeFileSync } from '../media/output-files';
 import { CanceledError, stopProcess } from '../media/runner';
+import { LineDecoder } from './output-encoding';
 
 const log = createLogger('yt-dlp-runner');
 
@@ -69,6 +70,11 @@ export interface YtDlpRunOptions {
   /** Extra environment variables, over `process.env` and the UTF-8 ones. */
   readonly env?: Readonly<Record<string, string>>;
   /**
+   * The encoding of the lines yt-dlp does not write in UTF-8, as a `TextDecoder` label: the
+   * system's (see `systemEncoding`). Without one, what is not UTF-8 in them becomes U+FFFD.
+   */
+  readonly fallbackEncoding?: string | null;
+  /**
    * Its working folder, which should be one only Video Tool writes to: yt-dlp reads a `yt-dlp.conf`
    * it finds there, whose options (`--exec` among them) would apply to every download.
    */
@@ -103,6 +109,11 @@ export function machineArgs(ffmpegDir: string | null): string[] {
     // download must happen whatever is printed, and its progress be printed in quiet mode too. A
     // pipe gets no colors.
     ...['--quiet', '--no-simulate', '--progress', '--newline'],
+    // yt-dlp writes its errors and warnings in UTF-8, whatever the system's encoding: on Windows,
+    // its release executables would write them in the system's code page, and leave out the
+    // characters it lacks. Only what it prints changes, never the name of a file. What Python
+    // itself prints stays as it was: see `LineDecoder`.
+    ...['--encoding', 'utf-8'],
     // The progress dictionaries, without the video's: always valid JSON, unknowns left out.
     ...['--progress-template', `download:${PREFIX}progress %(progress)j`],
     // With the file each step works on, to know what it writes (`null` when yt-dlp has none).
@@ -146,7 +157,8 @@ export function runYtDlp(
       windowsHide: true,
       // Elsewhere than on Windows, its own process group, which takes ffmpeg along when stopped.
       detached: process.platform !== 'win32',
-      // Titles and paths of any script come through intact, rather than in the Windows code page.
+      // With these, a yt-dlp run by an installed Python (pip, pipx, Homebrew) writes UTF-8, all
+      // of it. The release executables ignore them since 2024.07: see `machineArgs`, `LineDecoder`.
       env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', ...options.env },
       ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     });
@@ -173,14 +185,28 @@ export function runYtDlp(
         options.onEvent(event);
       }
     };
-    const stdout = new YtDlpOutputParser();
+    /** Reads a stream's bytes: whole lines, each in its encoding, whose events are handled. */
+    const reader = (parser: YtDlpOutputParser) => {
+      const decoder = new LineDecoder(options.fallbackEncoding ?? null);
+      return {
+        push: (chunk: Uint8Array): void => {
+          handle(parser.push(decoder.push(chunk)));
+        },
+        end: (): void => {
+          handle([...parser.push(decoder.end()), ...parser.end()]);
+        },
+      };
+    };
+    const stdout = reader(new YtDlpOutputParser());
     // yt-dlp prints the postprocessing progress on stderr, as anything else it shows in quiet mode.
-    const stderr = new YtDlpOutputParser((line) => {
-      stderrLines.push(line);
-      if (stderrLines.length > STDERR_LINES) {
-        stderrLines.shift();
-      }
-    });
+    const stderr = reader(
+      new YtDlpOutputParser((line) => {
+        stderrLines.push(line);
+        if (stderrLines.length > STDERR_LINES) {
+          stderrLines.shift();
+        }
+      }),
+    );
 
     if (child.pid !== undefined) {
       options.onKillNow?.(() => {
@@ -206,14 +232,8 @@ export function runYtDlp(
       }
     };
 
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      handle(stdout.push(chunk));
-    });
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (chunk: string) => {
-      handle(stderr.push(chunk));
-    });
+    child.stdout.on('data', stdout.push);
+    child.stderr.on('data', stderr.push);
     child.on('error', (error) => {
       spawnError = error;
       if (child.pid === undefined) {
@@ -226,8 +246,8 @@ export function runYtDlp(
       if (child.pid === undefined) {
         return;
       }
-      handle(stdout.end());
-      handle(stderr.end());
+      stdout.end();
+      stderr.end();
       let error: Error;
       if (signal.aborted) {
         error = new CanceledError();
@@ -564,12 +584,22 @@ export function ytDlpErrorSummary(stderr: string): string | null {
       const message = pattern.exec(line)?.[1]?.trim();
       if (message !== undefined && message !== '') {
         return message.length > MAX_MESSAGE
-          ? `${message.slice(0, MAX_MESSAGE - 1).trimEnd()}…`
+          ? `${cut(message, MAX_MESSAGE - 1).trimEnd()}…`
           : message;
       }
     }
   }
   return null;
+}
+
+/**
+ * The start of `message`, `length` long at most, never ending inside a character: one outside the
+ * Basic Multilingual Plane (an emoji, say) takes two units of a string, and half of it shows as
+ * U+FFFD.
+ */
+function cut(message: string, length: number): string {
+  const last = message.charCodeAt(length - 1);
+  return message.slice(0, last >= 0xd800 && last <= 0xdbff ? length - 1 : length);
 }
 
 /**

@@ -215,7 +215,7 @@ describe('AudioLibrary', () => {
   });
 
   it('aborts in-flight probes on dispose and supports a deferred probe factory', async () => {
-    let seenSignal: AbortSignal | undefined;
+    const started = Promise.withResolvers<AbortSignal | undefined>();
     const deferred = Promise.withResolvers<ProbeAudio | null>();
     const library = create({
       saved: [{ id: 's', path: song, suffix: 'Été' }],
@@ -225,12 +225,13 @@ describe('AudioLibrary', () => {
     deferred.resolve(
       (_file, signal) =>
         new Promise((_resolve, reject) => {
-          seenSignal = signal;
+          started.resolve(signal);
           signal?.addEventListener('abort', () => reject(new Error('Aborted')));
         }),
     );
-    await nextTick();
-    await nextTick();
+    // The probe starts after a real look at the file: wait for it, however long the disk takes, or
+    // for the refresh to end without it.
+    const seenSignal = await Promise.race([started.promise, refreshing.then(() => undefined)]);
     expect(seenSignal?.aborted).toBe(false);
     library.dispose();
     expect(seenSignal?.aborted).toBe(true);

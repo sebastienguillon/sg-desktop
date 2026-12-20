@@ -358,6 +358,7 @@ describe('YtDlpLocator', () => {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
+    const started = Promise.withResolvers<undefined>();
     let searches = 0;
     const locator = new YtDlpLocator({
       jsRuntimeDirs: [],
@@ -367,6 +368,7 @@ describe('YtDlpLocator', () => {
         if (args[0] === '--version') {
           const search = ++searches;
           events.push(`start ${String(search)}`);
+          started.resolve(undefined);
           if (search === 1) {
             await held;
           }
@@ -380,6 +382,10 @@ describe('YtDlpLocator', () => {
     const second = locator.refresh();
     // While the second search waits, asking for the status waits for it too.
     const latest = locator.status();
+    // The first search runs yt-dlp after a real look for its file: wait for that, however long the
+    // disk takes, or for the search to end without it. Then leave the time a second search would
+    // need to run it too, if it did not wait for the first.
+    await Promise.race([started.promise, first]);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(events).toEqual(['start 1']);
     release();
@@ -422,6 +428,7 @@ describe('YtDlpLocator', () => {
     const managedDir = folder('bin');
     executable(managedDir);
     const signals: AbortSignal[] = [];
+    const started = Promise.withResolvers<undefined>();
     const locator = new YtDlpLocator({
       managedDir,
       searchDirs: [],
@@ -430,13 +437,16 @@ describe('YtDlpLocator', () => {
         if (signal) {
           signals.push(signal);
         }
+        started.resolve(undefined);
         return new Promise<string>((_resolve, reject) => {
           signal?.addEventListener('abort', () => reject(new Error('Aborted')));
         });
       },
     });
     const pending = locator.status();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    // A probe starts after a real look for the file: wait for it, however long the disk takes, or
+    // for the search to end without one.
+    await Promise.race([started.promise, pending]);
     expect(signals.length).toBeGreaterThan(0);
     locator.dispose();
     expect(signals.every((signal) => signal.aborted)).toBe(true);

@@ -27,6 +27,8 @@ describe('machineArgs', () => {
       '--no-simulate',
       '--progress',
       '--newline',
+      '--encoding',
+      'utf-8',
       '--progress-template',
       'download:[video-tool] progress %(progress)j',
       '--progress-template',
@@ -255,6 +257,15 @@ describe('ytDlpErrorSummary', () => {
     expect(ytDlpErrorSummary('WARNING: only a warning\nERROR:   \n')).toBeNull();
     expect(ytDlpErrorSummary('')).toBeNull();
   });
+
+  it('never cuts inside a character that takes two units of the string', () => {
+    // The emoji is the 299th and 300th units: a cut after the 299th would leave half of it.
+    const cut = ytDlpErrorSummary(`ERROR: ${'x'.repeat(298)}🎬 and the rest`);
+    expect(cut).toBe(`${'x'.repeat(298)}…`);
+    const whole = ytDlpErrorSummary(`ERROR: ${'x'.repeat(297)}🎬 and the rest`);
+    expect(whole).toBe(`${'x'.repeat(297)}🎬…`);
+    expect(whole).toHaveLength(300);
+  });
 });
 
 describe('runYtDlp', () => {
@@ -283,9 +294,16 @@ describe('runYtDlp', () => {
       },
       env: { ...options.env, [FAKE_STEPS_VARIABLE]: JSON.stringify(steps) },
       ...(options.onKillNow === undefined ? {} : { onKillNow: options.onKillNow }),
+      ...(options.fallbackEncoding === undefined
+        ? {}
+        : { fallbackEncoding: options.fallbackEncoding }),
     });
     return { run, events };
   }
+
+  /** The bytes of `text` for a bytes step: in UTF-8, or one byte per character (`latin1`). */
+  const hex = (text: string, encoding: 'utf8' | 'latin1' = 'utf8'): string =>
+    Buffer.from(text, encoding).toString('hex');
 
   const title = 'Vidéo 日本';
   const progress = (tmpFile: string) =>
@@ -371,6 +389,83 @@ describe('runYtDlp', () => {
       files: [saved],
     });
     expect(existsSync(part)).toBe(false);
+  });
+
+  it('reads the error of a yt-dlp asked for UTF-8, every character of it, split inside one', async () => {
+    const message =
+      '[youtube] aaaaaaaaaaa: Sign in to confirm you’re not a bot. Vidéo 日本 🎬 is not available';
+    const error = `ERROR: ${message}\n`;
+    // Split after the first of the three bytes of “’”, as a pipe may.
+    const split = Buffer.byteLength(error.slice(0, error.indexOf('’'))) + 1;
+    for (const fallbackEncoding of [null, 'windows-1252']) {
+      const { run } = fake(
+        [
+          { errBytes: hex('WARNING: [youtube] Vidéo 日本: Some formats may be missing\n') },
+          { errBytes: hex(error), split },
+          { exit: 1 },
+        ],
+        { fallbackEncoding },
+      );
+      await expect(run).rejects.toThrow(new YtDlpError(message, []));
+    }
+  });
+
+  it('reads what the Python of yt-dlp writes in the code page of Windows, when told which', async () => {
+    // As yt-dlp.exe 2026.11.23 refuses an option, in Western Europe: code page 1252, where “é” is
+    // the byte E9 and “’” the byte 92, neither valid UTF-8, with escapes for what it lacks.
+    const refusal = [
+      'Usage: yt-dlp.exe [OPTIONS] URL [URL...]',
+      '',
+      'yt-dlp.exe: error: invalid default output template "C:\\Vid\xe9os \x92 \\u65e5\\u672c\\%(title)z.%(ext)s": unsupported format character \'z\' (0x7a) at index 23',
+      '',
+    ].join('\r\n');
+    const steps: FakeStep[] = [
+      // Its own lines, in UTF-8, come on the same stream.
+      { errBytes: hex('WARNING: [generic] Vidéo ’ 日本: Falling back on generic information\n') },
+      { errBytes: hex(refusal, 'latin1'), split: refusal.indexOf('\xe9') },
+      { exit: 2 },
+    ];
+    await expect(fake(steps, { fallbackEncoding: 'windows-1252' }).run).rejects.toThrow(
+      new YtDlpError(
+        'invalid default output template "C:\\Vidéos ’ \\u65e5\\u672c\\%(title)z.%(ext)s": unsupported format character \'z\' (0x7a) at index 23',
+        [],
+      ),
+    );
+    // Without it, what is not UTF-8 cannot be read.
+    await expect(fake(steps).run).rejects.toThrow(
+      new YtDlpError(
+        'invalid default output template "C:\\Vid\uFFFDos \uFFFD \\u65e5\\u672c\\%(title)z.%(ext)s": unsupported format character \'z\' (0x7a) at index 23',
+        [],
+      ),
+    );
+  });
+
+  it('reads the last line of each stream, though it has no line break', async () => {
+    const saved = file('no line break.mp4');
+    const { run } = fake(
+      [
+        { outBytes: hex(`${P}file ${JSON.stringify(saved)}`) },
+        { errBytes: hex('yt-dlp.exe: error: no such option: --n\xe9-such-\x92', 'latin1') },
+        { exit: 2 },
+      ],
+      { fallbackEncoding: 'windows-1252' },
+    );
+    await expect(run).rejects.toThrow(new YtDlpError('no such option: --né-such-’', [saved]));
+  });
+
+  it('reads each stream by itself, a line of one unfinished while the other writes', async () => {
+    const saved = file('by itself.mp4');
+    const { run } = fake([
+      { errBytes: hex('ERROR: [generic] Vidéo ’: the first half,') },
+      { wait: 100 },
+      { out: `${P}file ${JSON.stringify(saved)}` },
+      { wait: 100 },
+      { errBytes: hex(' and the second\n') },
+      { exit: 1 },
+    ]);
+    await expect(run).rejects.toThrow(
+      new YtDlpError('[generic] Vidéo ’: the first half, and the second', [saved]),
+    );
   });
 
   it('deletes the formats it completed for a video it did not save, never a video it saved', async () => {

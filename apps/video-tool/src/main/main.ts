@@ -18,6 +18,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { AudioLibrary } from './audio-library';
 import { DownloadQueue } from './downloads/download-queue';
+import { systemEncoding } from './downloads/output-encoding';
 import type { YtDlpWorkspace } from './downloads/yt-dlp';
 import { emptyWorkspace, YtDlpLocator, ytDlpEnvironment } from './downloads/yt-dlp';
 import { removeUnfinishedInstalls } from './downloads/yt-dlp-release';
@@ -125,6 +126,11 @@ async function main(): Promise<void> {
   void ytDlp.status();
   void removeUnfinishedInstalls(managedDir);
   const installs = new YtDlpInstalls();
+  // What yt-dlp does not write in UTF-8 is in the system's encoding: asked in the background too.
+  let fallbackEncoding: string | null = null;
+  void systemEncoding().then((encoding) => {
+    fallbackEncoding = encoding;
+  });
 
   const startupAbort = new AbortController();
   // Looked for in the background, from the start: cached by binary fingerprint on unchanged
@@ -161,6 +167,7 @@ async function main(): Promise<void> {
     // yt-dlp merges and converts with the treatments' ffmpeg; without one, it looks for its own.
     ffmpegDir: () => (currentTools === null ? null : path.dirname(currentTools.ffmpeg)),
     workspace,
+    fallbackEncoding: () => fallbackEncoding,
     onChange: (items) => {
       broadcast(IpcChannel.downloadsChanged, items);
     },

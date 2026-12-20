@@ -51,6 +51,11 @@ export interface DownloadQueueOptions {
   readonly onChange: (items: readonly DownloadItem[]) => void;
   /** Where yt-dlp runs, and with what (see `ytDlpEnvironment`); the app's own otherwise. */
   readonly workspace?: YtDlpWorkspace;
+  /**
+   * The encoding of what yt-dlp does not write in UTF-8 (see `systemEncoding`), asked when a
+   * download starts; `null` when there is none, or it is not known yet.
+   */
+  readonly fallbackEncoding?: () => string | null;
   /** Replaced in tests. */
   readonly run?: typeof runYtDlp;
   /** The system, for what a failure tells the user to do; this one otherwise. */
@@ -378,6 +383,7 @@ export class DownloadQueue {
       ...(this.options.workspace === undefined
         ? {}
         : { cwd: this.options.workspace.cwd, env: this.options.workspace.env }),
+      fallbackEncoding: this.options.fallbackEncoding?.() ?? null,
     });
   }
 

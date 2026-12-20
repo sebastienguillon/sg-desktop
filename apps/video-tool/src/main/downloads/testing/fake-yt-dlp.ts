@@ -11,6 +11,13 @@ export type FakeStep =
   | { readonly out: string; readonly split?: number }
   /** A line on stderr. */
   | { readonly err: string }
+  /**
+   * Bytes on stdout, in hexadecimal, as they are: whatever their encoding, with a line break only
+   * if they hold one; with `split`, written in two at that byte, a moment apart.
+   */
+  | { readonly outBytes: string; readonly split?: number }
+  /** The same, on stderr. */
+  | { readonly errBytes: string; readonly split?: number }
   /** An `info` event whose title is that environment variable (`null` when it is not set). */
   | { readonly echoEnv: string }
   /** A `file` event whose path is the arguments this script was given, joined by `|`. */
@@ -39,19 +46,26 @@ function write(fd: number, bytes: Uint8Array): void {
   }
 }
 
+/** Writes `bytes`, in two at `split` when given, a moment apart: the reader gets two chunks. */
+async function writeSplit(fd: number, bytes: Uint8Array, split = bytes.length): Promise<void> {
+  write(fd, bytes.subarray(0, split));
+  if (split < bytes.length) {
+    await sleep(50);
+    write(fd, bytes.subarray(split));
+  }
+}
+
 const encoder = new TextEncoder();
 const steps = JSON.parse(process.env[FAKE_STEPS_VARIABLE] ?? '[]') as FakeStep[];
 for (const step of steps) {
   if ('out' in step) {
-    const bytes = encoder.encode(`${step.out}\n`);
-    const split = step.split ?? bytes.length;
-    write(STDOUT, bytes.subarray(0, split));
-    if (split < bytes.length) {
-      await sleep(50);
-      write(STDOUT, bytes.subarray(split));
-    }
+    await writeSplit(STDOUT, encoder.encode(`${step.out}\n`), step.split);
   } else if ('err' in step) {
     write(STDERR, encoder.encode(`${step.err}\n`));
+  } else if ('outBytes' in step) {
+    await writeSplit(STDOUT, Buffer.from(step.outBytes, 'hex'), step.split);
+  } else if ('errBytes' in step) {
+    await writeSplit(STDERR, Buffer.from(step.errBytes, 'hex'), step.split);
   } else if ('echoEnv' in step) {
     const title = process.env[step.echoEnv] ?? null;
     write(STDOUT, encoder.encode(`${PREFIX}info ${JSON.stringify({ title })}\n`));

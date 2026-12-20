@@ -31,7 +31,7 @@ export class DownloadRow {
   /** Remove was asked for: the list removes it, and moves the focus. */
   readonly removeRequested = output();
   /**
-   * Cancel and Retry give way to other buttons once the download changes state: the list moves the
+   * Cancel gives way to Remove, and Retry goes, once the download changes state: the list moves the
    * focus to the row first, so that it is not lost.
    */
   readonly rowFocusRequested = output();

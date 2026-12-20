@@ -197,8 +197,9 @@ is not an `http:` or `https:` link is refused. Any site yt-dlp supports works.
 Downloads run one at a time, in the order they were added. Each one shows its title once yt-dlp
 knows it, its progress, speed and the time left, then the file it saved, which opens in its default
 app or shows in Explorer, Finder or the file manager. A playlist is one download, its videos one
-after the other (`Video 3 of 12`). Cancel or remove a download at any time, and run a failed or
-canceled one again, with the options it had. The list lasts as long as the app runs.
+after the other (`Video 3 of 12`). Cancel or remove a download at any time. One that failed or was
+canceled has **Retry** beside its status: it runs again with the options it had when it was added,
+not with the ones shown now. The list lasts as long as the app runs.
 
 The options, under the link, are kept from one session to the next; Hide folds them away under
 their command. With their defaults, the command is the plain one, with your Videos folder:
@@ -221,11 +222,11 @@ yt-dlp --impersonate chrome -o "%USERPROFILE%\Videos\%(title)s.%(ext)s" <URL>
 | File name                        | `%(title)s.%(ext)s` | The rest of `-o`: a yt-dlp [output template](https://github.com/yt-dlp/yt-dlp#output-template), which may name subfolders, but neither a full path nor `..`                                                                                                                           |
 
 The Command box shows the command for the link typed, ready to copy. Video Tool adds options of its
-own, to follow the progress (`--progress-template`, `--print`, `--newline`…) and to note what a
-download saved (`--download-archive`), and points yt-dlp to
-the ffmpeg it found (`--ffmpeg-location`), which yt-dlp needs to merge a video with its audio, to
-convert and to embed: without it, the Download tool says so, as downloads may then be of lower
-quality. A `%` or a `$` in the folder is written so that yt-dlp keeps it as it is (`%%`,
+own, to follow the progress (`--progress-template`, `--print`, `--newline`…), to get what yt-dlp
+says in UTF-8 (`--encoding utf-8`) and to note what a download saved (`--download-archive`), and
+points yt-dlp to the ffmpeg it found (`--ffmpeg-location`), which yt-dlp needs to merge a video with
+its audio, to convert and to embed: without it, the Download tool says so, as downloads may then be
+of lower quality. A `%` or a `$` in the folder is written so that yt-dlp keeps it as it is (`%%`,
 `%(dollar|$)s`), rather than reading a template field or an environment variable in it.
 Impersonation needs a yt-dlp built with curl_cffi, as its release executables are (Video Tool's own
 copy included): Settings lists the browsers this one can pass for, and Download says when it cannot
@@ -473,7 +474,10 @@ Renderer (Angular 22)  ──window.videoTool──▶  Main process (Electron)
   lines it asks yt-dlp to print (progress, titles, the files saved), and deletes what a download
   that does not finish was writing. It finds yt-dlp at launch, in the background, and asks GitHub
   for its latest release, or downloads it, only when the user asks, as it asks ffmpeg.org for the
-  latest FFmpeg release, through Electron's `net.fetch`, which follows the system's proxy.
+  latest FFmpeg release, through Electron's `net.fetch`, which follows the system's proxy. On
+  Windows it also reads the system's ANSI code page in the registry at launch, in the background
+  (`reg query`): what yt-dlp does not write in UTF-8, such as an option its Python refuses, is read
+  in it.
 - **Preload** (`src/preload`): exposes the typed bridge as `window.videoTool`; the renderer is
   sandboxed, without Node.js.
 - **Renderer** (`src/renderer`): standalone components, signals, zoneless, OnPush (the v22

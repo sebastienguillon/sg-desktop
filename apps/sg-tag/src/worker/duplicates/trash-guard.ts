@@ -129,8 +129,10 @@ export class TrashGuard {
       return null;
     }
     const disk = await statFile(file.path);
+    if (disk === null) {
+      return null;
+    }
     const unchanged =
-      disk !== null &&
       disk.size === file.size &&
       disk.mtimeMs === file.mtimeMs &&
       (file.fileId === null || inodeOf(disk.fileId) === inodeOf(file.fileId));

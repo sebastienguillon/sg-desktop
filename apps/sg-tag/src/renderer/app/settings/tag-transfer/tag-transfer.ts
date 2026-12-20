@@ -129,7 +129,7 @@ export class TagTransfer {
   /** A classification catalog is chosen, and can be read. */
   protected readonly canImportCatalog = computed(() => {
     const status = this.catalogs.status.hasValue() ? this.catalogs.status.value() : null;
-    return status !== null && status.error === null;
+    return status?.error === null;
   });
   /** What was last imported from: its button gets the focus back. */
   private lastKind: TagImportKind = 'tags';

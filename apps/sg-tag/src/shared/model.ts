@@ -667,6 +667,10 @@ export interface Settings {
   readonly sort: SortOrder;
   /** Width of the details sidebar, in CSS pixels. */
   readonly sidebarWidth: number;
+  /** The volume every video starts at, from 0 to 1: the last one set on any video. */
+  readonly videoVolume: number;
+  /** Whether every video starts muted: as the last video was left. */
+  readonly videoMuted: boolean;
 }
 
 /** ffmpeg or ffprobe, as the indexer found it. */
@@ -803,4 +807,6 @@ export const DEFAULT_SETTINGS: Settings = {
   tileSize: 176,
   sort: { field: 'modified', direction: 'desc' },
   sidebarWidth: 300,
+  videoVolume: 1,
+  videoMuted: false,
 };

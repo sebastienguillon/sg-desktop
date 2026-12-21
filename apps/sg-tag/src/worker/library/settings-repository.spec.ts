@@ -22,6 +22,45 @@ describe('SettingsRepository', () => {
     );
   });
 
+  it('keeps the video volume between 0 and 1, and reads anything else as the default', () => {
+    const settings = new SettingsRepository(createTestLibrary().db);
+    expect(settings.update({ videoVolume: 0.35, videoMuted: true })).toEqual({
+      ...DEFAULT_SETTINGS,
+      videoVolume: 0.35,
+      videoMuted: true,
+    });
+    expect(settings.update({ videoVolume: 1.5 }).videoVolume).toBe(1);
+    expect(settings.update({ videoVolume: -0.2 }).videoVolume).toBe(0);
+    expect(settings.update({ videoVolume: Number.NaN }).videoVolume).toBe(
+      DEFAULT_SETTINGS.videoVolume,
+    );
+    expect(settings.get().videoMuted).toBe(true);
+    expect(
+      settings.update({ videoVolume: '0.5', videoMuted: 'yes' } as unknown as Partial<Settings>),
+    ).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('reads the video volume back as saved, and a stored volume it cannot use as the nearest it can', () => {
+    const { db } = createTestLibrary();
+    new SettingsRepository(db).update({ videoVolume: 0.35 });
+    new SettingsRepository(db).update({ videoMuted: true });
+    expect(new SettingsRepository(db).get()).toEqual({
+      ...DEFAULT_SETTINGS,
+      videoVolume: 0.35,
+      videoMuted: true,
+    });
+
+    const store = (value: unknown): void => {
+      db.prepare("REPLACE INTO settings (key, value) VALUES ('videoVolume', ?)").run(
+        JSON.stringify(value),
+      );
+    };
+    store(-0.5);
+    expect(new SettingsRepository(db).get().videoVolume).toBe(0);
+    store('loud');
+    expect(new SettingsRepository(db).get().videoVolume).toBe(DEFAULT_SETTINGS.videoVolume);
+  });
+
   it('keeps the latest tags export, which settings updates cannot write', () => {
     const { db } = createTestLibrary();
     const settings = new SettingsRepository(db);

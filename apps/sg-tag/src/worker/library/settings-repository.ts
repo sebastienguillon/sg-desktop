@@ -37,6 +37,8 @@ export class SettingsRepository {
       tileSize: stored.get('tileSize'),
       sort: stored.get('sort'),
       sidebarWidth: stored.get('sidebarWidth'),
+      videoVolume: stored.get('videoVolume'),
+      videoMuted: stored.get('videoMuted'),
     });
   }
 
@@ -97,11 +99,14 @@ function sanitizeTagExport(value: unknown): TagExportRecord | null {
     : null;
 }
 
-function sanitize(input: { tileSize?: unknown; sort?: unknown; sidebarWidth?: unknown }): Settings {
+function sanitize(input: { readonly [K in keyof Settings]?: unknown }): Settings {
   return {
     tileSize: sanitizeSize(input.tileSize, TILE_SIZE, DEFAULT_SETTINGS.tileSize),
     sort: sanitizeSort(input.sort),
     sidebarWidth: sanitizeSize(input.sidebarWidth, SIDEBAR_WIDTH, DEFAULT_SETTINGS.sidebarWidth),
+    videoVolume: sanitizeVolume(input.videoVolume),
+    videoMuted:
+      typeof input.videoMuted === 'boolean' ? input.videoMuted : DEFAULT_SETTINGS.videoMuted,
   };
 }
 
@@ -114,6 +119,14 @@ function sanitizeSize(
     return fallback;
   }
   return Math.min(range.max, Math.max(range.min, Math.round(value)));
+}
+
+/** A media element's volume: from 0 to 1, unrounded, since the player's slider is continuous. */
+function sanitizeVolume(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_SETTINGS.videoVolume;
+  }
+  return Math.min(1, Math.max(0, value));
 }
 
 function sanitizeSort(value: unknown): SortOrder {

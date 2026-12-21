@@ -1,6 +1,10 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import type { FileDetails } from '@shared/model';
+import { DEFAULT_SETTINGS } from '@shared/model';
+import { PreferencesStore } from '../../core/preferences-store';
+import { WorkerClient } from '../../core/worker-client';
+import { FakeWorkerClient } from '../../testing/fake-worker-client';
 import { isPlayable } from './playback';
 import { VideoPreview } from './video-preview';
 
@@ -56,6 +60,7 @@ describe('isPlayable', () => {
 describe('VideoPreview', () => {
   let fixture: ComponentFixture<VideoPreview>;
   let host: HTMLElement;
+  let worker: FakeWorkerClient;
 
   async function show(file: FileDetails): Promise<void> {
     fixture.componentRef.setInput('file', file);
@@ -63,7 +68,15 @@ describe('VideoPreview', () => {
     await fixture.whenStable();
   }
 
+  async function clickPlay(): Promise<HTMLVideoElement> {
+    host.querySelector<HTMLButtonElement>('button.play')?.click();
+    await fixture.whenStable();
+    return host.querySelector('video')!;
+  }
+
   beforeEach(() => {
+    worker = new FakeWorkerClient();
+    TestBed.configureTestingModule({ providers: [{ provide: WorkerClient, useValue: worker }] });
     fixture = TestBed.createComponent(VideoPreview);
     host = fixture.nativeElement as HTMLElement;
   });
@@ -79,6 +92,61 @@ describe('VideoPreview', () => {
     expect(video?.getAttribute('src')).toBe('media://file/7?v=42');
     expect(video?.hasAttribute('controls')).toBe(true);
     expect(document.activeElement).toBe(video);
+  });
+
+  it('starts every video at the volume last set on any video', async () => {
+    worker.respond('getSettings', () => ({
+      ...DEFAULT_SETTINGS,
+      videoVolume: 0.4,
+      videoMuted: true,
+    }));
+    await TestBed.inject(PreferencesStore).load();
+    await show(clip);
+
+    const first = await clickPlay();
+    expect(first.volume).toBe(0.4);
+    expect(first.muted).toBe(true);
+
+    // As the player's controls do: the volume changes, then the player says so.
+    first.muted = false;
+    first.volume = 0.25;
+    first.dispatchEvent(new Event('volumechange'));
+    await show({ ...clip, id: 9 });
+    expect(host.querySelector('video')).toBeNull();
+
+    const next = await clickPlay();
+    expect(next.volume).toBe(0.25);
+    expect(next.muted).toBe(false);
+  });
+
+  it('starts the next video muted when the last one was muted, at the same volume', async () => {
+    worker.respond('getSettings', () => ({ ...DEFAULT_SETTINGS, videoVolume: 0.5 }));
+    await TestBed.inject(PreferencesStore).load();
+    await show(clip);
+
+    const first = await clickPlay();
+    expect(first.muted).toBe(false);
+    first.muted = true;
+    first.dispatchEvent(new Event('volumechange'));
+    await show({ ...clip, id: 9 });
+
+    const next = await clickPlay();
+    expect(next.volume).toBe(0.5);
+    expect(next.muted).toBe(true);
+  });
+
+  it('leaves the volume to the player while it plays', async () => {
+    worker.respond('getSettings', () => ({ ...DEFAULT_SETTINGS, videoVolume: 0.4 }));
+    await TestBed.inject(PreferencesStore).load();
+    await show(clip);
+    const video = await clickPlay();
+
+    video.volume = 0.5;
+    video.dispatchEvent(new Event('volumechange'));
+    // The slider moves on before the player says so: a render in between must not undo it.
+    video.volume = 0.6;
+    fixture.detectChanges();
+    expect(video.volume).toBe(0.6);
   });
 
   it('falls back to the thumbnail when the video cannot be decoded', async () => {

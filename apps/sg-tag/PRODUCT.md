@@ -77,9 +77,10 @@ Four commitments define SG Tag, and future work must not trade any of them away:
   copies, can give all copies the same tags, and moves a chosen copy to the Trash. Checks compare
   size, then a fingerprint, and read whole files only for likely copies.
 - Video preview: the details panel plays a video in place, on request, when Chromium decodes it
-  (H.264, VP9, AV1, and HEVC where the platform decodes it, in MP4, MOV, MKV or WebM). Guardrail:
-  **SG Tag previews; real playback belongs to the system player.** No transcoding and no player
-  features beyond the built-in controls; other formats go to Open.
+  (H.264, VP9, AV1, and HEVC where the platform decodes it, in MP4, MOV, MKV or WebM). Every video
+  starts at the volume last set on any video, and muted if it was left muted, remembered across
+  launches. Guardrail: **SG Tag previews; real playback belongs to the system player.** No
+  transcoding and no player features beyond the built-in controls; other formats go to Open.
 - Tags are plain names: letter case never distinguishes two tags, accents do, and search ignores
   both (`tag:ete` finds the files tagged `Été`). Characters nobody sees (a zero-width space or a
   soft hyphen pasted from a web page) never distinguish two tags either, and search ignores them

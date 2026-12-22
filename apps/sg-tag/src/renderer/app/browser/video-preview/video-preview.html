@@ -5,6 +5,9 @@
     autoplay
     tabindex="0"
     [src]="source()"
+    [volume]="startVolume()"
+    [muted]="startMuted()"
+    (volumechange)="onVolumeChange(video)"
     (loadedmetadata)="onMetadata(video)"
     (error)="state.set('failed')"
   ></video>

@@ -11,6 +11,8 @@ const stored: Settings = {
   tileSize: 240,
   sort: { field: 'name', direction: 'asc' },
   sidebarWidth: 420,
+  videoVolume: 0.8,
+  videoMuted: true,
 };
 
 describe('PreferencesStore', () => {
@@ -45,6 +47,8 @@ describe('PreferencesStore', () => {
     expect(store.tileSize()).toBe(240);
     expect(store.sort()).toEqual({ field: 'name', direction: 'asc' });
     expect(store.sidebarWidth()).toBe(420);
+    expect(store.videoVolume()).toBe(0.8);
+    expect(store.videoMuted()).toBe(true);
     expect(worker.callsTo('updateSettings')).toEqual([]);
   });
 
@@ -138,6 +142,68 @@ describe('PreferencesStore', () => {
     expect(worker.callsTo('updateSettings')).toEqual([
       [{ tileSize: 280 }],
       [{ sidebarWidth: 360 }],
+    ]);
+  });
+
+  it('saves the last volume set on a video, and ignores one outside 0 to 1', async () => {
+    worker.respond('getSettings', () => stored);
+    worker.respond('updateSettings', () => stored);
+
+    await store.load();
+    appRef.tick();
+
+    // A drag along the volume slider: only where it stops is saved.
+    store.setVideoVolume(0.3, true);
+    appRef.tick();
+    vi.advanceTimersByTime(200);
+    store.setVideoVolume(0.6, false);
+    appRef.tick();
+    vi.advanceTimersByTime(400);
+    await settle();
+    expect(store.videoVolume()).toBe(0.6);
+    expect(store.videoMuted()).toBe(false);
+    expect(worker.callsTo('updateSettings')).toEqual([[{ videoVolume: 0.6, videoMuted: false }]]);
+
+    store.setVideoVolume(1.5, true);
+    store.setVideoVolume(-0.1, true);
+    store.setVideoVolume(Number.NaN, true);
+    appRef.tick();
+    vi.advanceTimersByTime(400);
+    await settle();
+    expect(store.videoVolume()).toBe(0.6);
+    expect(store.videoMuted()).toBe(false);
+    expect(worker.callsTo('updateSettings')).toHaveLength(1);
+  });
+
+  it('saves a change made while the previous save is on its way, even back to the stored value', async () => {
+    worker.respond('getSettings', () => stored);
+    const saving = Promise.withResolvers<Settings>();
+    worker.respond('updateSettings', () => saving.promise);
+
+    await store.load();
+    appRef.tick();
+
+    store.setVideoVolume(0.8, false);
+    appRef.tick();
+    vi.advanceTimersByTime(400);
+    await settle();
+    expect(worker.callsTo('updateSettings')).toEqual([[{ videoMuted: false }]]);
+
+    // Muted again before the worker answers: the store holds what it held when loaded.
+    store.setVideoVolume(0.8, true);
+    appRef.tick();
+    vi.advanceTimersByTime(400);
+    await settle();
+    expect(worker.callsTo('updateSettings')).toHaveLength(1);
+
+    saving.resolve(stored);
+    await settle();
+    appRef.tick();
+    vi.advanceTimersByTime(400);
+    await settle();
+    expect(worker.callsTo('updateSettings')).toEqual([
+      [{ videoMuted: false }],
+      [{ videoMuted: true }],
     ]);
   });
 

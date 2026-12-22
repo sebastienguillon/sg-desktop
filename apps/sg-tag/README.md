@@ -11,7 +11,8 @@ Tag and retrieve the images and videos on your computer, fast. macOS, Windows an
 - Virtualized thumbnail grid with adjustable size; the type of each file is shown on its tile. Drag
   a tile or a multi-file selection out of the grid into web forms, browsers or other apps.
 - Videos play in the details panel when Chromium can decode them (H.264, VP9, AV1, and HEVC where
-  the platform decodes it); Open hands any other format to the system player.
+  the platform decodes it); Open hands any other format to the system player. Each video starts at
+  the volume last set, and muted if it was left muted, remembered across launches.
 - Search names, folders, tags and text from the chosen classification catalog as you type.
   Filter with `tag:`, tag-type prefixes (such as `date:`, `person:`, `place:`), `type:`, `ext:`,
   `size:`, `in:` and `is:`. Press `?` in the search field for the syntax.

@@ -1,3 +1,4 @@
+import type { WritableSignal } from '@angular/core';
 import { effect, inject, Injectable, signal } from '@angular/core';
 import { createLogger } from '@sg/electron-kit/shared';
 import type { Settings, SortOrder } from '@shared/model';
@@ -10,28 +11,34 @@ const log = createLogger('preferences');
 const LOAD_TIMEOUT_MS = 2_000;
 const SAVE_DELAY_MS = 400;
 
-interface StoredPreferences {
-  readonly tileSize: number;
-  readonly sort: SortOrder;
-  readonly sidebarWidth: number;
-}
+type PreferenceKey = keyof Settings;
 
-type PreferenceKey = keyof StoredPreferences;
+/** Every key of `Settings`: an object typed `Settings` has all of them and no other. */
+const KEYS = Object.keys(DEFAULT_SETTINGS) as readonly PreferenceKey[];
 
 function sameSort(a: SortOrder, b: SortOrder): boolean {
   return a.field === b.field && a.direction === b.direction;
+}
+
+/** The fields whose values differ between `a` and `b`. */
+function changedKeys(a: Settings, b: Settings): PreferenceKey[] {
+  return KEYS.filter((key) => (key === 'sort' ? !sameSort(a.sort, b.sort) : a[key] !== b[key]));
+}
+
+function pick(source: Settings, keys: readonly PreferenceKey[]): Partial<Settings> {
+  return Object.fromEntries(keys.map((key) => [key, source[key]]));
 }
 
 /** User preferences, stored by the indexer so they live next to the library they describe. */
 @Injectable({ providedIn: 'root' })
 export class PreferencesStore {
   private readonly worker = inject(WorkerClient);
-  /** Values last loaded from or persisted to the worker, starting at the defaults. */
-  private persisted: StoredPreferences = {
-    tileSize: DEFAULT_SETTINGS.tileSize,
-    sort: DEFAULT_SETTINGS.sort,
-    sidebarWidth: DEFAULT_SETTINGS.sidebarWidth,
-  };
+  /**
+   * Values last loaded from or persisted to the worker, starting at the defaults. A signal, so that
+   * a save finishing compares again: a change made while it was on its way, even back to the value
+   * stored before, is saved in turn.
+   */
+  private readonly persisted = signal<Settings>(DEFAULT_SETTINGS);
   /** Fields edited by the user before a slow startup `getSettings` resolves. */
   private readonly dirty = new Set<PreferenceKey>();
   private loaded = false;
@@ -39,37 +46,37 @@ export class PreferencesStore {
   readonly tileSize = signal(DEFAULT_SETTINGS.tileSize);
   readonly sort = signal<SortOrder>(DEFAULT_SETTINGS.sort);
   readonly sidebarWidth = signal(DEFAULT_SETTINGS.sidebarWidth);
+  private readonly videoVolumeValue = signal(DEFAULT_SETTINGS.videoVolume);
+  private readonly videoMutedValue = signal(DEFAULT_SETTINGS.videoMuted);
+  /** The volume every video starts at, from 0 to 1: the last one set on any video. */
+  readonly videoVolume = this.videoVolumeValue.asReadonly();
+  /** Whether every video starts muted: as the last video was left. */
+  readonly videoMuted = this.videoMutedValue.asReadonly();
+
+  private readonly fields: { readonly [K in PreferenceKey]: WritableSignal<Settings[K]> } = {
+    tileSize: this.tileSize,
+    sort: this.sort,
+    sidebarWidth: this.sidebarWidth,
+    videoVolume: this.videoVolumeValue,
+    videoMuted: this.videoMutedValue,
+  };
 
   constructor() {
     // Persist only fields that actually changed from the stored values, debounced (the thumbnail
-    // size slider fires continuously). Never writes defaults back on a slow or failed load.
+    // size slider and the volume slider fire continuously). Never writes defaults back on a slow or
+    // failed load.
     effect((onCleanup) => {
-      const tileSize = this.tileSize();
-      const sort = this.sort();
-      const sidebarWidth = this.sidebarWidth();
-
-      const tileChanged = tileSize !== this.persisted.tileSize;
-      const sortChanged = !sameSort(sort, this.persisted.sort);
-      const sidebarChanged = sidebarWidth !== this.persisted.sidebarWidth;
+      const current = this.current();
+      const changed = changedKeys(current, this.persisted());
       if (!this.loaded) {
-        if (tileChanged) {
-          this.dirty.add('tileSize');
-        }
-        if (sortChanged) {
-          this.dirty.add('sort');
-        }
-        if (sidebarChanged) {
-          this.dirty.add('sidebarWidth');
+        for (const key of changed) {
+          this.dirty.add(key);
         }
       }
-      const patch: Partial<StoredPreferences> = {
-        ...(tileChanged ? { tileSize } : {}),
-        ...(sortChanged ? { sort } : {}),
-        ...(sidebarChanged ? { sidebarWidth } : {}),
-      };
-      if (Object.keys(patch).length === 0) {
+      if (changed.length === 0) {
         return;
       }
+      const patch = pick(current, changed);
 
       const timer = setTimeout(() => {
         void this.persist(patch);
@@ -78,6 +85,18 @@ export class PreferencesStore {
         clearTimeout(timer);
       });
     });
+  }
+
+  /**
+   * Makes `volume` and `muted` those every video starts at, as a player was just set. A volume
+   * outside 0 to 1, which no player reports, is ignored.
+   */
+  setVideoVolume(volume: number, muted: boolean): void {
+    if (!(volume >= 0 && volume <= 1)) {
+      return;
+    }
+    this.videoVolumeValue.set(volume);
+    this.videoMutedValue.set(muted);
   }
 
   /**
@@ -101,33 +120,36 @@ export class PreferencesStore {
     clearTimeout(timer);
   }
 
+  private current(): Settings {
+    return {
+      tileSize: this.tileSize(),
+      sort: this.sort(),
+      sidebarWidth: this.sidebarWidth(),
+      videoVolume: this.videoVolumeValue(),
+      videoMuted: this.videoMutedValue(),
+    };
+  }
+
   private applyLoaded(settings: Settings): void {
     this.loaded = true;
-    const tileEdited = this.dirty.has('tileSize') || this.tileSize() !== this.persisted.tileSize;
-    const sortEdited = this.dirty.has('sort') || !sameSort(this.sort(), this.persisted.sort);
-    const sidebarEdited =
-      this.dirty.has('sidebarWidth') || this.sidebarWidth() !== this.persisted.sidebarWidth;
-    const tileSize = tileEdited ? this.persisted.tileSize : settings.tileSize;
-    const sort = sortEdited ? this.persisted.sort : settings.sort;
-    const sidebarWidth = sidebarEdited ? this.persisted.sidebarWidth : settings.sidebarWidth;
+    const edited = new Set([...this.dirty, ...changedKeys(this.current(), this.persisted())]);
+    const loaded = KEYS.filter((key) => !edited.has(key));
     // Update `persisted` before setting signals so the effect sees zero diff for loaded fields.
-    this.persisted = { tileSize, sort, sidebarWidth };
-    if (!tileEdited) {
-      this.tileSize.set(settings.tileSize);
-    }
-    if (!sortEdited) {
-      this.sort.set(settings.sort);
-    }
-    if (!sidebarEdited) {
-      this.sidebarWidth.set(settings.sidebarWidth);
+    this.persisted.update((persisted) => ({ ...persisted, ...pick(settings, loaded) }));
+    for (const key of loaded) {
+      this.restore(key, settings[key]);
     }
     this.dirty.clear();
   }
 
-  private async persist(patch: Partial<StoredPreferences>): Promise<void> {
+  private restore<K extends PreferenceKey>(key: K, value: Settings[K]): void {
+    this.fields[key].set(value);
+  }
+
+  private async persist(patch: Partial<Settings>): Promise<void> {
     try {
       await this.worker.call('updateSettings', patch);
-      this.persisted = { ...this.persisted, ...patch };
+      this.persisted.update((persisted) => ({ ...persisted, ...patch }));
     } catch (error) {
       log.warn('Cannot save preferences:', error);
     }

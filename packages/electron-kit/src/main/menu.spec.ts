@@ -21,12 +21,17 @@ const electron = vi.hoisted(() => {
   return {
     FakeBrowserWindow,
     builtMenu,
+    app: {
+      name: 'Example App',
+      quit: vi.fn(),
+    },
     buildFromTemplate: vi.fn(() => builtMenu),
     setApplicationMenu: vi.fn(),
   };
 });
 
 vi.mock('electron', () => ({
+  app: electron.app,
   BrowserWindow: electron.FakeBrowserWindow,
   Menu: {
     buildFromTemplate: electron.buildFromTemplate,
@@ -40,16 +45,30 @@ function viewItems(platform: NodeJS.Platform, dev = false): MenuItemConstructorO
   return view?.submenu as MenuItemConstructorOptions[];
 }
 
+/** Flattens every menu and submenu item in a template for invariant checks. */
+function allItems(items: readonly MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
+  const flat: MenuItemConstructorOptions[] = [];
+  for (const item of items) {
+    flat.push(item);
+    if (Array.isArray(item.submenu)) {
+      flat.push(...allItems(item.submenu));
+    }
+  }
+  return flat;
+}
+
 describe('appMenuTemplate', () => {
   beforeEach(() => {
+    electron.app.name = 'Example App';
     vi.clearAllMocks();
   });
 
-  it('omits reload and developer tools in production and includes appMenu on macOS only', () => {
-    const roles = (platform: NodeJS.Platform): (string | undefined)[] =>
+  it('omits reload and developer tools in production and includes the app menu on macOS only', () => {
+    const names = (platform: NodeJS.Platform): (string | undefined)[] =>
       appMenuTemplate(platform).map((menu) => menu.role ?? menu.label);
-    expect(roles('darwin')).toEqual(['appMenu', 'fileMenu', 'editMenu', 'View', 'windowMenu']);
-    expect(roles('win32')).toEqual(['fileMenu', 'editMenu', 'View', 'windowMenu']);
+    expect(names('darwin')).toEqual(['Example App', 'fileMenu', 'editMenu', 'View', 'windowMenu']);
+    expect(names('win32')).toEqual(['File', 'editMenu', 'View', 'windowMenu']);
+    expect(names('linux')).toEqual(['File', 'editMenu', 'View', 'windowMenu']);
 
     expect(viewItems('linux').map((item) => item.role ?? item.label ?? item.type)).toEqual([
       'Actual Size',
@@ -58,6 +77,69 @@ describe('appMenuTemplate', () => {
       'separator',
       'togglefullscreen',
     ]);
+  });
+
+  it('never registers a quit role or Ctrl+Q/⌘Q accelerator on any platform', () => {
+    for (const platform of ['darwin', 'win32', 'linux'] as const) {
+      for (const dev of [false, true]) {
+        const items = allItems(appMenuTemplate(platform, { dev }));
+        expect(
+          items.some(
+            (item) =>
+              item.role === 'appMenu' ||
+              item.role === 'quit' ||
+              (platform !== 'darwin' && item.role === 'fileMenu'),
+          ),
+        ).toBe(false);
+        expect(
+          items.some((item) => item.accelerator !== undefined && /\+q$/i.test(item.accelerator)),
+        ).toBe(false);
+      }
+    }
+  });
+
+  it('keeps Quit/Exit clickable without a keyboard shortcut on every platform', () => {
+    const macApp = appMenuTemplate('darwin')[0];
+    const macItems = macApp?.submenu as MenuItemConstructorOptions[];
+    expect(macItems.map((item) => item.role ?? item.label ?? item.type)).toEqual([
+      'about',
+      'separator',
+      'services',
+      'separator',
+      'hide',
+      'hideOthers',
+      'unhide',
+      'separator',
+      'Quit Example App',
+    ]);
+    const macQuit = macItems.at(-1);
+    expect(macQuit?.role).toBeUndefined();
+    expect(macQuit?.accelerator).toBeUndefined();
+    macQuit?.click?.({} as MenuItem, undefined, {});
+    expect(electron.app.quit).toHaveBeenCalledTimes(1);
+
+    const customMac = appMenuTemplate('darwin', { appName: 'SG Tag' })[0];
+    expect(customMac?.label).toBe('SG Tag');
+    expect((customMac?.submenu as MenuItemConstructorOptions[]).at(-1)?.label).toBe('Quit SG Tag');
+
+    const unnamedMac = appMenuTemplate('darwin', { appName: '' })[0];
+    expect((unnamedMac?.submenu as MenuItemConstructorOptions[]).at(-1)?.label).toBe('Quit');
+
+    const winFile = appMenuTemplate('win32').find((menu) => menu.label === 'File');
+    const winExit = (winFile?.submenu as MenuItemConstructorOptions[])[0];
+    expect(winExit?.label).toBe('Exit');
+    expect(winExit?.role).toBeUndefined();
+    expect(winExit?.accelerator).toBeUndefined();
+    winExit?.click?.({} as MenuItem, undefined, {});
+    expect(electron.app.quit).toHaveBeenCalledTimes(2);
+
+    const linuxFile = appMenuTemplate('linux').find((menu) => menu.label === 'File');
+    const linuxQuit = (linuxFile?.submenu as MenuItemConstructorOptions[])[0];
+    expect(linuxQuit?.label).toBe('Quit');
+    expect(linuxQuit?.role).toBeUndefined();
+    expect(linuxQuit?.accelerator).toBeUndefined();
+    linuxQuit?.click?.({} as MenuItem, undefined, {});
+    expect(electron.app.quit).toHaveBeenCalledTimes(3);
   });
 
   it('includes reload and developer tools when dev is true', () => {

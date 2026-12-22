@@ -183,7 +183,8 @@ macOS and Linux), which gets its final name only once complete. It is deleted wh
 is canceled or removed from the list, and when the app quits. Canceling or quitting stops ffmpeg, on
 Windows with its whole process tree, so that a launcher (a Chocolatey shim) cannot leave it running.
 Quitting while videos are queued or processing asks first; on macOS, closing the window does not
-quit, and processing goes on. When Windows shuts down, restarts or signs out during processing, it
+quit, and processing goes on. Ctrl+Q and ⌘Q do not quit the app; Quit/Exit stays in the application
+menu without a shortcut. When Windows shuts down, restarts or signs out during processing, it
 lists Video Tool among the apps keeping it from ending, where you can cancel; if it ends anyway,
 ffmpeg is stopped, its partial file deleted and the settings saved before the app exits. A crash or
 a power cut can still leave a partial file behind; it can be deleted.

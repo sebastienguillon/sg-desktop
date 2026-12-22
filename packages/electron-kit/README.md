@@ -13,7 +13,8 @@ predicates (`isIgnoredDirectory`, `extensionOf`, `normalizeRoot`, `isWithin`, `r
 `handleAppProtocol`, `contentSecurityPolicy`, `IMMUTABLE_CACHE_HEADERS`), window chrome constants
 (`WINDOW_BACKGROUND`, `TOOLBAR_HEIGHT`, `TRAFFIC_LIGHTS`, `trafficLightPosition`), zoom
 (`ZOOM_FACTORS`, `zoomCommand`, `nextZoomFactor`, `zoom`, `handleZoom`), the application menu
-(`appMenuTemplate`, `setAppMenu`), the hardened main window with persisted display-clamped bounds
+(`appMenuTemplate`, `setAppMenu`, without a keyboard shortcut on Quit/Exit so Ctrl+Q and ⌘Q do not
+quit the app), the hardened main window with persisted display-clamped bounds
 and crash/load-failure/unresponsive recovery, session hardening, origin and trusted-sender IPC
 guards, process guards, the Windows session-end guard, the packaged boot smoke-test helper
 (`isSmokeTestEnabled`, `runBootSmokeTest`, `SMOKE_REPORT_FILE`), and utility-process worker hosting

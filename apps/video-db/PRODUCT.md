@@ -102,7 +102,8 @@ phrases"` and `-excluded`.
   other spellings) to a standalone file.
 - **Keyboard and zoom:** ⌘/Ctrl+, opens Settings; arrow keys move through virtualized lists; zoom
   uses ⌘/Ctrl with `+` or `=`, `-` and `0` (keypad included, on any keyboard layout), Ctrl + mouse
-  wheel on Windows and Linux, or the View menu (50% to 300%, remembered across launches).
+  wheel on Windows and Linux, or the View menu (50% to 300%, remembered across launches); ⌘/Ctrl+Q
+  does not quit the app (Quit/Exit stays in the application menu without a keyboard shortcut).
 - **Not built yet:** editing the credits of a show. DVD folders are listed as parts of one copy and
   disc images as one file; neither is opened to inspect contents inside.
 - **TMDb terms:** this application uses TMDB and the TMDB APIs but is not endorsed, certified, or

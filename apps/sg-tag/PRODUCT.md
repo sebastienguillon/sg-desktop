@@ -125,7 +125,8 @@ Four commitments define SG Tag, and future work must not trade any of them away:
   for the tags page
   and ⌘/Ctrl-, for Settings (both from any page, matched on the character typed), and grid
   navigation and multi-selection (click, Shift-click, ⌘/Ctrl-click, ⌘/Ctrl+Shift-click, and
-  keyboard arrows with Shift, Ctrl on Windows and Linux, and Space).
+  keyboard arrows with Shift, Ctrl on Windows and Linux, and Space). ⌘/Ctrl-Q does not quit the
+  app; Quit/Exit stays in the application menu without a keyboard shortcut.
 - Zoom: ⌘/Ctrl with `+` or `=`, `-` and `0` (keypad too, on any keyboard layout), Ctrl + mouse wheel
   on Windows and Linux, or the View menu; 50% to 300%, remembered across launches.
 - Settings: library folders (add, remove, file, tagged and favorite counts, offline state), tags (data folder,
